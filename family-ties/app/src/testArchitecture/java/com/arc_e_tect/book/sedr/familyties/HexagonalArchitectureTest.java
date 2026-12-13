@@ -101,4 +101,17 @@ class HexagonalArchitectureTest {
                 .because("Core application layer must be completely free of framework dependencies, including transitive ones")
                 .check(classes);
     }
+
+    /**
+     * Adapters are grouped by direction in {@code adapters.inbound} and {@code adapters.outbound}.
+     * A parallel {@code adapters.in} or {@code adapters.out} package would hold a second set of
+     * adapters next to the first, such as two controllers mapped to the same endpoints.
+     */
+    @Test
+    void adaptersShouldOnlyResideInInboundAndOutboundPackages() {
+        noClasses()
+                .should().resideInAnyPackage("..adapters.in..", "..adapters.out..")
+                .because("Adapters live in adapters.inbound or adapters.outbound; an adapters.in or adapters.out package duplicates them")
+                .check(classes);
+    }
 }
