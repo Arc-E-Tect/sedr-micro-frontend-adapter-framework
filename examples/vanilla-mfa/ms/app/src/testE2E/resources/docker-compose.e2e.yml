@@ -1,5 +1,5 @@
 services:
-  vanilla-ms-app:
+  family-ties-app:
     build:
       context: ../../../..
       dockerfile: Dockerfile
