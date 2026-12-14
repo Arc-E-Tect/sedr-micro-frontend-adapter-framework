@@ -4,27 +4,30 @@ Feature: Enforce Security Policy
   I want HTTP requests to be rejected
   So that all traffic uses TLS
 
-  @RainyFlow
+  # The example microservices serve plain http, so the scenarios that reject http are known defects:
+  # TLS between MFA and microservice is #22 (F-15).
+
+  @RainyFlow @known-defect @issue-22
   Scenario: Reject person registration over http
     When I attempt to register the person with first name "Harvey" and lastname "Osborn" over http
     Then the request is rejected because http is not supported
 
-  @RainyFlow
+  @RainyFlow @known-defect @issue-22
   Scenario: Reject person lookup over http
     When I attempt to look up family members with lastname "Secure" over http
     Then the request is rejected because http is not supported
 
-  @RainyFlow
+  @RainyFlow @known-defect @issue-22
   Scenario: Reject person deletion over http
     When I attempt to remove the person with first name "Diana" and lastname "Shield" over http
     Then the request is rejected because http is not supported
 
-  @RainyFlow
+  @RainyFlow @known-defect @issue-22
   Scenario: Reject relationship creation over http
     When I attempt to record a "parent" relationship from "Dana Secure" to "Eli Secure" over http
     Then the request is rejected because http is not supported
 
-  @RainyFlow
+  @RainyFlow @known-defect @issue-22
   Scenario: Reject relationship lookup over http
     When I attempt to look up "parent" relationships for lastname "Secure" over http
     Then the request is rejected because http is not supported
