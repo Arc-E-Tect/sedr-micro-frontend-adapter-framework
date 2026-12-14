@@ -11,9 +11,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.AddRelationshipCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.query.FindRelationsQuery;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.result.PersonResult;
 
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.Person;
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.RelationshipType;
 
 @SpringBootTest
 @ActiveProfiles("testcomponent")
@@ -32,15 +34,15 @@ class RelationshipQueryUseCaseComponentTest {
     @Test
     @DisplayName("finds related people through the query use-case")
     void findsRelatedPeopleThroughUseCase() {
-        personCommandUseCase.addPerson("John", "Smith");
-        personCommandUseCase.addPerson("Jane", "Smith");
+        personCommandUseCase.addPerson(new AddPersonCommand("John", "Smith"));
+        personCommandUseCase.addPerson(new AddPersonCommand("Jane", "Smith"));
 
-        relationshipCommandUseCase.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.PARENT);
+        relationshipCommandUseCase.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "parent"));
 
-        List<Person> results = relationshipQueryUseCase.findRelations("Smith", RelationshipType.PARENT);
+        List<PersonResult> results = relationshipQueryUseCase.findRelations(new FindRelationsQuery("Smith", "parent"));
 
         assertThat(results)
-                .extracting(Person::getFirstName, Person::getLastName)
+                .extracting(PersonResult::firstName, PersonResult::lastName)
                 .contains(tuple("John", "Smith"), tuple("Jane", "Smith"));
     }
 }

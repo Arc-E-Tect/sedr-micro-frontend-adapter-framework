@@ -12,6 +12,12 @@ class HexagonalArchitectureTest {
 
     private static final String BASE_PACKAGE = "com.arc_e_tect.book.sedr.familyties";
 
+    private static final String[] PORT_DATA_TYPE_PACKAGES = {
+            "..application.port.inbound.command..",
+            "..application.port.inbound.query..",
+            "..application.port.inbound.result.."
+    };
+
     // Import all classes including transitive dependencies to check for indirect violations
     private final JavaClasses classes = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
@@ -35,13 +41,17 @@ class HexagonalArchitectureTest {
     /**
      * Ports must be interfaces and only depend on Java core libraries and domain.
      * This prevents any framework dependencies from leaking into domain through ports.
+     * The Command, Query and Result objects that inbound ports exchange are the only
+     * port types that are not interfaces; they live in the {@code command}, {@code query}
+     * and {@code result} packages next to the inbound ports.
      */
     @Test
     void portsShouldBeInterfacesAndOnlyDependOnJavaUtilAndDomain() {
         classes()
                 .that().resideInAPackage("..application.port..")
+                .and().resideOutsideOfPackages(PORT_DATA_TYPE_PACKAGES)
                 .should().beInterfaces()
-                .because("Ports define contracts only")
+                .because("Ports define contracts only; their Command, Query and Result objects live in the command, query and result packages")
                 .check(classes);
 
         classes()
@@ -112,6 +122,53 @@ class HexagonalArchitectureTest {
         noClasses()
                 .should().resideInAnyPackage("..adapters.in..", "..adapters.out..")
                 .because("Adapters live in adapters.inbound or adapters.outbound; an adapters.in or adapters.out package duplicates them")
+                .check(classes);
+    }
+
+    /**
+     * Inbound adapters reach the application only through inbound ports.
+     * They translate transport input into Command and Query objects and translate
+     * Result objects into transport responses, so they never see the domain model,
+     * the outbound ports, the outbound adapters or the configuration.
+     */
+    @Test
+    void inboundAdaptersMustAccessApplicationThroughInboundPorts() {
+        noClasses()
+                .that().resideInAPackage("..adapters.inbound..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(
+                    "..application.domain..",
+                    "..application.port.outbound..",
+                    "..adapters.outbound..",
+                    "..configuration.."
+                )
+                .because("Inbound adapters exchange Command, Query and Result objects with inbound ports and never depend on the domain model")
+                .check(classes);
+    }
+
+    /**
+     * The web adapter keeps the types that mirror the API's request and response
+     * schema objects in {@code web.request} and {@code web.response}.
+     */
+    @Test
+    void webRequestAndResponseTypesShouldResideInTheirOwnPackages() {
+        classes()
+                .that().resideInAPackage("..adapters.inbound.web..")
+                .and().haveSimpleNameEndingWith("Request")
+                .should().resideInAPackage("..adapters.inbound.web.request")
+                .because("Request types of the web adapter live in web.request")
+                .check(classes);
+
+        classes()
+                .that().resideInAPackage("..adapters.inbound.web..")
+                .and().haveSimpleNameEndingWith("Response")
+                .should().resideInAPackage("..adapters.inbound.web.response")
+                .because("Response types of the web adapter live in web.response")
+                .check(classes);
+
+        noClasses()
+                .should().resideInAPackage("..dto..")
+                .because("Request and response types mirror the API's schema objects and Command, Query and Result objects carry data across ports; neither is a DTO")
                 .check(classes);
     }
 }

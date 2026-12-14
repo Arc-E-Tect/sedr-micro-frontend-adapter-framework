@@ -3,13 +3,10 @@ package com.arc_e_tect.book.sedr.familyties.application;
 import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.FamilyController;
 import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.RelationshipController;
 import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.RestExceptionHandler;
-import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.dto.PersonRequest;
-import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.dto.RelationshipRequest;
+import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.request.PersonRequest;
+import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.request.RelationshipRequest;
 import com.arc_e_tect.book.sedr.familyties.application.common.ConflictException;
 import com.arc_e_tect.book.sedr.familyties.application.common.NotFoundException;
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.Person;
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.Relationship;
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.RelationshipType;
 import com.arc_e_tect.book.sedr.familyties.application.port.inbound.FamilyQueryUseCase;
 import com.arc_e_tect.book.sedr.familyties.application.port.inbound.PersonCommandUseCase;
 import com.arc_e_tect.book.sedr.familyties.application.port.inbound.RelationshipCommandUseCase;
@@ -32,8 +29,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.query.FindFamilyMembersQuery;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.result.PersonResult;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.result.RelationshipResult;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.AddRelationshipCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.DeletePersonCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.query.FindRelationsQuery;
 
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -84,8 +87,8 @@ class FamilyContractTest {
 
     @Test
     void documentsAddPerson() throws Exception {
-    Person created = new Person(JOHN_ID, "John", "Doe");
-    given(personCommandUseCase.addPerson("John", "Doe")).willReturn(created);
+    PersonResult created = new PersonResult(JOHN_ID, "John", "Doe");
+    given(personCommandUseCase.addPerson(new AddPersonCommand("John", "Doe"))).willReturn(created);
 
     mockMvc.perform(post("/v1/familyties")
             .contentType(APPLICATION_JSON)
@@ -112,7 +115,7 @@ class FamilyContractTest {
 
     @Test
     void documentsAddPersonConflict() throws Exception {
-    given(personCommandUseCase.addPerson("Jane", "Doe")).willThrow(new ConflictException("Person already exists"));
+    given(personCommandUseCase.addPerson(new AddPersonCommand("Jane", "Doe"))).willThrow(new ConflictException("Person already exists"));
 
     mockMvc.perform(post("/v1/familyties")
             .contentType(APPLICATION_JSON)
@@ -131,9 +134,9 @@ class FamilyContractTest {
 
     @Test
     void documentsGetFamilyMembers() throws Exception {
-    Person john = new Person(JOHN_ID, "John", "Smith");
-    Person jane = new Person(JANE_ID, "Jane", "Smith");
-    given(familyQueryUseCase.getFamilyMembers(eq("Smith"), eq(1), eq(5))).willReturn(List.of(john, jane));
+    PersonResult john = new PersonResult(JOHN_ID, "John", "Smith");
+    PersonResult jane = new PersonResult(JANE_ID, "Jane", "Smith");
+    given(familyQueryUseCase.getFamilyMembers(new FindFamilyMembersQuery("Smith", 1, 5))).willReturn(List.of(john, jane));
 
     mockMvc.perform(get("/v1/familyties/lastnames/{lastName}", "Smith")
             .param("page", "1")
@@ -158,7 +161,7 @@ class FamilyContractTest {
 
     @Test
     void documentsGetFamilyMembersNotFound() throws Exception {
-    given(familyQueryUseCase.getFamilyMembers(eq("Unknown"), eq(0), eq(10))).willReturn(Collections.emptyList());
+    given(familyQueryUseCase.getFamilyMembers(new FindFamilyMembersQuery("Unknown", 0, 10))).willReturn(Collections.emptyList());
 
     mockMvc.perform(get("/v1/familyties/lastnames/{lastName}", "Unknown"))
         .andExpect(status().isNotFound())
@@ -187,7 +190,7 @@ class FamilyContractTest {
     @Test
     void documentsDeletePersonNotFound() throws Exception {
     doThrow(new NotFoundException("Person not found"))
-        .when(personCommandUseCase).deletePerson("Jake", "Doe");
+        .when(personCommandUseCase).deletePerson(new DeletePersonCommand("Jake", "Doe"));
 
         mockMvc.perform(delete("/v1/familyties/lastnames/{lastName}", "Doe")
             .queryParam("firstname", "Jake"))
@@ -203,8 +206,8 @@ class FamilyContractTest {
 
     @Test
     void documentsAddRelationship() throws Exception {
-    Relationship relationship = new Relationship(RELATIONSHIP_ID, JOHN_ID, JANE_ID, RelationshipType.SPOUSE);
-    given(relationshipCommandUseCase.addRelationship("John", "Doe", "Jane", "Doe", RelationshipType.SPOUSE))
+    RelationshipResult relationship = new RelationshipResult(RELATIONSHIP_ID, JOHN_ID, JANE_ID, "SPOUSE");
+    given(relationshipCommandUseCase.addRelationship(new AddRelationshipCommand("John", "Doe", "Jane", "Doe", "spouse")))
         .willReturn(relationship);
 
     mockMvc.perform(post("/v1/familyties/relationships")
@@ -212,7 +215,7 @@ class FamilyContractTest {
             .content(json(relationshipRequest("John", "Doe", "Jane", "Doe", "spouse"))))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.id").value(RELATIONSHIP_ID.toString()))
-        .andExpect(jsonPath("$.type").value("SPOUSE"))
+        .andExpect(jsonPath("$.type").value("spouse"))
         .andDo(document("relationships-add",
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint()),
@@ -233,7 +236,7 @@ class FamilyContractTest {
 
     @Test
     void documentsAddRelationshipConflict() throws Exception {
-    given(relationshipCommandUseCase.addRelationship("John", "Doe", "Jane", "Doe", RelationshipType.SPOUSE))
+    given(relationshipCommandUseCase.addRelationship(new AddRelationshipCommand("John", "Doe", "Jane", "Doe", "spouse")))
         .willThrow(new ConflictException("Relationship violates constraints"));
 
     mockMvc.perform(post("/v1/familyties/relationships")
@@ -256,8 +259,8 @@ class FamilyContractTest {
 
     @Test
     void documentsGetRelationsByType() throws Exception {
-    Person spouse = new Person(JANE_ID, "Jane", "Smith");
-    given(relationshipQueryUseCase.findRelations("Smith", RelationshipType.SPOUSE)).willReturn(List.of(spouse));
+    PersonResult spouse = new PersonResult(JANE_ID, "Jane", "Smith");
+    given(relationshipQueryUseCase.findRelations(new FindRelationsQuery("Smith", "spouse"))).willReturn(List.of(spouse));
 
     mockMvc.perform(get("/v1/familyties/relationships/{type}/lastnames/{lastName}", "spouse", "Smith"))
         .andExpect(status().isOk())
@@ -278,7 +281,7 @@ class FamilyContractTest {
 
     @Test
     void documentsGetRelationsByTypeNotFound() throws Exception {
-    given(relationshipQueryUseCase.findRelations("Unknown", RelationshipType.SPOUSE)).willReturn(Collections.emptyList());
+    given(relationshipQueryUseCase.findRelations(new FindRelationsQuery("Unknown", "spouse"))).willReturn(Collections.emptyList());
 
     mockMvc.perform(get("/v1/familyties/relationships/{type}/lastnames/{lastName}", "spouse", "Unknown"))
         .andExpect(status().isNotFound())

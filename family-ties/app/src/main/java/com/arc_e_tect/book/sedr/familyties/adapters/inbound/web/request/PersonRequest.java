@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.dto;
+package com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
