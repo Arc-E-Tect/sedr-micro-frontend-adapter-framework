@@ -1,11 +1,11 @@
 {
   "request": {
     "method": "GET",
-    "urlPath": "/health"
+    "urlPath": "/actuator/health"
   },
   "response": {
     "status": 200,
-    "jsonBody": {"status": "ok"},
+    "jsonBody": {"status": "UP"},
     "headers": {
       "Content-Type": "application/json"
     }
