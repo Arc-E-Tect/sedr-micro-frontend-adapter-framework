@@ -69,7 +69,7 @@ The `.env` file and `keystore.p12` files are gitignored and will never be commit
   - **Configuration cache is automatically disabled** for QA task to ensure proper Docker container lifecycle
   - Ensures sequential execution: `testContractWiremock` → `testSystemWiremock` → `composeDown` → `testContract` → `testSystem` → `testE2E`
   - Consistent performance: ~50-60 seconds regardless of clean/incremental builds
-  - WireMock containers (port 8443) are stopped before E2E tests start their application container
+  - WireMock containers (port 8081) are stopped before E2E tests start their application container
 - `testSystem` and `testContract` depend on `testComponent` (run in parallel)
 - `testE2E` runs independently and validates E2E env consistency before startup
 - Individual test tasks can be run independently - Docker Compose plugin automatically manages container cleanup
@@ -179,11 +179,11 @@ See [app/src/main/resources/openapi_familyties.yaml](app/src/main/resources/open
 
 ## Docker
 
-- `docker-compose.yml` starts app, PostgreSQL 18 Alpine, and WireMock (TLS-ready)
+- `docker-compose.yml` starts app, PostgreSQL 18 Alpine, and WireMock
   - **PostgreSQL 18-alpine**: Smaller image size, full ARM64/Apple Silicon support
-  - **WireMock 3.13.2-2**: Standard image (Alpine variant not available for ARM64)
+  - **WireMock 3.13.2-3**: Standard image (Alpine variant not available for ARM64)
 - `SSL_KEYSTORE_PASSWORD` is reused for keystore and Postgres; set it via environment or a local `.env` (keep `.env` out of version control)
-- WireMock mounts stubs from `app/src/main/resources/wiremock` with response templating enabled; start it alone with `docker-compose up wiremock` to serve the mocked API contract on ports 8089 (HTTP) and 8443 (HTTPS)
+- WireMock mounts stubs from `app/src/main/resources/wiremock` with response templating enabled; start it alone with `docker-compose up wiremock` to serve the mocked API contract on http://localhost:8081 (WireMock listens on its default port 8080 in the container, which the image's healthcheck probes)
 - Docker Compose plugin configuration ensures automatic container cleanup:
   - `stopContainers = true` - stops containers after tests complete
   - `removeContainers = true` - removes stopped containers
@@ -195,20 +195,20 @@ Use this flow to validate the WireMock expectations against the OpenAPI contract
 
 For comprehensive system test documentation including real PostgreSQL integration, see [SYSTEM_TESTING.md](SYSTEM_TESTING.md).
 
-1. Start only the WireMock container (TLS on 8443 uses the same `SSL_KEYSTORE_PASSWORD` you provide):
+1. Start only the WireMock container, which serves plain HTTP on port 8081:
 	```bash
 	docker-compose up wiremock
 	```
 2. Point the Cucumber suites at WireMock by overriding the base URL (either env var or `-Dfamilyties.base-url`):
 	- zsh/bash (macOS/Linux):
 		```bash
-		FAMILYTIES_BASE_URL=https://localhost:8443/v1/familyties ./gradlew testSystem --no-daemon --no-build-cache --info
-		FAMILYTIES_BASE_URL=https://localhost:8443/v1/familyties ./gradlew testE2E --no-daemon --no-build-cache --info
+		FAMILYTIES_BASE_URL=http://localhost:8081/v1/familyties ./gradlew testSystem --no-daemon --no-build-cache --info
+		FAMILYTIES_BASE_URL=http://localhost:8081/v1/familyties ./gradlew testE2E --no-daemon --no-build-cache --info
 		```
 	- PowerShell (Windows/macOS):
 		```powershell
-		$env:FAMILYTIES_BASE_URL="https://localhost:8443/v1/familyties"; ./gradlew testSystem --no-daemon --no-build-cache --info
-		$env:FAMILYTIES_BASE_URL="https://localhost:8443/v1/familyties"; ./gradlew testE2E --no-daemon --no-build-cache --info
+		$env:FAMILYTIES_BASE_URL="http://localhost:8081/v1/familyties"; ./gradlew testSystem --no-daemon --no-build-cache --info
+		$env:FAMILYTIES_BASE_URL="http://localhost:8081/v1/familyties"; ./gradlew testE2E --no-daemon --no-build-cache --info
 		```
 3. Expected result: both suites should pass just like they do against the real service. If they fail, either the WireMock stubs in [app/src/main/resources/wiremock](app/src/main/resources/wiremock) or the implementation behind [app/src/main/resources/openapi_familyties.yaml](app/src/main/resources/openapi_familyties.yaml) has drifted—fix whichever side is out of sync.
 

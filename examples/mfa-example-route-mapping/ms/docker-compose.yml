@@ -22,8 +22,9 @@ services:
       - "5432:5432"
   wiremock:
     image: wiremock/wiremock:3.13.2-3
-    command: "--verbose --port 8081 --global-response-templating"
+    command: "--verbose --global-response-templating"
     volumes:
       - ./app/src/main/resources/wiremock:/home/wiremock
     ports:
-      - "8081:8081"
+      # WireMock listens on its default port 8080 in the container, which the image's healthcheck probes.
+      - "8081:8080"
