@@ -1,142 +1,162 @@
 # Blue Needle
 
-Blue Needle is an Angular micro-frontend client for IFF (Identification: Friend or Family).
-It is structured around lazy-loaded routes — one per IFF microservice — and can run against
-either generated WireMock stubs (no IFF build needed) or the full real IFF application stack.
+Blue Needle is the reference micro-frontend (MFE) of this repository.
+It is a small Angular client for the Family Ties microservice in [`../family-ties`](../family-ties).
+Together with the reference micro-frontend adapter (MFA) in [`../mfe-adapter`](../mfe-adapter) it forms the MFE : MFA : microservice triple of the pattern.
 
-## What it validates
+The app has three lazy-loaded routes:
 
-- Generated stubs from `red-thread/<service>/build/wiremock/stubs`
-- Docker Compose startup of WireMock with mappings loaded
-- Client calls for all five IFF microservices (system-admin, user-account, auth-server, relationship, social-network):
-  - Health information retrieval (`GET /actuator/health`)
-  - Service version retrieval (`GET /`)
+| Route | What it does | API calls |
+|---|---|---|
+| Persons | Add a person, find persons by last name, delete a person | `POST /v1/familyties`, `GET /v1/familyties/lastnames/{lastName}`, `DELETE /v1/familyties/lastnames/{lastName}?firstname={firstName}` |
+| Relationships | Record a relationship, find relations by type and last name | `POST /v1/familyties/relationships`, `GET /v1/familyties/relationships/{type}/lastnames/{lastName}` |
+| System | Show the health of the service | `GET /actuator/health` |
 
-## Why mappings are normalized
+The app only calls relative paths.
+The Angular dev server proxies them to a backend, so the same build runs against stubs or against the real service.
 
-Generated stubs contain strict header matching for transport/runtime headers such as `User-Agent`, `accept-encoding`, and `X-Forwarded-For`.
-Additionally, `Content-Type` is stripped from request matchers for bodyless methods (`GET`, `DELETE`, `HEAD`, `OPTIONS`) because the docGen client sends it by default but browser clients do not.
-Internal WireMock response headers (`Matched-Stub-Id`, `Transfer-Encoding`) are also removed.
-`npm run stubs:prepare` applies all these normalizations and writes browser-compatible mappings to `wiremock/system-admin/mappings`.
+## Backends
 
-## Service ports
+Blue Needle runs in one of two modes.
 
-Both modes use the same ports — `proxy.conf.json` requires no changes when switching:
+| Mode | Backend | Proxy configuration | Backend URL |
+|---|---|---|---|
+| Stubs | The WireMock contract stubs that `family-ties` publishes | `proxy.conf.json` | `https://localhost:8443` |
+| Real | `family-ties` behind the reference MFA | `proxy.conf.real.json` | `http://localhost:8091` |
 
-| Service | HTTPS port |
-|---|---|
-| system-admin | 8443 |
-| user-account | 8444 |
-| auth-server | 8445 |
-| relationship | 8446 |
-| social-network | 8447 |
+The stubs are the ones in `family-ties/app/src/main/resources/wiremock`.
+`family-ties` verifies them against the real service, so stubs mode exercises the same contract without building anything.
+
+## Prerequisites
+
+- Node.js `^22.14.0 || ^24.10.0`, as declared in `package.json`.
+- Docker with Docker Compose.
+- For real mode: Java 21 and the keystore set-up of `family-ties` (see `family-ties/setup-test-env.sh`).
+
+Install the dependencies once:
+
+```bash
+npm ci
+```
 
 ## Running Blue Needle
 
-### Mode A — WireMock stubs (recommended for frontend development)
-
-No SSL keystore setup is needed. IFF does not need to be built or running.
+### Stubs mode
 
 ```bash
-# 1. Install dependencies (first time only)
-npm install
+# Start the Family Ties contract stubs on https://localhost:8443
+npm run stubs:up
 
-# 2. Generate stubs from Red Thread
-#    Required before the first run and after any IFF API or implementation change.
-cd ../red-thread
-./gradlew :system-admin:docGen :user-account:docGen :auth-server:docGen :relationship:docGen :social-network:docGen --no-daemon
-cd ../blue-needle
-
-# 3. Start WireMock (prepares + starts containers)
-npm run wiremock:up
-
-# 4. Start Angular dev server
-#    Detects and kills any existing process on port 4200 before starting.
-./start-frontend.ps1   # PowerShell (Windows / macOS / Linux)
+# Start the Angular dev server on http://localhost:4200
+npm start
 ```
 
-Open http://localhost:4200. Navigate to **System Admin** and use the POST / GET / DELETE buttons.
+Open http://localhost:4200.
 
-WireMock admin check:
+`./start-frontend.ps1` does the same as `npm start`, and first stops any process on port 4200.
+`./stop-frontend.ps1` stops the dev server again.
+
+Check that the stubs are loaded:
 
 ```bash
-curl -k -i https://localhost:8443/__admin/mappings
+curl -k https://localhost:8443/__admin/mappings
 ```
 
-Stop WireMock:
+Stop the stubs:
 
 ```bash
-npm run wiremock:down
+npm run stubs:down
 ```
 
-### Mode B — Real IFF application
+### Real mode
 
-Requires a built IFF Docker image and SSL keystore. Use this mode to validate Blue Needle
-against the actual running IFF services.
+Real mode puts the reference MFA between Blue Needle and `family-ties`, as the pattern intends.
 
 ```bash
-# 1. One-time setup in red-thread/ (generates keystores and .env files)
+# 1. One-time keystore set-up of family-ties
 export SSL_KEYSTORE_PASSWORD='<your-local-secret>'
-cd ../red-thread
-./setup-test-env.sh
-cd ../blue-needle
+(cd ../family-ties && ./setup-test-env.sh)
 
-# 2. Start the full IFF stack
-#    First run builds Docker images — this takes several minutes.
-npm run iff:up
+# 2. Start family-ties and its database on http://localhost:8080
+docker compose -f ../family-ties/docker-compose.yml up -d --build app postgres
 
-# 3. Start Angular dev server (identical command to Mode A)
-#    Detects and kills any existing process on port 4200 before starting.
-./start-frontend.ps1   # PowerShell (Windows / macOS / Linux)
+# 3. Start the reference MFA on http://localhost:8091, without login or token exchange
+../mfe-adapter/gradlew -p ../mfe-adapter bootRun \
+  --args='--spring.profiles.active=local --server.port=8091 --mfe-adapter.microservice.base-url=http://localhost:8080 --mfe-adapter.session.required=false --mfe-adapter.authorization-service.required=false'
+
+# 4. Start the Angular dev server against the MFA
+npm run start:real
 ```
 
-Open http://localhost:4200. The Angular proxy routes to the real services on ports 8443–8447.
+The MFA runs on port 8091 because `family-ties` already uses port 8080.
 
-Stop the IFF stack:
+Real mode is not verified yet.
+It waits on [#9](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/9) and [#18](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/18).
+
+## Smoke tests
+
+The smoke suite in `blue-needle-smoke/` drives the UI in a headless browser.
+It uses Gherkin features, Cucumber step definitions and Playwright.
+The features describe what a user does on the Persons, Relationships and System pages.
+Test data is set up through the API, and everything is checked through the UI.
+
+The browser used by Playwright is installed with:
 
 ```bash
-npm run iff:down
+npm run smoke:browser
 ```
 
-## Automated BDD smoke test (Cucumber + Playwright)
-
-The project contains an extendable smoke suite under `blue-needle-smoke/` using:
-
-- Gherkin feature files (`.feature`)
-- Cucumber step definitions
-- Playwright API request context
-
-### Mode A — smoke test against WireMock stubs
-
-Stubs must be generated before the first run and after any IFF API or implementation change.
+### Running the suite
 
 ```bash
-# Generate / refresh stubs (run from red-thread/)
-cd ../red-thread && ./gradlew :system-admin:docGen :user-account:docGen :auth-server:docGen :relationship:docGen :social-network:docGen --no-daemon && cd ../blue-needle
-
-# Start WireMock, run Cucumber, stop WireMock
+# Stubs mode: start the stubs and the dev server, run the suite, stop everything
 npm run smoke:test
+
+# Real mode: start family-ties, the reference MFA and the dev server, run the suite, stop everything
+export SSL_KEYSTORE_PASSWORD='<your-local-secret>'
+npm run smoke:test:real
 ```
 
-Run only the test execution against an already-running WireMock:
+Both commands install the browser first.
+
+To run only the scenarios against a dev server that already runs:
 
 ```bash
 npm run smoke:test:run
 ```
 
-### Mode B — smoke test against the real IFF stack
+Set `BLUE_NEEDLE_URL` to test a UI that is not on `http://localhost:4200`.
 
-Requires the `iff/*:e2e` Docker images to be up to date.
-Images are built automatically by `./gradlew :e2e:testE2E` in `red-thread/`.
-For smoke tests only (no rebuild), the existing images from the last E2E run are used.
+### Known defects
+
+A scenario tagged `@known-defect` shows a defect that has its own issue, named by the `@issue-<number>` tag next to it.
+These scenarios are skipped by default, so the suite stays green while the defect is open.
+Run them on their own with:
 
 ```bash
-# Start IFF stack, run Cucumber, stop IFF stack
-npm run smoke:test:iff
+npx cucumber-js --profile known-defects
 ```
 
-## Notes
+When the issue is fixed, remove both tags in the same pull request.
 
-- The Angular dev server uses `proxy.conf.json`, routing API calls to their respective service ports (8443–8447) in both WireMock and real-app mode.
-- Per-service base URL overrides are available via environment variables: `IFF_SYSTEM_ADMIN_URL`, `IFF_USER_ACCOUNT_URL`, `IFF_AUTH_SERVER_URL`, `IFF_RELATIONSHIP_URL`, `IFF_SOCIAL_NETWORK_URL`.
-- Only `wiremock/system-admin/` is listed in `.gitignore`; stub directories for the other four services are tracked in version control.
+| Issue | Scenario |
+|---|---|
+| [#41](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/41) | The health of a running service is shown |
+| [#42](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/42) | Nobody is found for an unknown last name |
+| [#43](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/43) | Add a relationship |
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `npm start` | Dev server against the stubs (`proxy.conf.json`) |
+| `npm run start:real` | Dev server against the reference MFA (`proxy.conf.real.json`) |
+| `npm run build` | Production build |
+| `npm test` | Unit tests |
+| `npm run stubs:up` / `stubs:down` | Start or stop the Family Ties contract stubs |
+| `npm run smoke:browser` | Install the headless browser for the smoke suite |
+| `npm run smoke:test` | Full smoke run in stubs mode |
+| `npm run smoke:test:real` | Full smoke run in real mode |
+| `npm run smoke:test:run` | Run the scenarios only |
+
+See [`BLUE_NEEDLE_ENGINEERING_GUIDE.adoc`](BLUE_NEEDLE_ENGINEERING_GUIDE.adoc) for the design decisions behind Blue Needle.
