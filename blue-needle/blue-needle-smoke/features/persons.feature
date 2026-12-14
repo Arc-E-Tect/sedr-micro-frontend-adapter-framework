@@ -19,7 +19,6 @@ Feature: Manage persons
     Then the persons found include "John Smith"
     And the persons found include "Jane Smith"
 
-  @known-defect @issue-42
   Scenario: Nobody is found for an unknown last name
     When I search for persons with the last name "Ghost"
     Then I am told that no persons were found for "Ghost"

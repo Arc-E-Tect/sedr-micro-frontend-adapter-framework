@@ -141,7 +141,6 @@ When the issue is fixed, remove both tags in the same pull request.
 
 | Issue | Scenario |
 |---|---|
-| [#42](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/42) | Nobody is found for an unknown last name |
 | [#43](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/43) | Add a relationship |
 
 ## Scripts

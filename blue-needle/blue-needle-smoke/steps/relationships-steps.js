@@ -47,3 +47,10 @@ Then('I see the relationship {string} {string} {string} confirmed', async functi
 Then('at least one related person is listed', async function () {
   assert.ok((await tableRows(this.panel)).length > 0, 'No related persons are listed');
 });
+
+Then('I am told that no {string} relations were found for {string}', async function (type, lastName) {
+  assert.equal(
+    await textOf(this.panel.locator('p.loading')),
+    `No “${type}” relations found for last name “${lastName}”.`
+  );
+});
