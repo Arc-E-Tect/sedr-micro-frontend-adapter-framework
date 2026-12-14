@@ -511,4 +511,20 @@ public class SystemStepDefinitions {
     public void theRequestIsRejectedWithBadRequest() {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
+
+    // ===== Service Health Step Definitions =====
+
+    @When("I ask Family Ties for its health")
+    public void iAskFamilyTiesForItsHealth() {
+        String healthUrl = baseUrl.replaceFirst("/v1/familyties$", "") + "/actuator/health";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        response = safeExecute(() -> restTemplate.exchange(healthUrl, HttpMethod.GET, new HttpEntity<>(headers), String.class));
+    }
+
+    @Then("Family Ties reports its health as {string}")
+    public void familyTiesReportsItsHealthAs(String expectedStatus) {
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).contains("\"status\":\"" + expectedStatus + "\"");
+    }
 }
