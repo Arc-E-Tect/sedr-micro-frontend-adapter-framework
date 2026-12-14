@@ -4,17 +4,16 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve --proxy-config proxy.conf.json",
+    "start:real": "ng serve --proxy-config proxy.conf.real.json",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "stubs:prepare": "node scripts/prepare-wiremock-stubs.mjs",
-    "wiremock:up": "npm run stubs:prepare && docker compose -f docker-compose.iff.yml up -d --force-recreate",
-    "wiremock:down": "docker compose -f docker-compose.iff.yml down -v",
-    "iff:up": "docker network create iff-e2e-network 2>/dev/null || true && docker compose -f ../red-thread/e2e/src/testE2E/resources/docker-compose.e2e.yml up -d",
-    "iff:down": "docker compose -f ../red-thread/e2e/src/testE2E/resources/docker-compose.e2e.yml down",
+    "stubs:up": "docker compose -f docker-compose.stubs.yml up -d --force-recreate",
+    "stubs:down": "docker compose -f docker-compose.stubs.yml down -v",
+    "smoke:browser": "playwright-core install chromium-headless-shell",
     "smoke:test:run": "cucumber-js",
     "smoke:test": "node scripts/run-smoke.mjs",
-    "smoke:test:iff": "IFF_MODE=real node scripts/run-smoke.mjs"
+    "smoke:test:real": "SMOKE_MODE=real node scripts/run-smoke.mjs"
   },
   "private": true,
   "packageManager": "npm@11.13.0",

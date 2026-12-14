@@ -163,7 +163,7 @@ button:disabled {
   font-size: 0.875rem;
 }
 
-/* ── Table (system-admin dependency list, etc.) ─────────── */
+/* ── Table (search results, etc.) ─────────────────────── */
 
 table {
   width: 100%;

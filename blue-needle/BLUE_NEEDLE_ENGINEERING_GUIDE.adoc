@@ -3,72 +3,73 @@
 :toclevels: 3
 :sectnums:
 
-== Purpose and Scope
+== Purpose and scope
 
-`Blue Needle` is a deliberately small Angular + TypeScript client used to validate the generated API stubs for all five IFF microservices (system-admin, user-account, auth-server, relationship, social-network) against WireMock stubs.
+Blue Needle is the reference micro-frontend (MFE) of this repository.
+It is the browser side of the MFE : MFA : microservice triple, next to the reference micro-frontend adapter (MFA) in `mfe-adapter` and the Family Ties microservice in `family-ties`.
 
-It is not intended to be a full product UI. It is an integration confidence tool with three goals:
+It is deliberately small.
+It is not a product UI, but a working example with three goals:
 
-* Verify generated stubs are usable by a browser-style client.
-* Verify the local Docker Compose setup is correct and reproducible.
-* Provide an extendable smoke-test baseline using BDD tooling.
+* Show how an MFE talks to its MFA: relative paths only, no knowledge of where the microservice runs.
+* Prove, in the browser, that the contract `family-ties` publishes is usable by a real client.
+* Provide a smoke suite that describes user behaviour and runs against stubs or against the real triple.
 
-== Core Design Decisions
+== Core design decisions
 
-=== 1) Keep the frontend simple, make the environment explicit
+=== 1) Keep the frontend simple
 
-The UI is intentionally minimal: one screen, a few configuration inputs, and three operations (`POST`, `GET`, `DELETE`).
+The app has three lazy-loaded routes, one per area of Family Ties: Persons, Relationships and System.
+Each route is a standalone component with its own service.
 
 Reasoning:
 
-* Lower cognitive load for validation-focused work.
-* Faster detection of integration problems (headers, URL paths, response status mismatches).
-* Easier onboarding for engineers who are not front-end specialists.
+* Low cognitive load, so the example shows the pattern and not the framework.
+* Integration problems, such as wrong paths, headers or status codes, are easy to spot.
+* Engineers who are not front-end specialists can follow it.
 
-=== 2) Use Angular Signals for local state
+=== 2) Use Angular signals for local state
 
-State is managed with Angular signals instead of introducing a larger state framework.
+State is held in Angular signals instead of a separate state-management library.
 
 [source,typescript]
 ----
-protected readonly apiKey = signal('test-api-key');
-protected readonly username = signal('alice_in_wonderland');
-protected readonly status = signal('Ready');
-protected readonly response = signal<unknown>(null);
+protected addResult = signal<PersonResponse | null>(null);
+protected addError = signal<string | null>(null);
+protected addLoading = signal(false);
 ----
 
 Reasoning:
 
-* Signals are built-in and ergonomic for component-local state.
-* Good fit for a small tool where global state orchestration is unnecessary.
+* Signals are built in and fit component-local state.
+* A small client has no need for global state orchestration.
 
 === 3) Keep API calls explicit with `HttpClient`
 
-The app calls the API directly and converts observables with `firstValueFrom` for straightforward async flow.
+Each feature service calls the API directly and turns the observable into a promise with `firstValueFrom`.
 
 [source,typescript]
 ----
-const payload: Record<string, unknown> = {
-  consent: this.consent(),
-  username: this.username()
-};
-payload[this.credentialField] = this.userPassword();
-
-const result = await firstValueFrom(this.http.post<UserAccountResponse>(
-  `${this.baseUrl()}/user-accounts`,
-  payload,
-  { headers: this.buildHeaders() }
-));
+findByLastName(lastName: string): Promise<PersonResponse[]> {
+  return firstValueFrom(
+    this.http.get<PersonResponse[]>(
+      `/v1/familyties/lastnames/${encodeURIComponent(lastName)}`,
+      { headers: this.getHeaders }
+    )
+  );
+}
 ----
 
 Reasoning:
 
-* Easy for intermediate engineers to read and debug.
-* Keeps request/response handling close to the interaction logic.
+* Easy to read and to debug.
+* Request and response handling stay close to the interaction that needs them.
 
-=== 4) Use proxy-based local routing
+=== 4) Call relative paths and let the proxy route them
 
-Frontend calls `/v1/...` and relies on Angular dev-server proxy to forward to WireMock.
+The app only calls `/v1/...` and `/actuator/...`.
+The Angular dev server proxies those paths to a backend.
+Which backend is a matter of configuration, not of code.
 
 [source,json]
 ----
@@ -76,189 +77,214 @@ Frontend calls `/v1/...` and relies on Angular dev-server proxy to forward to Wi
   "/v1": {
     "target": "https://localhost:8443",
     "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
+    "changeOrigin": true
+  },
+  "/actuator": {
+    "target": "https://localhost:8443",
+    "secure": false,
+    "changeOrigin": true
   }
 }
 ----
 
-Reasoning:
-
-* Avoids CORS complexity in local development.
-* Mimics environment-driven base URL switching.
-
-=== 5) Normalize generated stubs for browser clients
-
-Generated mappings include strict transport-level headers that browser clients cannot reliably control (`User-Agent`, `accept-encoding`, `X-Forwarded-For`).
-
-The script `scripts/prepare-wiremock-stubs.mjs` removes those matchers before loading mappings into WireMock.
-
-[source,javascript]
-----
-const removeHeaders = new Set(['accept-encoding', 'User-Agent', 'X-Forwarded-For']);
-
-for (const [key] of Object.entries(headers)) {
-  if (removeHeaders.has(key)) {
-    delete headers[key];
-  }
-}
-----
+`proxy.conf.json` targets the contract stubs.
+`proxy.conf.real.json` targets the reference MFA on `http://localhost:8091`.
 
 Reasoning:
 
-* Preserves contract intent while avoiding false negatives from client/runtime-specific headers.
-* Makes generated stubs realistic for browser traffic.
+* No CORS set-up in local development.
+* The MFE never knows where the microservice runs; only the MFA does.
+  That is the separation the pattern asks for.
 
-== Runtime and Tooling Architecture
+=== 5) Use the contract stubs that `family-ties` publishes
+
+Stubs mode serves the WireMock mappings in `family-ties/app/src/main/resources/wiremock`, unchanged.
+`family-ties` verifies those mappings against the real service, so Blue Needle has no stubs of its own and no stub preparation step.
+
+Reasoning:
+
+* One contract, owned by the service that implements it.
+* A contract change in `family-ties` reaches Blue Needle without extra work.
+
+== Runtime and tooling
 
 === Components
 
-* Angular app (`src/app/*`) for manual validation.
-* WireMock container (`docker-compose.iff.yml`) for API simulation.
-* Stub preparation script to convert generated stubs to browser-compatible mappings.
-* BDD smoke suite using Cucumber + Playwright request API.
+* The Angular app in `src/app`.
+* `docker-compose.stubs.yml`, which serves the Family Ties contract stubs in WireMock on `https://localhost:8443`.
+* `scripts/run-smoke.mjs`, which starts a backend and the dev server, runs the smoke suite, and stops everything again.
+* The smoke suite in `blue-needle-smoke/`.
+
+=== Modes
+
+[cols="1,2,2"]
+|===
+| Mode | Backend | Started by
+
+| Stubs
+| WireMock with the Family Ties contract stubs
+| `docker-compose.stubs.yml`
+
+| Real
+| `family-ties` and PostgreSQL, behind the reference MFA on port 8091
+| `family-ties/docker-compose.yml` and `mfe-adapter` with `bootRun`
+|===
+
+In real mode the reference MFA runs with the `local` profile, with login and token exchange switched off.
+It runs on port 8091 because `family-ties` uses port 8080.
+
+Real mode is not verified yet; it waits on issues #9 and #18.
 
 === Container strategy
 
-WireMock mode uses `docker-compose.iff.yml`.
-Real IFF mode uses `red-thread/e2e/src/testE2E/resources/docker-compose.e2e.yml` (the same stack as the Red Thread E2E test suite).
+The WireMock image is pinned to a known version, and the stubs are mounted read-only.
 
 [source,yaml]
 ----
 services:
-  system-admin-wiremock:
-    image: wiremock/wiremock:3.13.2-2-alpine
-    platform: linux/amd64
+  family-ties-stubs:
+    image: wiremock/wiremock:3.13.2-3
+    container_name: blue-needle-family-ties-stubs
     ports:
       - "8443:8443"
     volumes:
-      - ./wiremock/system-admin:/home/wiremock:ro
+      - ../family-ties/app/src/main/resources/wiremock:/home/wiremock:ro
     command:
       - "--https-port"
       - "8443"
-  # Additional services follow the same pattern on ports 8444–8447
-  # (user-account, auth-server, relationship, social-network)
+      - "--global-response-templating"
+      - "--verbose"
 ----
 
 Reasoning:
 
-* Pinning a known version improves repeatability.
-* Explicit `platform: linux/amd64` avoids Apple Silicon pull/runtime issues for this image tag.
+* A pinned image makes runs repeatable.
+* A read-only mount guarantees that Blue Needle uses the contract as published.
 
-== BDD Smoke Test Design
+== BDD smoke tests
 
-== Why Cucumber + Playwright
+=== Why Cucumber and Playwright
 
-* Cucumber gives readable executable specifications for API behavior.
-* Playwright request context provides robust HTTP-level automation without requiring browser UI automation for this use case.
+* Gherkin features describe what a user does and sees, in words a reviewer can check.
+* Playwright drives the UI in a headless browser, so the test covers the app, the proxy and the backend together.
 
-Example step logic:
+=== Writing scenarios
 
-[source,javascript]
+Scenarios describe behaviour on a page, not HTTP calls.
+Test data is set up through the API, in a `Given` step, because setting it up is not what the scenario is about.
+Everything a scenario checks, it checks through the UI.
+
+[source,gherkin]
 ----
-When('health information is retrieved', async function () {
-  this.healthResponse = await this.api.get('/actuator/health');
-  this.healthBody = await this.healthResponse.json();
-});
-
-Then('the application is operational', async function () {
-  assert.equal(this.healthBody.status, 'UP');
-});
+Scenario: Find persons by last name
+  Given the person "John" "Smith" exists
+  And the person "Jane" "Smith" exists
+  When I search for persons with the last name "Smith"
+  Then the persons found include "John Smith"
+  And the persons found include "Jane Smith"
 ----
 
-Scenario focus:
+Steps find elements the way a user does: by panel title, placeholder and button name.
+The helpers in `blue-needle-smoke/support/ui.js` hold those lookups in one place.
 
-* Retrieve health information — assert the application is operational
-* Retrieve service version — assert version name, version code, and all integrated dependencies
+=== Known defects
+
+A scenario that shows an open defect is tagged `@known-defect` together with `@issue-<number>`.
+The default Cucumber profile skips those scenarios, so the suite stays green while the defect has an issue of its own.
+The `known-defects` profile runs only those scenarios:
+
+[source,bash]
+----
+npx cucumber-js --profile known-defects
+----
+
+The pull request that fixes the defect removes both tags.
 
 === Orchestration and reliability
 
-The smoke runner supports two modes, selected by the `IFF_MODE` environment variable (`wiremock` or `real`):
+The smoke runner selects its mode with the `SMOKE_MODE` environment variable, `stubs` by default or `real`.
+It:
 
-1. Brings up the infrastructure (WireMock stubs or full IFF stack).
-2. Waits for the readiness endpoint to respond.
-3. Runs Cucumber scenarios.
-4. Always tears down the infrastructure.
+. installs the headless browser,
+. brings up the backend of the mode,
+. waits until the backend is ready,
+. starts the Angular dev server with the proxy configuration of the mode and waits until it answers,
+. runs the Cucumber scenarios,
+. always stops the dev server and the backend again.
 
 [source,javascript]
 ----
-run('npm', ['run', upScript]);   // wiremock:up or iff:up
-await waitForReady();            // polls readiness URL with timeout
+run('npm', ['run', 'smoke:browser']);
+mode.up();
+await mode.ready();
+background('Angular dev server', 'npx', ['ng', 'serve', '--proxy-config', mode.proxyConfig, ...]);
+await waitFor('Angular dev server', () => httpOk(UI_URL), 180_000);
 run('npm', ['run', 'smoke:test:run']);
-// finally:
-run('npm', ['run', downScript]); // wiremock:down or iff:down
+// finally: stop background processes and mode.down()
 ----
 
-Reliability rationale:
+Reasoning:
 
-* Eliminates race conditions (`ECONNRESET` before service is healthy).
-* Ensures deterministic local and CI behavior in both modes.
+* Readiness checks remove races between the backend, the dev server and the tests.
+* Teardown in `finally` leaves no containers or processes behind, also when a scenario fails.
 
-For Mode A (WireMock), stubs must be generated before the first run and re-generated after any IFF API or implementation change:
+== Standards and conventions
 
-[source,bash]
-----
-cd ../red-thread && ./gradlew :system-admin:docGen :user-account:docGen :auth-server:docGen :relationship:docGen :social-network:docGen --no-daemon
-cd ../blue-needle && npm run smoke:test
-----
+=== Configuration over hard-coding
 
-For Mode B (real IFF stack), Docker images are built automatically when running `:e2e:testE2E` in `red-thread/` (`buildBeforeUp = true`).
-The smoke runner re-uses those images without rebuilding:
-
-[source,bash]
-----
-npm run smoke:test:iff
-----
-
-== Standards and Conventions
-
-=== Configuration-over-hardcoding
-
-* API base path is represented as a state/config value.
-* Smoke steps support per-service base URL overrides via environment variables (`IFF_SYSTEM_ADMIN_URL`, `IFF_USER_ACCOUNT_URL`, `IFF_AUTH_SERVER_URL`, `IFF_RELATIONSHIP_URL`, `IFF_SOCIAL_NETWORK_URL`) and mode selection via `IFF_MODE`.
+* The backend is chosen by the proxy configuration, never in application code.
+* The smoke suite reads the UI address from `BLUE_NEEDLE_URL`, `http://localhost:4200` by default.
+* The smoke runner reads its mode from `SMOKE_MODE` and the MFA port from `SMOKE_MFA_PORT`, `8091` by default.
 
 === Security hygiene
 
 * No credentials are committed.
-* Test values are explicit non-secret defaults for local validation only.
+* Real mode needs `SSL_KEYSTORE_PASSWORD` for the `family-ties` keystore and takes it from the environment only.
 
 === Separation of responsibilities
 
-* Frontend validates integration semantics.
-* Stub generation is owned by each microservice (`red-thread/<service>/build/wiremock/stubs`).
-* Blue Needle consumes and adapts stubs from all five services for browser compatibility.
+* Blue Needle presents the data and handles user interaction.
+* The reference MFA is the only component that knows where `family-ties` runs.
+* `family-ties` owns its contract and the stubs that describe it.
 
-== Project Structure (conceptual)
+== Project structure
 
 [source,text]
 ----
 blue-needle/
-  src/app/                      # Angular UI + API call flow
-  blue-needle-smoke/             # Cucumber features and step definitions
+  src/app/
+    features/persons/         # Persons route: component and service
+    features/relationships/   # Relationships route: component and service
+    features/system/          # System route: component and service
+  blue-needle-smoke/
+    features/                 # Gherkin features
+    steps/                    # Cucumber step definitions
+    support/                  # browser set-up and UI helpers
   scripts/
-    prepare-wiremock-stubs.mjs  # stub normalization
-    run-smoke.mjs               # end-to-end smoke orchestration
-  start-frontend.ps1            # start Angular dev server (PowerShell, kills existing on port 4200)
-  stop-frontend.ps1             # stop Angular dev server (PowerShell)
-  docker-compose.iff.yml        # WireMock mode compose file
-  proxy.conf.json
+    run-smoke.mjs             # smoke orchestration for both modes
+  cucumber.js                 # Cucumber profiles: default and known-defects
+  docker-compose.stubs.yml    # Family Ties contract stubs in WireMock
+  proxy.conf.json             # dev-server proxy to the stubs
+  proxy.conf.real.json        # dev-server proxy to the reference MFA
+  start-frontend.ps1          # start the dev server, stopping any process on port 4200
+  stop-frontend.ps1           # stop the dev server
 ----
 
-== Extension Guidance
+== Extension guidance
 
-For an intermediate engineer, the easiest next extensions are:
+The easiest next extensions are:
 
-* Add negative-path BDD scenarios (e.g., invalid API key, invalid payload).
-* Add schema assertions for response bodies.
-* Add CI job that runs `npm run smoke:test` on pull requests.
-* Introduce a small API service layer if endpoint count grows.
+* Add scenarios for error paths, such as invalid input.
+* Run `npm run smoke:test` in CI on pull requests.
+* Turn on login and token exchange in real mode once the reference MFA supports them end to end.
 
-== Key Trade-offs
+== Key trade-offs
 
 * Simplicity over abstraction: faster understanding, less indirection.
-* Determinism over flexibility: pinned image and explicit readiness checks reduce flaky behavior.
-* Contract realism over strictness: transport-header matcher normalization favors client compatibility.
+* Determinism over flexibility: a pinned image and explicit readiness checks reduce flaky runs.
+* Behaviour over mechanics: scenarios test what a user sees, so they survive changes to the HTTP details.
 
 == Summary
 
-Blue Needle is intentionally small but engineered for reliability. Its value is in proving that generated API guidance and generated stubs are operationally usable by real clients, with fast feedback when integration assumptions drift.
+Blue Needle is small on purpose.
+Its value is in showing how an MFE uses its MFA, and in proving with every smoke run that the Family Ties contract works for a real browser client.

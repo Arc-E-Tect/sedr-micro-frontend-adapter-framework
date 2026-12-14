@@ -2,7 +2,7 @@
 # start-frontend.ps1 — start the Blue Needle Angular dev server
 #
 # Usage:
-#   ./start-frontend.ps1            # proxy to real IFF (Mode B, iff:up must be running)
+#   ./start-frontend.ps1            # proxy to the Family Ties contract stubs (npm run stubs:up must be running)
 #   ./start-frontend.ps1 --open     # open browser automatically
 #
 # The Angular dev server will be available at http://localhost:4200

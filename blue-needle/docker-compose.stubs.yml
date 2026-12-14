@@ -1,0 +1,22 @@
+# Blue Needle — Family Ties contract stubs
+#
+# Serves the WireMock stubs that family-ties publishes and verifies against the
+# real service (family-ties/app/src/main/resources/wiremock, see its
+# testSystemWiremock task) on https://localhost:8443, the target of proxy.conf.json.
+#
+# Start:  npm run stubs:up
+# Stop:   npm run stubs:down
+
+services:
+  family-ties-stubs:
+    image: wiremock/wiremock:3.13.2-3
+    container_name: blue-needle-family-ties-stubs
+    ports:
+      - "8443:8443"
+    volumes:
+      - ../family-ties/app/src/main/resources/wiremock:/home/wiremock:ro
+    command:
+      - "--https-port"
+      - "8443"
+      - "--global-response-templating"
+      - "--verbose"
