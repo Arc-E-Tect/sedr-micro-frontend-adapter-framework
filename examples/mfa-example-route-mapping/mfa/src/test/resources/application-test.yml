@@ -10,10 +10,6 @@ spring:
       ddl-auto: create-drop
     show-sql: false
 
-  # Disable Kafka auto-configuration; tests use embedded Kafka where needed
-  kafka:
-    bootstrap-servers: ${spring.embedded.kafka.brokers:localhost:9092}
-
 server:
   port: 0   # Random port for tests
   ssl:
@@ -48,9 +44,3 @@ mfe-adapter:
 
   mtls:
     enabled: false
-
-  kafka:
-    reference-data:
-      topic-pattern: "reference-data\\..*"
-    consumer:
-      group-id: mfe-adapter-reference-data-test

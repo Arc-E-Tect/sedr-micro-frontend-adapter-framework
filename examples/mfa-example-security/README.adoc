@@ -348,7 +348,6 @@ Under `spring.profiles.active=security-mfa`:
 |===
 
 .Disabled (not on classpath in this example)
-* Kafka (`KafkaAutoConfiguration` excluded) — no reference-data events
 * mTLS (`mfe-adapter.mtls.enabled=false`) — plain HTTP to keep the topology simple
 * Spring Security OAuth2 client auto-configuration — the MFA manages its own OIDC flow
 

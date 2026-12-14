@@ -23,7 +23,6 @@ public class MfeAdapterProperties {
     private Versioning versioning = new Versioning();
     private Routing routing = new Routing();
     private Mtls mtls = new Mtls();
-    private Kafka kafka = new Kafka();
 
     // -----------------------------------------------------------------
     // Getters / setters
@@ -52,9 +51,6 @@ public class MfeAdapterProperties {
 
     public Mtls getMtls() { return mtls; }
     public void setMtls(Mtls mtls) { this.mtls = mtls; }
-
-    public Kafka getKafka() { return kafka; }
-    public void setKafka(Kafka kafka) { this.kafka = kafka; }
 
     // -----------------------------------------------------------------
     // Nested configuration classes
@@ -210,30 +206,5 @@ public class MfeAdapterProperties {
         public void setTrustStorePassword(String trustStorePassword) { this.trustStorePassword = trustStorePassword; }
         public String getTrustStoreType() { return trustStoreType; }
         public void setTrustStoreType(String trustStoreType) { this.trustStoreType = trustStoreType; }
-    }
-
-    public static class Kafka {
-        private ReferenceData referenceData = new ReferenceData();
-        private Consumer consumer = new Consumer();
-
-        public ReferenceData getReferenceData() { return referenceData; }
-        public void setReferenceData(ReferenceData referenceData) { this.referenceData = referenceData; }
-        public Consumer getConsumer() { return consumer; }
-        public void setConsumer(Consumer consumer) { this.consumer = consumer; }
-
-        public static class ReferenceData {
-            /** Regex topic pattern to subscribe to for reference-data events. */
-            private String topicPattern = "reference-data\\..*";
-
-            public String getTopicPattern() { return topicPattern; }
-            public void setTopicPattern(String topicPattern) { this.topicPattern = topicPattern; }
-        }
-
-        public static class Consumer {
-            private String groupId = "mfa-reference-data";
-
-            public String getGroupId() { return groupId; }
-            public void setGroupId(String groupId) { this.groupId = groupId; }
-        }
     }
 }

@@ -19,7 +19,7 @@ Before working with this template, ensure the following tools are installed:
 
 * JDK 21 or later (`java -version` should report `21.x.x`).
 * Gradle 9.4.1 — the Gradle wrapper included in the project handles this automatically.
-* Docker (for running the OIDC Provider, Kafka, and the target microservice locally).
+* Docker (for running the OIDC Provider and the target microservice locally).
 * Access to a Maven-compatible artifact repository hosting Spring Boot 4 artifacts.
 
 == Getting Started
@@ -54,7 +54,7 @@ The persistence adapter tests use the `test` Spring profile which activates an i
 
 === Start the Application Locally
 
-Start a local OIDC Provider and Kafka instance using Docker Compose (see <<deployment-guide.adoc#local-docker-compose,Deployment Guide — Local Docker Compose>>), then run:
+Start a local OIDC Provider using Docker Compose (see <<deployment-guide.adoc#local-docker-compose,Deployment Guide — Local Docker Compose>>), then run:
 
 [source,bash]
 ----
@@ -89,8 +89,7 @@ mfe-adapter/
 │   │   │   └── infrastructure/
 │   │   │       ├── config/           # Spring config beans & properties
 │   │   │       ├── inbound/
-│   │   │       │   ├── web/          # Controllers, filter, DTOs
-│   │   │       │   └── messaging/    # Kafka listener
+│   │   │       │   └── web/          # Controllers, filter, DTOs
 │   │   │       └── outbound/
 │   │   │           ├── http/         # WebClient adapters
 │   │   │           └── persistence/  # JPA entities, repos, adapters
@@ -321,27 +320,38 @@ Three extension point interfaces are provided in the `com.arc_e_tect.book.sedr.m
 
 ==== `RequestValidator`
 
-Implement `RequestValidator` to add business or content validation rules.
+Implement `RequestValidator` to check that a request matches the contract between the MFE and the MFE Adapter: a well-formed body, required fields, and the expected syntax of values.
 If the validator returns a failure result, the MFE Adapter returns HTTP 422 to the MFE without forwarding the request to the MS.
+
+A validator checks the shape of a request, not its meaning.
+Business rules, such as whether a referenced entity exists, belong to the MS: the MFE Adapter applies no domain logic (whitepaper, section 5.4).
 
 [source,java]
 ----
 @Component
-public class CountryCodeValidator implements RequestValidator {
+public class PersonRequestValidator implements RequestValidator {
 
-    private final ReferenceDataStorePort refDataStore;
+    private final ObjectMapper objectMapper;
 
-    public CountryCodeValidator(ReferenceDataStorePort refDataStore) {
-        this.refDataStore = refDataStore;
+    public PersonRequestValidator(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+    }
+
+    @Override
+    public boolean supports(ProxiedRequest request) {
+        return "POST".equals(request.getMethod()) && request.getPath().startsWith("/persons");
     }
 
     @Override
     public ValidationResult validate(ProxiedRequest request) {
-        // Parse body, extract country code, look it up in the cache
-        String countryCode = extractCountryCode(request);
-        return refDataStore.findByTypeAndCode("country-codes", countryCode)
-                .map(e -> ValidationResult.ok())
-                .orElse(ValidationResult.failure("Unknown country code: " + countryCode));
+        try {
+            JsonNode body = objectMapper.readTree(request.getBody());
+            return body.hasNonNull("firstName") && body.hasNonNull("lastName")
+                    ? ValidationResult.ok()
+                    : ValidationResult.failure("firstName and lastName are required");
+        } catch (IOException e) {
+            return ValidationResult.failure("The request body is not valid JSON");
+        }
     }
 }
 ----
@@ -395,34 +405,6 @@ public class SensitiveFieldMaskTransformer implements ResponseTransformer {
                 .headers(response.getHeaders())
                 .body(masked)
                 .build();
-    }
-}
-----
-
-=== Consuming the Reference-Data Cache
-
-SPI implementations can inject `ReferenceDataStorePort` to query the local cache without making a synchronous HTTP call:
-
-[source,java]
-----
-@Component
-public class CurrencyEnricher implements RequestTransformer {
-
-    private final ReferenceDataStorePort refDataStore;
-
-    public CurrencyEnricher(ReferenceDataStorePort refDataStore) {
-        this.refDataStore = refDataStore;
-    }
-
-    @Override
-    public ProxiedRequest transform(ProxiedRequest request) {
-        // Look up cached currency metadata and add as a request header
-        refDataStore.findByTypeAndCode("currencies", "EUR")
-                .ifPresent(entry -> request.getHeaders()
-                        .computeIfAbsent("X-Currency-Name", k -> List.of())
-                        // headers are immutable in ProxiedRequest; use the builder instead
-                        );
-        return request; // return a modified copy in real code
     }
 }
 ----
@@ -551,15 +533,6 @@ The following table lists every supported property.
 | —
 | Truststore password.
   Supply via environment variable `MFE_ADAPTER_TRUSTSTORE_PASSWORD`.
-
-| `mfe-adapter.kafka.reference-data.topic-pattern`
-| `reference-data\\..*`
-| Java regex matched against Kafka topic names.
-  All matching topics are consumed.
-
-| `mfe-adapter.kafka.consumer.group-id`
-| `mfe-adapter-reference-data`
-| Kafka consumer group identifier.
 |===
 
 == Running Tests

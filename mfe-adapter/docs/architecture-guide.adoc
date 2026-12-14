@@ -107,9 +107,6 @@ The MFE Adapter is never exposed to the public internet; only the AG can reach i
 
 | Authorization Service
 | Swaps an OIDC user token for a short-lived inner token enriched with RBAC and ABAC claims.
-
-| Reference Data MS
-| Publishes reference-data change events to Kafka topics.
 |===
 
 For a visual representation, see <<fig-c4-context>>.
@@ -126,9 +123,8 @@ The MFE Adapter service boundary contains two containers:
 
 * *MFE Adapter Spring Boot App* — the main Java 21 process.
   It handles session management, OAuth2 / OIDC flows, inner-token exchange, SPI-based request customisation, and MS proxying.
-  It also consumes Kafka events to maintain the reference-data cache.
 * *H2 In-Memory DB* — the embedded relational database used in development and as the default in production.
-  It stores active sessions and the reference-data cache.
+  It stores active sessions.
   In production environments with multiple replicas, H2 must be replaced by a shared store such as Redis or a managed relational database; see the link:deployment-guide.adoc[Deployment Guide].
 
 All inbound traffic arrives from the AG over mutual TLS (mTLS).
@@ -157,28 +153,25 @@ The domain layer must not depend on any infrastructure framework.
 * `Session` — represents an authenticated MFE Adapter session tied to an OIDC user token.
 * `UserToken` — wraps the raw OIDC `access_token` with its expiry and subject.
 * `InnerToken` — the Authorization Service-issued inner token carrying RBAC/ABAC claims.
-* `ReferenceDataEntry` — a single cached code-table value from the Reference Data MS.
 * `ProxiedRequest` / `ProxiedResponse` — transport-agnostic wrappers for HTTP request/response data forwarded to the MS.
 * `ValidationResult` — carries the outcome of SPI-based request validation.
 
 .Inbound ports (use cases)
 * `HandleRequestUseCase` — entry point for every proxied API call from the MFE.
 * `AuthenticateUserUseCase` — manages OAuth2 login, callback handling, and logout.
-* `ProcessReferenceDataEventUseCase` — handles Kafka reference-data change events.
 
 .Outbound ports
 * `SessionStorePort` — persist and retrieve sessions.
 * `InnerTokenServicePort` — delegate inner-token acquisition to the Authorization Service.
 * `IdentityProviderPort` — delegate OAuth2 operations to the OIDC Provider.
 * `MicroserviceClientPort` — forward HTTP requests to the target MS.
-* `ReferenceDataStorePort` — read and write the reference-data cache.
 
 ==== SPI (Extension Points)
 
 The MFE Adapter exposes five Strategy interfaces that individual MFE Adapter instances can implement to customise behaviour.
 
 .Request / response pipeline
-* `RequestValidator` — veto a proxied request based on payload content or business rules.
+* `RequestValidator` — veto a proxied request that doesn't match the MFE contract (syntax, schema, required fields); business rules belong to the MS.
 * `RequestTransformer` — rewrite the proxied request before it is forwarded to the MS.
 * `ResponseTransformer` — rewrite the MS response before it is returned to the MFE.
 
@@ -202,7 +195,6 @@ It contains no domain model logic and no framework code.
 .Application services
 * `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: session lookup → inner-token swap → SPI validation → SPI request transformation → MS forwarding → SPI response transformation.
 * `AuthenticationApplicationService` — handles the OAuth2 code exchange, session creation with TTL, and logout with token revocation.
-* `ReferenceDataApplicationService` — routes Kafka events to the reference-data store via CREATE / UPDATE / DELETE semantics.
 
 ==== Infrastructure Layer
 
@@ -213,10 +205,9 @@ It adapts the domain ports to concrete technologies.
 * Spring MVC controllers (`MfeAdapterProxyController`, `AuthenticationController`) translate HTTP to domain use-case calls.
 * `ApiKeyValidationFilter` delegates to an optional `ApiKeyValidator` bean; if no bean is declared the filter is a no-op.
 `StandardApiKeyValidator` is a ready-made implementation that enforces the AG API-key handshake.
-* `ReferenceDataEventConsumer` bridges Spring Kafka to the `ProcessReferenceDataEventUseCase`.
 
 .Outbound adapters
-* `SessionStoreAdapter` / `ReferenceDataStoreAdapter` implement the corresponding ports using H2 via Spring Data JPA.
+* `SessionStoreAdapter` implements `SessionStorePort` using H2 via Spring Data JPA.
 * `MicroserviceRestClientAdapter` implements `MicroserviceClientPort` using a mTLS-enabled `WebClient`.
 * `OidcProviderAdapter` implements `IdentityProviderPort` using the OIDC Provider's endpoints.
 * `AuthorizationServiceAdapter` implements `InnerTokenServicePort` by calling the Authorization Service token-swap endpoint.
@@ -224,7 +215,6 @@ It adapts the domain ports to concrete technologies.
 .Configuration
 * `MfeAdapterProperties` — type-safe `@ConfigurationProperties` aggregating all `mfe-adapter.*` YAML properties.
 * `SecurityConfiguration` — Spring Security filter chain (stateless, API-key filter before authentication).
-* `KafkaConfiguration` — consumer factory for pattern-based topic subscription.
 * `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS, Authorization Service, OIDC Provider).
 
 For a detailed component view, see <<fig-c4-component>>.
@@ -300,19 +290,6 @@ When one or more SPI beans are registered, `MfeAdapterRequestApplicationService`
 .Customised request-proxy sequence (with SPI implementations)
 plantuml::design/diagrams/sequence-request-proxy.puml[format=svg,opts=inline]
 
-== Reference-Data Cache
-
-The MFE Adapter maintains an in-memory reference-data cache backed by H2.
-Changes in the Reference Data MS are propagated via Kafka.
-`ReferenceDataEventConsumer` subscribes to a configurable topic-pattern regex and calls `ReferenceDataApplicationService` with the event type (`CREATE`, `UPDATE`, `DELETE`) and the changed entry.
-The cache enables the SPI validators and transformers to enrich or validate requests with reference data without a synchronous call to the Reference Data MS on every request.
-
-For the event sequence, see <<fig-seq-refdata>>.
-
-[[fig-seq-refdata]]
-.Reference-data cache update sequence
-plantuml::design/diagrams/sequence-reference-data.puml[format=svg,opts=inline]
-
 == Deployment Overview
 
 === Runtime Requirements
@@ -320,7 +297,6 @@ plantuml::design/diagrams/sequence-reference-data.puml[format=svg,opts=inline]
 The MFE Adapter requires:
 
 * JDK 21 or later.
-* Kafka cluster accessible at the configured bootstrap servers.
 * OIDC Provider configured with an OIDC client.
 * Authorization Service endpoint reachable from the MFE Adapter pod/container.
 * PKI certificates for mTLS (AG ↔ MFE Adapter and MFE Adapter ↔ MS chains).
@@ -338,7 +314,7 @@ The MFE Adapter requires:
 | Developer machine: mTLS disabled, plain HTTP port 8080, H2 console enabled.
 
 | `test`
-| JUnit / Spring Test: random port, mTLS disabled, H2 in-memory, embedded Kafka.
+| JUnit / Spring Test: random port, mTLS disabled, H2 in-memory.
 |===
 
 See the link:deployment-guide.adoc[Deployment Guide] for full environment-variable and Kubernetes configuration.

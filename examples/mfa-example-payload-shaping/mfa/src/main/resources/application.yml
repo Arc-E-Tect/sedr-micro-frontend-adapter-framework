@@ -21,15 +21,6 @@ spring:
     console:
       enabled: false   # Enable only in the local profile (application-local.yml)
 
-  # ── Kafka ─────────────────────────────────────────────────────────────────
-  kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    consumer:
-      auto-offset-reset: earliest
-      enable-auto-commit: false
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-
   # ── Security / OAuth2 ─────────────────────────────────────────────────────
   security:
     oauth2:
@@ -105,11 +96,6 @@ mfe-adapter:
     trust-store-password: ${MFE_ADAPTER_TRUSTSTORE_PASSWORD}
     trust-store-type: PKCS12
 
-  kafka:
-    reference-data:
-      topic-pattern: "reference-data\\..*"
-    consumer:
-      group-id: ${MFE_ADAPTER_KAFKA_CONSUMER_GROUP_ID:mfe-adapter-reference-data}
 
 # ── Logging ──────────────────────────────────────────────────────────────────
 logging:

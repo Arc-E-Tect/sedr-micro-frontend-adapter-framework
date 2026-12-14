@@ -17,7 +17,6 @@
 #   - session.required: true  (creates a real session, activates OidcProviderAdapter and AuthenticationController)
 #   - authorization-service.required: true  (activates AuthorizationServiceAdapter)
 #   - mTLS disabled (plain HTTP to keep topology simple)
-#   - Kafka excluded (no reference-data events in this example)
 
 server:
   port: 8080
@@ -27,7 +26,6 @@ server:
 spring:
   autoconfigure:
     exclude:
-      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
       - org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAuth2ClientAutoConfiguration
       - org.springframework.boot.autoconfigure.security.oauth2.resource.servlet.OAuth2ResourceServerAutoConfiguration
       - org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration

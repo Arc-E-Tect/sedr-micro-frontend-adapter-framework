@@ -16,7 +16,7 @@ All sensitive values (passwords, secrets) must be supplied via environment varia
 == Local Development with Docker Compose
 
 A `docker-compose.yml` is provided at the repository root.
-It starts the <<oidc-provider,OIDC Provider>> and a single-node Kafka cluster.
+It starts the <<oidc-provider,OIDC Provider>>.
 The MFE Adapter itself runs locally outside Docker using the `local` Spring profile.
 
 Start the dependency stack:
@@ -91,16 +91,6 @@ The following table lists all required and optional variables.
 | Yes (mTLS)
 | Password for the PKCS#12 truststore used in mTLS connections.
 
-| `KAFKA_BOOTSTRAP_SERVERS`
-| Yes
-| Comma-separated list of Kafka broker addresses.
-  Example: `kafka-broker-1:9092,kafka-broker-2:9092`.
-
-| `MFE_ADAPTER_KAFKA_CONSUMER_GROUP_ID`
-| No
-| Kafka consumer group ID.
-  Defaults to `mfe-adapter-reference-data`.
-  Use a unique value per MFE Adapter instance to avoid partition assignment conflicts.
 |===
 
 == mTLS Certificate Setup
@@ -281,29 +271,9 @@ The following steps are generic; refer to your chosen provider's documentation f
 
 Set the `access_token` lifetime in the realm or application settings to match or exceed the MFE Adapter session TTL configured in `mfe-adapter.session.ttl-minutes`.
 
-== Kafka Topic Configuration
-
-The MFE Adapter subscribes to topics matching the regex defined in `mfe-adapter.kafka.reference-data.topic-pattern`.
-The default pattern `reference-data\\..*` matches any topic prefixed with `reference-data.`.
-Examples of matching topic names:
-
-* `reference-data.country-codes`
-* `reference-data.currencies`
-* `reference-data.product-categories`
-
-Create topics with a replication factor of at least 3 in production clusters.
-Example using the Kafka CLI:
-
-[source,bash]
-----
-kafka-topics.sh --bootstrap-server kafka:9092 --create \
-  --topic reference-data.country-codes \
-  --partitions 3 --replication-factor 3
-----
-
 == Production Cache Considerations
 
-The default configuration uses H2 in-memory for both the session store and reference-data cache.
+The default configuration uses H2 in-memory for the session store.
 H2 is not suitable for production deployments because:
 
 * Data is lost on pod restart.
@@ -311,8 +281,8 @@ H2 is not suitable for production deployments because:
 
 === Replacing H2 with Redis
 
-Implement `SessionStorePort` and `ReferenceDataStorePort` using `spring-data-redis`.
-Register the beans as `@Primary` to override the H2-backed adapters provided by the template.
+Implement `SessionStorePort` using `spring-data-redis`.
+Register the bean as `@Primary` to override the H2-backed adapter provided by the template.
 No changes to the application or domain layers are needed.
 
 === Replacing H2 with a Relational Database
@@ -354,7 +324,6 @@ docker run -p 8443:8443 \
   -e MFE_ADAPTER_MS_BASE_URL=https://customer-ms.internal.example.com \
   -e MFE_ADAPTER_KEYSTORE_PASSWORD=<password> \
   -e MFE_ADAPTER_TRUSTSTORE_PASSWORD=<password> \
-  -e KAFKA_BOOTSTRAP_SERVERS=kafka:9092 \
   -v /path/to/certs:/mnt/certs \
   my-mfe-adapter:latest
 ----
@@ -415,8 +384,6 @@ spec:
               value: "https://authz.internal.example.com"
             - name: MFE_ADAPTER_MS_BASE_URL
               value: "https://customer-ms.internal.example.com"
-            - name: KAFKA_BOOTSTRAP_SERVERS
-              value: "kafka:9092"
           volumeMounts:
             - name: certs
               mountPath: /mnt/certs

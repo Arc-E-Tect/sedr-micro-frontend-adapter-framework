@@ -31,7 +31,7 @@ dependencies {
     // Reactive HTTP client (WebClient) used for outbound calls to MS / SecService / Identity Provider (IdP)
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
 
-    // Persistence – H2 in-memory store for sessions and reference-data cache
+    // Persistence – H2 in-memory store for sessions
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     runtimeOnly 'com.h2database:h2'
 
@@ -44,12 +44,10 @@ dependencies {
     // Actuator
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
 
-    // Kafka – reference-data event subscription (not used in security-mfa; kept for library compilation compatibility)
-    compileOnly 'org.springframework.kafka:spring-kafka'
-
     // Testing
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
 }
 
 tasks.withType(Test) {
@@ -73,14 +71,11 @@ tasks.named('jacocoTestCoverageVerification') {
     // Exclude only pure infrastructure with no testable logic.
     classDirectories.setFrom(
         fileTree(layout.buildDirectory.dir('classes/java/main')) {
-            // Kafka infrastructure deleted from security-mfa; not present
             // Pure infrastructure with no logic to verify
             exclude '**/MfeAdapterApplication.class'
             exclude '**/AuthenticationException.class'
             exclude '**/SessionEntity.class'
             exclude '**/SessionEntity$*.class'
-            exclude '**/ReferenceDataEntity.class'
-            exclude '**/ReferenceDataEntity$*.class'
             exclude '**/MfeAdapterProperties$OidcProvider.class'
             exclude '**/MfeAdapterProperties$AuthorizationService.class'
             exclude '**/MfeAdapterProperties$Mtls.class'
