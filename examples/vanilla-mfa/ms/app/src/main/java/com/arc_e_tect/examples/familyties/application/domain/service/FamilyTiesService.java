@@ -16,6 +16,13 @@ import com.arc_e_tect.examples.familyties.application.port.inbound.FamilyQueryUs
 import com.arc_e_tect.examples.familyties.application.port.inbound.PersonCommandUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.RelationshipCommandUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.RelationshipQueryUseCase;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddRelationshipCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.DeletePersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.query.FindFamilyMembersQuery;
+import com.arc_e_tect.examples.familyties.application.port.inbound.query.FindRelationsQuery;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.PersonResult;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.RelationshipResult;
 import com.arc_e_tect.examples.familyties.application.port.outbound.PersonRepositoryPort;
 import com.arc_e_tect.examples.familyties.application.port.outbound.RelationshipRepositoryPort;
 
@@ -30,31 +37,38 @@ public class FamilyTiesService implements PersonCommandUseCase, FamilyQueryUseCa
     }
 
     @Override
-    public Person addPerson(String firstName, String lastName) {
+    public PersonResult addPerson(AddPersonCommand command) {
+        String firstName = command.firstName();
+        String lastName = command.lastName();
         personRepository.findByFirstAndLastName(firstName, lastName)
                 .ifPresent(existing -> { throw new ConflictException("Person already exists: " + firstName + " " + lastName); });
         Person person = Person.createNew(firstName, lastName);
-        return personRepository.save(person);
+        return toResult(personRepository.save(person));
     }
 
     @Override
-    public void deletePerson(String firstName, String lastName) {
+    public void deletePerson(DeletePersonCommand command) {
+        String firstName = command.firstName();
+        String lastName = command.lastName();
         Person person = personRepository.findByFirstAndLastName(firstName, lastName)
                 .orElseThrow(() -> new NotFoundException("Person not found: " + firstName + " " + lastName));
         personRepository.delete(person);
     }
 
     @Override
-    public List<Person> getFamilyMembers(String lastName, int page, int size) {
-        int boundedSize = Math.min(Math.max(size, 1), 10);
-        int normalizedPage = Math.max(page, 0);
-        return personRepository.findByLastName(lastName, normalizedPage, boundedSize);
+    public List<PersonResult> getFamilyMembers(FindFamilyMembersQuery query) {
+        int boundedSize = Math.min(Math.max(query.size(), 1), 10);
+        int normalizedPage = Math.max(query.page(), 0);
+        return personRepository.findByLastName(query.lastName(), normalizedPage, boundedSize).stream()
+                .map(FamilyTiesService::toResult)
+                .collect(Collectors.toList());
     }
 
     @Override
-    public Relationship addRelationship(String fromFirstName, String fromLastName, String toFirstName, String toLastName, RelationshipType type) {
-        Person from = getPersonByName(fromFirstName, fromLastName);
-        Person to = getPersonByName(toFirstName, toLastName);
+    public RelationshipResult addRelationship(AddRelationshipCommand command) {
+        RelationshipType type = RelationshipType.fromName(command.type());
+        Person from = getPersonByName(command.fromFirstName(), command.fromLastName());
+        Person to = getPersonByName(command.toFirstName(), command.toLastName());
 
         if (relationshipRepository.existsBetween(from.getId(), to.getId(), type)) {
             throw new ConflictException("Relationship already exists");
@@ -63,11 +77,13 @@ public class FamilyTiesService implements PersonCommandUseCase, FamilyQueryUseCa
         enforceConstraints(type, to.getId(), from.getId());
 
         Relationship relationship = Relationship.createNew(from.getId(), to.getId(), type);
-        return relationshipRepository.save(relationship);
+        return toResult(relationshipRepository.save(relationship));
     }
 
     @Override
-    public List<Person> findRelations(String lastName, RelationshipType type) {
+    public List<PersonResult> findRelations(FindRelationsQuery query) {
+        String lastName = query.lastName();
+        RelationshipType type = RelationshipType.fromName(query.type());
         List<Person> subjects = personRepository.findByLastName(lastName, 0, 100);
         if (subjects.isEmpty()) {
             throw new NotFoundException("No persons with last name: " + lastName);
@@ -92,7 +108,17 @@ public class FamilyTiesService implements PersonCommandUseCase, FamilyQueryUseCa
 
         return related.stream()
                 .distinct()
+                .map(FamilyTiesService::toResult)
                 .collect(Collectors.toList());
+    }
+
+    private static PersonResult toResult(Person person) {
+        return new PersonResult(person.getId(), person.getFirstName(), person.getLastName());
+    }
+
+    private static RelationshipResult toResult(Relationship relationship) {
+        return new RelationshipResult(relationship.getId(), relationship.getFromPersonId(),
+                relationship.getToPersonId(), relationship.getType().name());
     }
 
     private Person getPersonByName(String firstName, String lastName) {

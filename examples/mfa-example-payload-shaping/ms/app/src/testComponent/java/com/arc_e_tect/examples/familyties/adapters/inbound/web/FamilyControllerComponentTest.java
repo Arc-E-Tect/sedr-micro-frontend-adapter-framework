@@ -1,7 +1,6 @@
 package com.arc_e_tect.examples.familyties.adapters.inbound.web;
 
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -21,6 +20,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.arc_e_tect.examples.familyties.application.port.inbound.FamilyQueryUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.PersonCommandUseCase;
+import com.arc_e_tect.examples.familyties.application.port.inbound.query.FindFamilyMembersQuery;
 
 @ExtendWith(MockitoExtension.class)
 @ActiveProfiles("testcomponent")
@@ -45,7 +45,7 @@ class FamilyControllerComponentTest {
     @Test
     @DisplayName("returns 404 when no family members are found")
     void returnsNotFoundWhenNoFamilyMembers() throws Exception {
-        given(familyQueryUseCase.getFamilyMembers(anyString(), anyInt(), anyInt())).willReturn(Collections.emptyList());
+        given(familyQueryUseCase.getFamilyMembers(any(FindFamilyMembersQuery.class))).willReturn(Collections.emptyList());
 
         mockMvc.perform(get("/v1/familyties/lastnames/Unknown").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());

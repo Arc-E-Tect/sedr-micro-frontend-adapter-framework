@@ -15,11 +15,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.http.ResponseEntity;
 
-import com.arc_e_tect.examples.familyties.adapters.inbound.web.dto.PersonRequest;
-import com.arc_e_tect.examples.familyties.adapters.inbound.web.dto.PersonResponse;
-import com.arc_e_tect.examples.familyties.application.domain.model.Person;
+import com.arc_e_tect.examples.familyties.adapters.inbound.web.request.PersonRequest;
+import com.arc_e_tect.examples.familyties.adapters.inbound.web.response.PersonResponse;
 import com.arc_e_tect.examples.familyties.application.port.inbound.FamilyQueryUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.PersonCommandUseCase;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.DeletePersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.query.FindFamilyMembersQuery;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.PersonResult;
 
 class FamilyControllerTest {
 
@@ -37,8 +40,8 @@ class FamilyControllerTest {
     @Test
     @DisplayName("adds a person and returns a created response")
     void addsPersonAndReturnsCreated() {
-        Person person = new Person(UUID.randomUUID(), "John", "Smith");
-        when(personCommand.addPerson("John", "Smith")).thenReturn(person);
+        PersonResult person = new PersonResult(UUID.randomUUID(), "John", "Smith");
+        when(personCommand.addPerson(new AddPersonCommand("John", "Smith"))).thenReturn(person);
         PersonRequest request = new PersonRequest();
         request.setFirstName("John");
         request.setLastName("Smith");
@@ -54,7 +57,7 @@ class FamilyControllerTest {
     @Test
     @DisplayName("returns not found when no family members exist")
     void returnsNotFoundWhenNoFamilyMembers() {
-        when(familyQuery.getFamilyMembers("Smith", 0, 10)).thenReturn(Collections.emptyList());
+        when(familyQuery.getFamilyMembers(new FindFamilyMembersQuery("Smith", 0, 10))).thenReturn(Collections.emptyList());
 
         ResponseEntity<List<PersonResponse>> response = controller.findByLastName("Smith", 0, 10);
 
@@ -64,8 +67,8 @@ class FamilyControllerTest {
     @Test
     @DisplayName("returns family members when present")
     void returnsFamilyMembersWhenPresent() {
-        Person john = new Person(UUID.randomUUID(), "John", "Smith");
-        when(familyQuery.getFamilyMembers("Smith", 0, 10)).thenReturn(List.of(john));
+        PersonResult john = new PersonResult(UUID.randomUUID(), "John", "Smith");
+        when(familyQuery.getFamilyMembers(new FindFamilyMembersQuery("Smith", 0, 10))).thenReturn(List.of(john));
 
         ResponseEntity<List<PersonResponse>> response = controller.findByLastName("Smith", 0, 10);
 
@@ -79,6 +82,6 @@ class FamilyControllerTest {
         ResponseEntity<Void> response = controller.delete("Smith", "John");
 
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
-        verify(personCommand).deletePerson("John", "Smith");
+        verify(personCommand).deletePerson(new DeletePersonCommand("John", "Smith"));
     }
 }

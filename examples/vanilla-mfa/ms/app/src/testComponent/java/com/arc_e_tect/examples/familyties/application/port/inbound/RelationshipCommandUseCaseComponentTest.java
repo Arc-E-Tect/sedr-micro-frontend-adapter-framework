@@ -9,8 +9,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.arc_e_tect.examples.familyties.application.domain.model.Relationship;
-import com.arc_e_tect.examples.familyties.application.domain.model.RelationshipType;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddRelationshipCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.RelationshipResult;
 
 @SpringBootTest
 @ActiveProfiles("testcomponent")
@@ -26,12 +27,12 @@ class RelationshipCommandUseCaseComponentTest {
     @Test
     @DisplayName("adds a relationship through the command use-case")
     void addsRelationshipThroughUseCase() {
-        personCommandUseCase.addPerson("John", "Smith");
-        personCommandUseCase.addPerson("Jane", "Smith");
+        personCommandUseCase.addPerson(new AddPersonCommand("John", "Smith"));
+        personCommandUseCase.addPerson(new AddPersonCommand("Jane", "Smith"));
 
-        Relationship created = relationshipCommandUseCase.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.PARENT);
+        RelationshipResult created = relationshipCommandUseCase.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "parent"));
 
-        assertThat(created.getId()).isNotNull();
-        assertThat(created.getType()).isEqualTo(RelationshipType.PARENT);
+        assertThat(created.id()).isNotNull();
+        assertThat(created.type()).isEqualTo("PARENT");
     }
 }

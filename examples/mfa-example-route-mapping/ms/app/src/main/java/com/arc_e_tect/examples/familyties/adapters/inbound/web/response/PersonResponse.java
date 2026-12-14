@@ -1,4 +1,4 @@
-package com.arc_e_tect.examples.familyties.adapters.inbound.web.dto;
+package com.arc_e_tect.examples.familyties.adapters.inbound.web.response;
 
 import java.util.UUID;
 

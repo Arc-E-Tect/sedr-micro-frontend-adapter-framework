@@ -12,12 +12,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.arc_e_tect.examples.familyties.application.domain.model.Person;
-import com.arc_e_tect.examples.familyties.application.domain.model.RelationshipType;
 import com.arc_e_tect.examples.familyties.application.port.inbound.FamilyQueryUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.PersonCommandUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.RelationshipCommandUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.RelationshipQueryUseCase;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddRelationshipCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.DeletePersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.query.FindFamilyMembersQuery;
+import com.arc_e_tect.examples.familyties.application.port.inbound.query.FindRelationsQuery;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.PersonResult;
 
 @SpringBootTest
 @ActiveProfiles("testcomponent")
@@ -39,39 +43,39 @@ class FamilyTiesServiceComponentTest {
     @Test
     @DisplayName("adds a person and makes them queryable by last name")
     void addsPersonAndFindsByLastName() {
-        Person created = personCommandUseCase.addPerson("John", "Smith");
+        PersonResult created = personCommandUseCase.addPerson(new AddPersonCommand("John", "Smith"));
 
-        List<Person> results = familyQueryUseCase.getFamilyMembers("Smith", 0, 10);
+        List<PersonResult> results = familyQueryUseCase.getFamilyMembers(new FindFamilyMembersQuery("Smith", 0, 10));
 
-        assertThat(created.getId()).isNotNull();
+        assertThat(created.id()).isNotNull();
         assertThat(results)
-                .extracting(Person::getFirstName, Person::getLastName)
+                .extracting(PersonResult::firstName, PersonResult::lastName)
                 .contains(tuple("John", "Smith"));
     }
 
     @Test
     @DisplayName("deletes a person so they no longer appear in family members")
     void deletesPersonAndRemovesFromFamilyMembers() {
-        personCommandUseCase.addPerson("Jane", "Doe");
+        personCommandUseCase.addPerson(new AddPersonCommand("Jane", "Doe"));
 
-        personCommandUseCase.deletePerson("Jane", "Doe");
+        personCommandUseCase.deletePerson(new DeletePersonCommand("Jane", "Doe"));
 
-        List<Person> results = familyQueryUseCase.getFamilyMembers("Doe", 0, 10);
+        List<PersonResult> results = familyQueryUseCase.getFamilyMembers(new FindFamilyMembersQuery("Doe", 0, 10));
         assertThat(results).isEmpty();
     }
 
     @Test
     @DisplayName("adds a relationship and returns related people")
     void addsRelationshipAndFindsRelations() {
-        personCommandUseCase.addPerson("John", "Smith");
-        personCommandUseCase.addPerson("Jane", "Smith");
+        personCommandUseCase.addPerson(new AddPersonCommand("John", "Smith"));
+        personCommandUseCase.addPerson(new AddPersonCommand("Jane", "Smith"));
 
-        relationshipCommandUseCase.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.PARENT);
+        relationshipCommandUseCase.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "parent"));
 
-        List<Person> relations = relationshipQueryUseCase.findRelations("Smith", RelationshipType.PARENT);
+        List<PersonResult> relations = relationshipQueryUseCase.findRelations(new FindRelationsQuery("Smith", "parent"));
 
         assertThat(relations)
-                .extracting(Person::getFirstName, Person::getLastName)
+                .extracting(PersonResult::firstName, PersonResult::lastName)
                 .contains(tuple("John", "Smith"), tuple("Jane", "Smith"));
     }
 }

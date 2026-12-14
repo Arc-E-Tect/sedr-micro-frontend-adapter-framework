@@ -93,16 +93,42 @@ class EnglishToDutchResponseTransformerTest {
     }
 
     // -------------------------------------------------------------------------
-    // transform() — relationship response with nested persons
+    // transform() — relationship response
     // -------------------------------------------------------------------------
 
     @Test
-    @DisplayName("transform() translates nested fromPerson and toPerson fields recursively")
-    void transform_relationshipResponseWithNestedPersons_renamesAllFields() throws Exception {
-        String english = "{\"id\":1," +
-                         "\"fromPerson\":{\"firstName\":\"Jan\",\"lastName\":\"Smit\"}," +
-                         "\"toPerson\":{\"firstName\":\"Piet\",\"lastName\":\"Bakker\"}," +
+    @DisplayName("transform() translates the person ids and the type of a relationship response")
+    void transform_relationshipResponse_renamesPersonIdsAndType() throws Exception {
+        String english = "{\"id\":\"44444444-4444-4444-4444-444444444444\"," +
+                         "\"fromPersonId\":\"11111111-1111-1111-1111-111111111111\"," +
+                         "\"toPersonId\":\"22222222-2222-2222-2222-222222222222\"," +
                          "\"type\":\"parent\"}";
+        ProxiedResponse response = ProxiedResponse.builder()
+                .statusCode(201)
+                .body(english.getBytes(StandardCharsets.UTF_8))
+                .build();
+
+        ProxiedResponse result = transformer.transform(response, dummyRequest);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> body = objectMapper.readValue(result.getBody(), Map.class);
+        assertThat(body)
+                .containsOnlyKeys("id", "vanPersoonId", "naarPersoonId", "soort")
+                .containsEntry("id", "44444444-4444-4444-4444-444444444444")
+                .containsEntry("vanPersoonId", "11111111-1111-1111-1111-111111111111")
+                .containsEntry("naarPersoonId", "22222222-2222-2222-2222-222222222222")
+                .containsEntry("soort", "parent");
+    }
+
+    // -------------------------------------------------------------------------
+    // transform() — nested objects
+    // -------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("transform() translates the fields of nested objects recursively")
+    void transform_nestedObject_renamesNestedFields() throws Exception {
+        String english = "{\"lastName\":\"Smit\"," +
+                         "\"contact\":{\"firstName\":\"Jan\",\"lastName\":\"Smit\"}}";
         ProxiedResponse response = ProxiedResponse.builder()
                 .statusCode(200)
                 .body(english.getBytes(StandardCharsets.UTF_8))
@@ -113,25 +139,15 @@ class EnglishToDutchResponseTransformerTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> body = objectMapper.readValue(result.getBody(), Map.class);
         assertThat(body)
-                .containsEntry("id", 1)
-                .containsEntry("soort", "parent")
-                .doesNotContainKey("type")
-                .doesNotContainKey("fromPerson")
-                .doesNotContainKey("toPerson")
-                .containsKey("vanPersoon")
-                .containsKey("naarPersoon");
+                .containsEntry("achternaam", "Smit")
+                .containsKey("contact");
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> vanPersoon = (Map<String, Object>) body.get("vanPersoon");
-        assertThat(vanPersoon)
+        Map<String, Object> contact = (Map<String, Object>) body.get("contact");
+        assertThat(contact)
+                .containsOnlyKeys("voornaam", "achternaam")
                 .containsEntry("voornaam", "Jan")
                 .containsEntry("achternaam", "Smit");
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> naarPersoon = (Map<String, Object>) body.get("naarPersoon");
-        assertThat(naarPersoon)
-                .containsEntry("voornaam", "Piet")
-                .containsEntry("achternaam", "Bakker");
     }
 
     // -------------------------------------------------------------------------

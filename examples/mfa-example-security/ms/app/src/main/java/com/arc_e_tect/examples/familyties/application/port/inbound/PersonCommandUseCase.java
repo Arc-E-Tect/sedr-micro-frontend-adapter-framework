@@ -1,8 +1,10 @@
 package com.arc_e_tect.examples.familyties.application.port.inbound;
 
-import com.arc_e_tect.examples.familyties.application.domain.model.Person;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.DeletePersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.PersonResult;
 
 public interface PersonCommandUseCase {
-    Person addPerson(String firstName, String lastName);
-    void deletePerson(String firstName, String lastName);
+    PersonResult addPerson(AddPersonCommand command);
+    void deletePerson(DeletePersonCommand command);
 }

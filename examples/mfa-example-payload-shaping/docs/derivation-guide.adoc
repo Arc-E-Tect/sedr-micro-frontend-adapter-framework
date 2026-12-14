@@ -53,12 +53,14 @@ by the transformer beans.
 |`soort`
 |`type`
 
-|`vanPersoon`
-|`fromPerson`
+|`vanPersoonId`
+|`fromPersonId`
 
-|`naarPersoon`
-|`toPerson`
+|`naarPersoonId`
+|`toPersonId`
 |===
+
+`vanPersoonId` and `naarPersoonId` occur only in responses, so only the response transformer renames them.
 
 Field _values_ (e.g. the relationship type value `parent`) pass through
 unchanged; only key names are translated.
@@ -98,7 +100,7 @@ On every response with a non-empty body the transformer:
 
 . Detects whether the body is a JSON array (starts with `[`) or a JSON object.
 . Recursively renames all English keys to their Dutch equivalents, handling
-  both nested objects (e.g. `fromPerson` / `toPerson`) and top-level arrays.
+  both nested objects and top-level arrays.
 . Returns a new `ProxiedResponse` with the translated body.
 
 Responses with an empty body (HTTP 204 No Content) are skipped.
@@ -120,7 +122,7 @@ Four Dutch-named schema files were added under `openapi/components/mfa/`:
 * `DutchPersonResponse.yaml` — `voornaam`, `achternaam`
 * `DutchRelationshipRequest.yaml` — `vanVoornaam`, `vanAchternaam`,
   `naarVoornaam`, `naarAchternaam`, `soort`
-* `DutchRelationshipResponse.yaml` — `id`, `vanPersoon`, `naarPersoon`, `soort`
+* `DutchRelationshipResponse.yaml` — `id`, `vanPersoonId`, `naarPersoonId`, `soort`
 
 The `mfa-api.yaml` root document was updated to reference these schemas for
 all MFA-surface endpoints.
@@ -134,7 +136,7 @@ The Angular MFE (`mfe/`) was updated to use Dutch field names throughout:
   `voornaam` and `achternaam`.
 * `relationships.service.ts` — `RelationshipRequest` uses
   `vanVoornaam`, `vanAchternaam`, `naarVoornaam`, `naarAchternaam`, `soort`;
-  `RelationshipResponse` uses `vanPersoon`, `naarPersoon`, `soort`.
+  `RelationshipResponse` uses `id`, `vanPersoonId`, `naarPersoonId`, `soort`.
 * All component TypeScript files and HTML templates use Dutch field names,
   labels, and placeholder text.
 * The application title is `Familiebanden MFE`.
@@ -149,10 +151,8 @@ receives and returns English field names.
 
 === Why recursive key renaming?
 
-The `fromPerson` / `toPerson` objects inside a relationship response are
-themselves person objects containing `firstName` and `lastName`.
-Recursive traversal ensures those nested fields are also translated without
-requiring separate handling per endpoint.
+The Family Ties responses are flat today: a person, a list of persons, or a relationship that refers to its persons by id.
+Recursive traversal keeps the transformers correct when a payload nests objects, without separate handling per endpoint.
 
 === Why Jackson instead of string replacement?
 

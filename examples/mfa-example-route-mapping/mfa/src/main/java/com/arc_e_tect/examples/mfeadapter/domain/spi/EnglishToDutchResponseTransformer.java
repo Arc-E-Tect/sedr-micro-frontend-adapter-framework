@@ -24,13 +24,12 @@ import java.util.Map;
  *   <li>{@code toFirstName}  → {@code naarVoornaam}</li>
  *   <li>{@code toLastName}   → {@code naarAchternaam}</li>
  *   <li>{@code type}         → {@code soort}</li>
- *   <li>{@code fromPerson}   → {@code vanPersoon}</li>
- *   <li>{@code toPerson}     → {@code naarPersoon}</li>
+ *   <li>{@code fromPersonId} → {@code vanPersoonId}</li>
+ *   <li>{@code toPersonId}   → {@code naarPersoonId}</li>
  * </ul>
  *
- * <p>Nested objects ({@code fromPerson} / {@code toPerson}) and JSON arrays
- * are translated recursively.  Responses with an empty body (e.g. HTTP 204)
- * are skipped via {@link #supports(ProxiedResponse)}.
+ * <p>Nested objects and JSON arrays are translated recursively.
+ * Responses with an empty body (e.g. HTTP 204) are skipped via {@link #supports(ProxiedResponse)}.
  */
 public class EnglishToDutchResponseTransformer implements ResponseTransformer {
 
@@ -42,8 +41,8 @@ public class EnglishToDutchResponseTransformer implements ResponseTransformer {
             "toFirstName",   "naarVoornaam",
             "toLastName",    "naarAchternaam",
             "type",          "soort",
-            "fromPerson",    "vanPersoon",
-            "toPerson",      "naarPersoon"
+            "fromPersonId",  "vanPersoonId",
+            "toPersonId",    "naarPersoonId"
     );
 
     private final ObjectMapper objectMapper;

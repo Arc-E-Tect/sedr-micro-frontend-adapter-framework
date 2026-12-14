@@ -169,12 +169,14 @@ npm test
 |`soort`
 |`type`
 
-|`vanPersoon`
-|`fromPerson`
+|`vanPersoonId`
+|`fromPersonId`
 
-|`naarPersoon`
-|`toPerson`
+|`naarPersoonId`
+|`toPersonId`
 |===
+
+`vanPersoonId` and `naarPersoonId` occur only in responses, so only the response transformer renames them.
 
 Field _values_ are not translated; only JSON key names are renamed.
 

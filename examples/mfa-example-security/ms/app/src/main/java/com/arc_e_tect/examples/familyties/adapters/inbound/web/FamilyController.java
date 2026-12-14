@@ -1,10 +1,13 @@
 package com.arc_e_tect.examples.familyties.adapters.inbound.web;
 
-import com.arc_e_tect.examples.familyties.adapters.inbound.web.dto.PersonRequest;
-import com.arc_e_tect.examples.familyties.adapters.inbound.web.dto.PersonResponse;
-import com.arc_e_tect.examples.familyties.application.domain.model.Person;
+import com.arc_e_tect.examples.familyties.adapters.inbound.web.request.PersonRequest;
+import com.arc_e_tect.examples.familyties.adapters.inbound.web.response.PersonResponse;
 import com.arc_e_tect.examples.familyties.application.port.inbound.FamilyQueryUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.PersonCommandUseCase;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.DeletePersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.query.FindFamilyMembersQuery;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.PersonResult;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -32,8 +35,8 @@ public class FamilyController {
 
     @PostMapping
     public ResponseEntity<PersonResponse> addPerson(@RequestBody @Valid PersonRequest request) {
-        Person created = personCommandUseCase.addPerson(request.getFirstName(), request.getLastName());
-        return ResponseEntity.created(URI.create("/v1/familyties/" + created.getLastName()))
+        PersonResult created = personCommandUseCase.addPerson(new AddPersonCommand(request.getFirstName(), request.getLastName()));
+        return ResponseEntity.created(URI.create("/v1/familyties/" + created.lastName()))
                 .body(toResponse(created));
     }
 
@@ -41,7 +44,7 @@ public class FamilyController {
     public ResponseEntity<List<PersonResponse>> findByLastName(@PathVariable("lastName") @Pattern(regexp = "^[a-zA-Z0-9\\s'-]+$") String lastName,
                                                                 @RequestParam(value = "page", defaultValue = "0") @Min(0) int page,
                                                                 @RequestParam(value = "size", defaultValue = "10") @Min(1) @Max(50) int size) {
-        List<Person> persons = familyQueryUseCase.getFamilyMembers(lastName, page, size);
+        List<PersonResult> persons = familyQueryUseCase.getFamilyMembers(new FindFamilyMembersQuery(lastName, page, size));
         if (persons.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
@@ -51,15 +54,15 @@ public class FamilyController {
     @DeleteMapping("/lastnames/{lastName}")
     public ResponseEntity<Void> delete(@PathVariable("lastName") @Pattern(regexp = "^[a-zA-Z0-9\\s'-]+$") String lastName,
                                        @RequestParam("firstname") @Pattern(regexp = "^[a-zA-Z0-9\\s'-]+$") String firstName) {
-        personCommandUseCase.deletePerson(firstName, lastName);
+        personCommandUseCase.deletePerson(new DeletePersonCommand(firstName, lastName));
         return ResponseEntity.noContent().build();
     }
 
-    private PersonResponse toResponse(Person person) {
+    private PersonResponse toResponse(PersonResult person) {
         return PersonResponse.builder()
-                .id(person.getId())
-                .firstName(person.getFirstName())
-                .lastName(person.getLastName())
+                .id(person.id())
+                .firstName(person.firstName())
+                .lastName(person.lastName())
                 .build();
     }
 }

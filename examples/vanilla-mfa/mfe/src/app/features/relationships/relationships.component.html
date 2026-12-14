@@ -23,9 +23,9 @@
   @if (addResult()) {
     <div class="success-banner">
       Relationship added:
-      {{ addResult()!.fromPerson?.firstName }} {{ addResult()!.fromPerson?.lastName }}
+      {{ addResult()!.from }}
       &rarr; <em>{{ addResult()!.type }}</em>
-      &rarr; {{ addResult()!.toPerson?.firstName }} {{ addResult()!.toPerson?.lastName }}
+      &rarr; {{ addResult()!.to }}
     </div>
   }
 </section>
