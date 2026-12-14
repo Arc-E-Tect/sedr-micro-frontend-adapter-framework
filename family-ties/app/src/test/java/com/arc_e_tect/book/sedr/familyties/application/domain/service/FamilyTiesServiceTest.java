@@ -25,6 +25,13 @@ import com.arc_e_tect.book.sedr.familyties.application.domain.model.Relationship
 import com.arc_e_tect.book.sedr.familyties.application.domain.model.RelationshipType;
 import com.arc_e_tect.book.sedr.familyties.application.port.outbound.PersonRepositoryPort;
 import com.arc_e_tect.book.sedr.familyties.application.port.outbound.RelationshipRepositoryPort;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.AddRelationshipCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.DeletePersonCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.query.FindFamilyMembersQuery;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.query.FindRelationsQuery;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.result.PersonResult;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.result.RelationshipResult;
 
 class FamilyTiesServiceTest {
 
@@ -45,9 +52,9 @@ class FamilyTiesServiceTest {
         when(personRepository.findByFirstAndLastName("John", "Smith")).thenReturn(Optional.empty());
         when(personRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Person result = service.addPerson("John", "Smith");
+        PersonResult result = service.addPerson(new AddPersonCommand("John", "Smith"));
 
-        assertThat(result.getFirstName()).isEqualTo("John");
+        assertThat(result.firstName()).isEqualTo("John");
         verify(personRepository).save(any());
     }
 
@@ -56,7 +63,7 @@ class FamilyTiesServiceTest {
     void preventsDuplicatePerson() {
         when(personRepository.findByFirstAndLastName("John", "Smith")).thenReturn(Optional.of(Person.createNew("John", "Smith")));
 
-        assertThatThrownBy(() -> service.addPerson("John", "Smith"))
+        assertThatThrownBy(() -> service.addPerson(new AddPersonCommand("John", "Smith")))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -64,7 +71,7 @@ class FamilyTiesServiceTest {
     @DisplayName("caps page size to the maximum when requesting family members")
     void returnsFamilyMembersWithPaginationBounded() {
         when(personRepository.findByLastName("Smith", 0, 10)).thenReturn(Collections.emptyList());
-        service.getFamilyMembers("Smith", 0, 20);
+        service.getFamilyMembers(new FindFamilyMembersQuery("Smith", 0, 20));
         verify(personRepository).findByLastName("Smith", 0, 10);
     }
 
@@ -73,7 +80,7 @@ class FamilyTiesServiceTest {
     void normalizesNegativePageToZero() {
         when(personRepository.findByLastName("Smith", 0, 1)).thenReturn(Collections.emptyList());
 
-        service.getFamilyMembers("Smith", -1, 1);
+        service.getFamilyMembers(new FindFamilyMembersQuery("Smith", -1, 1));
 
         verify(personRepository).findByLastName("Smith", 0, 1);
     }
@@ -83,7 +90,7 @@ class FamilyTiesServiceTest {
     void normalizesSizeLessThanOneToOne() {
         when(personRepository.findByLastName("Smith", 0, 1)).thenReturn(Collections.emptyList());
 
-        service.getFamilyMembers("Smith", 0, 0);
+        service.getFamilyMembers(new FindFamilyMembersQuery("Smith", 0, 0));
 
         verify(personRepository).findByLastName("Smith", 0, 1);
     }
@@ -99,9 +106,9 @@ class FamilyTiesServiceTest {
         when(relationshipRepository.countByToPersonIdAndType(child.getId(), RelationshipType.PARENT)).thenReturn(0L);
         when(relationshipRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Relationship created = service.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.PARENT);
+        RelationshipResult created = service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "parent"));
 
-        assertThat(created.getType()).isEqualTo(RelationshipType.PARENT);
+        assertThat(created.type()).isEqualTo("PARENT");
     }
 
     @Test
@@ -113,7 +120,7 @@ class FamilyTiesServiceTest {
         when(personRepository.findByFirstAndLastName("Jane", "Smith")).thenReturn(Optional.of(to));
         when(relationshipRepository.existsBetween(from.getId(), to.getId(), RelationshipType.SPOUSE)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.SPOUSE))
+        assertThatThrownBy(() -> service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "spouse")))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -127,7 +134,7 @@ class FamilyTiesServiceTest {
         when(relationshipRepository.existsBetween(from.getId(), to.getId(), RelationshipType.PARENT)).thenReturn(false);
         when(relationshipRepository.countByToPersonIdAndType(to.getId(), RelationshipType.PARENT)).thenReturn(2L);
 
-        assertThatThrownBy(() -> service.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.PARENT))
+        assertThatThrownBy(() -> service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "parent")))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -141,7 +148,7 @@ class FamilyTiesServiceTest {
         when(relationshipRepository.existsBetween(from.getId(), to.getId(), RelationshipType.GRANDPARENT)).thenReturn(false);
         when(relationshipRepository.countByToPersonIdAndType(to.getId(), RelationshipType.GRANDPARENT)).thenReturn(4L);
 
-        assertThatThrownBy(() -> service.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.GRANDPARENT))
+        assertThatThrownBy(() -> service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "grandparent")))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -155,7 +162,7 @@ class FamilyTiesServiceTest {
         when(relationshipRepository.existsBetween(from.getId(), to.getId(), RelationshipType.SPOUSE)).thenReturn(false);
         when(relationshipRepository.hasRelationshipOfType(from.getId(), RelationshipType.SPOUSE)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.SPOUSE))
+        assertThatThrownBy(() -> service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "spouse")))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -170,7 +177,7 @@ class FamilyTiesServiceTest {
         when(relationshipRepository.hasRelationshipOfType(from.getId(), RelationshipType.SPOUSE)).thenReturn(false);
         when(relationshipRepository.hasRelationshipOfType(to.getId(), RelationshipType.SPOUSE)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.SPOUSE))
+        assertThatThrownBy(() -> service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "spouse")))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -184,9 +191,9 @@ class FamilyTiesServiceTest {
         when(relationshipRepository.existsBetween(from.getId(), to.getId(), RelationshipType.SIBLING)).thenReturn(false);
         when(relationshipRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Relationship created = service.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.SIBLING);
+        RelationshipResult created = service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "sibling"));
 
-        assertThat(created.getType()).isEqualTo(RelationshipType.SIBLING);
+        assertThat(created.type()).isEqualTo("SIBLING");
     }
 
     @Test
@@ -202,9 +209,11 @@ class FamilyTiesServiceTest {
         when(personRepository.findById(bob.getId())).thenReturn(Optional.of(bob));
         when(personRepository.findById(carol.getId())).thenReturn(Optional.of(carol));
 
-        List<Person> result = service.findRelations("Smith", RelationshipType.SIBLING);
+        List<PersonResult> result = service.findRelations(new FindRelationsQuery("Smith", "sibling"));
 
-        assertThat(result).containsExactlyInAnyOrder(bob, carol);
+        assertThat(result).containsExactlyInAnyOrder(
+                new PersonResult(bob.getId(), "Bob", "Smith"),
+                new PersonResult(carol.getId(), "Carol", "Smith"));
     }
 
     @Test
@@ -212,7 +221,7 @@ class FamilyTiesServiceTest {
     void throwsWhenRelationsSubjectMissing() {
         when(personRepository.findByLastName("Ghost", 0, 100)).thenReturn(List.of());
 
-        assertThatThrownBy(() -> service.findRelations("Ghost", RelationshipType.PARENT))
+        assertThatThrownBy(() -> service.findRelations(new FindRelationsQuery("Ghost", "parent")))
                 .isInstanceOf(NotFoundException.class);
         verifyNoInteractions(relationshipRepository);
     }
@@ -223,7 +232,7 @@ class FamilyTiesServiceTest {
         Person john = new Person(UUID.randomUUID(), "John", "Smith");
         when(personRepository.findByFirstAndLastName("John", "Smith")).thenReturn(Optional.of(john));
 
-        service.deletePerson("John", "Smith");
+        service.deletePerson(new DeletePersonCommand("John", "Smith"));
 
         verify(personRepository).delete(john);
     }
@@ -233,7 +242,7 @@ class FamilyTiesServiceTest {
     void addRelationshipThrowsWhenPersonMissing() {
         when(personRepository.findByFirstAndLastName("John", "Smith")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.SPOUSE))
+        assertThatThrownBy(() -> service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "spouse")))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -244,7 +253,7 @@ class FamilyTiesServiceTest {
         when(personRepository.findByFirstAndLastName("John", "Smith")).thenReturn(Optional.of(john));
         when(personRepository.findByFirstAndLastName("Jane", "Smith")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.SPOUSE))
+        assertThatThrownBy(() -> service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "spouse")))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -253,7 +262,7 @@ class FamilyTiesServiceTest {
     void throwsWhenPersonMissing() {
         when(personRepository.findByFirstAndLastName("Missing", "Smith")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.deletePerson("Missing", "Smith"))
+        assertThatThrownBy(() -> service.deletePerson(new DeletePersonCommand("Missing", "Smith")))
                 .isInstanceOf(NotFoundException.class);
     }
 
@@ -268,9 +277,9 @@ class FamilyTiesServiceTest {
         when(relationshipRepository.countByToPersonIdAndType(grandchild.getId(), RelationshipType.GRANDPARENT)).thenReturn(0L);
         when(relationshipRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Relationship created = service.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.GRANDPARENT);
+        RelationshipResult created = service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "grandparent"));
 
-        assertThat(created.getType()).isEqualTo(RelationshipType.GRANDPARENT);
+        assertThat(created.type()).isEqualTo("GRANDPARENT");
     }
 
     @Test
@@ -285,9 +294,9 @@ class FamilyTiesServiceTest {
         when(relationshipRepository.hasRelationshipOfType(wife.getId(), RelationshipType.SPOUSE)).thenReturn(false);
         when(relationshipRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Relationship created = service.addRelationship("John", "Smith", "Jane", "Doe", RelationshipType.SPOUSE);
+        RelationshipResult created = service.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Doe", "spouse"));
 
-        assertThat(created.getType()).isEqualTo(RelationshipType.SPOUSE);
+        assertThat(created.type()).isEqualTo("SPOUSE");
     }
 
     @Test
@@ -305,7 +314,7 @@ class FamilyTiesServiceTest {
         when(personRepository.findById(bob.getId())).thenReturn(Optional.of(bob));
         when(personRepository.findById(carol.getId())).thenReturn(Optional.of(carol));
 
-        List<Person> result = service.findRelations("Smith", RelationshipType.SIBLING);
+        List<PersonResult> result = service.findRelations(new FindRelationsQuery("Smith", "sibling"));
 
         assertThat(result).isEmpty();
     }

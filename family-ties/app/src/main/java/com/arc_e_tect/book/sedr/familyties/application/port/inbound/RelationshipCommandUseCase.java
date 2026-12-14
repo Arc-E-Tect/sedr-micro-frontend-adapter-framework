@@ -1,8 +1,8 @@
 package com.arc_e_tect.book.sedr.familyties.application.port.inbound;
 
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.Relationship;
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.RelationshipType;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.AddRelationshipCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.result.RelationshipResult;
 
 public interface RelationshipCommandUseCase {
-    Relationship addRelationship(String fromFirstName, String fromLastName, String toFirstName, String toLastName, RelationshipType type);
+    RelationshipResult addRelationship(AddRelationshipCommand command);
 }

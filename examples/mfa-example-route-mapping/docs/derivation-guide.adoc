@@ -60,12 +60,14 @@ by the transformer beans.
 |`soort`
 |`type`
 
-|`vanPersoon`
-|`fromPerson`
+|`vanPersoonId`
+|`fromPersonId`
 
-|`naarPersoon`
-|`toPerson`
+|`naarPersoonId`
+|`toPersonId`
 |===
+
+`vanPersoonId` and `naarPersoonId` occur only in responses, so only the response transformer renames them.
 
 Field _values_ (e.g. the relationship type value `parent`) pass through
 unchanged; only key names are translated.

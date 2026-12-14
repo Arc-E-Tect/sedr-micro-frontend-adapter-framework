@@ -21,8 +21,6 @@ import java.util.Map;
  *   <li>{@code naarVoornaam} → {@code toFirstName}</li>
  *   <li>{@code naarAchternaam}→ {@code toLastName}</li>
  *   <li>{@code soort}        → {@code type}</li>
- *   <li>{@code vanPersoon}   → {@code fromPerson}</li>
- *   <li>{@code naarPersoon}  → {@code toPerson}</li>
  * </ul>
  *
  * <p>Unknown field names are passed through unchanged.
@@ -37,9 +35,7 @@ public class DutchToEnglishRequestTransformer implements RequestTransformer {
             "vanAchternaam", "fromLastName",
             "naarVoornaam",  "toFirstName",
             "naarAchternaam","toLastName",
-            "soort",         "type",
-            "vanPersoon",    "fromPerson",
-            "naarPersoon",   "toPerson"
+            "soort",         "type"
     );
 
     private final ObjectMapper objectMapper;

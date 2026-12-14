@@ -35,8 +35,10 @@ URL paths remain in English (e.g. `/v1/familyties/persons`).
 | `naarVoornaam` | `toFirstName` |
 | `naarAchternaam` | `toLastName` |
 | `soort` | `type` |
-| `vanPersoon` | `fromPerson` |
-| `naarPersoon` | `toPerson` |
+| `vanPersoonId` | `fromPersonId` |
+| `naarPersoonId` | `toPersonId` |
+
+`vanPersoonId` and `naarPersoonId` occur only in responses, so only the response transformer renames them.
 
 ### Spring profile
 

@@ -10,8 +10,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.DeletePersonCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.query.FindFamilyMembersQuery;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.PersonResult;
 
-import com.arc_e_tect.examples.familyties.application.domain.model.Person;
 
 @SpringBootTest
 @ActiveProfiles("testcomponent")
@@ -27,21 +30,21 @@ class PersonCommandUseCaseComponentTest {
     @Test
     @DisplayName("adds a person through the command use-case")
     void addsPersonThroughUseCase() {
-        Person created = personCommandUseCase.addPerson("John", "Smith");
+        PersonResult created = personCommandUseCase.addPerson(new AddPersonCommand("John", "Smith"));
 
-        assertThat(created.getId()).isNotNull();
-        assertThat(created.getFirstName()).isEqualTo("John");
-        assertThat(created.getLastName()).isEqualTo("Smith");
+        assertThat(created.id()).isNotNull();
+        assertThat(created.firstName()).isEqualTo("John");
+        assertThat(created.lastName()).isEqualTo("Smith");
     }
 
     @Test
     @DisplayName("deletes a person through the command use-case")
     void deletesPersonThroughUseCase() {
-        personCommandUseCase.addPerson("Jane", "Doe");
+        personCommandUseCase.addPerson(new AddPersonCommand("Jane", "Doe"));
 
-        personCommandUseCase.deletePerson("Jane", "Doe");
+        personCommandUseCase.deletePerson(new DeletePersonCommand("Jane", "Doe"));
 
-        List<Person> results = familyQueryUseCase.getFamilyMembers("Doe", 0, 10);
+        List<PersonResult> results = familyQueryUseCase.getFamilyMembers(new FindFamilyMembersQuery("Doe", 0, 10));
         assertThat(results).isEmpty();
     }
 }

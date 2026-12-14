@@ -11,8 +11,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.AddPersonCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.query.FindFamilyMembersQuery;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.result.PersonResult;
 
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.Person;
 
 @SpringBootTest
 @ActiveProfiles("testcomponent")
@@ -28,13 +30,13 @@ class FamilyQueryUseCaseComponentTest {
     @Test
     @DisplayName("returns family members by last name")
     void returnsFamilyMembersByLastName() {
-        personCommandUseCase.addPerson("John", "Smith");
-        personCommandUseCase.addPerson("Jane", "Smith");
+        personCommandUseCase.addPerson(new AddPersonCommand("John", "Smith"));
+        personCommandUseCase.addPerson(new AddPersonCommand("Jane", "Smith"));
 
-        List<Person> results = familyQueryUseCase.getFamilyMembers("Smith", 0, 10);
+        List<PersonResult> results = familyQueryUseCase.getFamilyMembers(new FindFamilyMembersQuery("Smith", 0, 10));
 
         assertThat(results)
-                .extracting(Person::getFirstName, Person::getLastName)
+                .extracting(PersonResult::firstName, PersonResult::lastName)
                 .contains(tuple("John", "Smith"), tuple("Jane", "Smith"));
     }
 }

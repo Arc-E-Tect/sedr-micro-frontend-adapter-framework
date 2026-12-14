@@ -16,10 +16,10 @@ export interface RelationshipRequest {
 }
 
 export interface RelationshipResponse {
-  id?: number;
-  fromPerson?: PersonResponse;
-  toPerson?: PersonResponse;
-  type?: string;
+  id: string;
+  fromPersonId: string;
+  toPersonId: string;
+  type: string;
 }
 
 @Injectable({ providedIn: 'root' })

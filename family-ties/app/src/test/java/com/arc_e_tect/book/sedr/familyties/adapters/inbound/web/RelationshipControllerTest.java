@@ -14,13 +14,15 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.http.ResponseEntity;
 
-import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.dto.PersonResponse;
-import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.dto.RelationshipRequest;
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.Person;
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.Relationship;
-import com.arc_e_tect.book.sedr.familyties.application.domain.model.RelationshipType;
+import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.response.PersonResponse;
+import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.response.RelationshipResponse;
+import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.request.RelationshipRequest;
 import com.arc_e_tect.book.sedr.familyties.application.port.inbound.RelationshipCommandUseCase;
 import com.arc_e_tect.book.sedr.familyties.application.port.inbound.RelationshipQueryUseCase;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.command.AddRelationshipCommand;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.query.FindRelationsQuery;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.result.PersonResult;
+import com.arc_e_tect.book.sedr.familyties.application.port.inbound.result.RelationshipResult;
 
 class RelationshipControllerTest {
 
@@ -38,8 +40,8 @@ class RelationshipControllerTest {
     @Test
     @DisplayName("adds a relationship and returns success")
     void addsRelationship() {
-        Relationship relationship = new Relationship(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), RelationshipType.SPOUSE);
-        when(commandUseCase.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.SPOUSE)).thenReturn(relationship);
+        RelationshipResult relationship = new RelationshipResult(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "SPOUSE");
+        when(commandUseCase.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "spouse"))).thenReturn(relationship);
         RelationshipRequest request = new RelationshipRequest();
         request.setFromFirstName("John");
         request.setFromLastName("Smith");
@@ -47,16 +49,21 @@ class RelationshipControllerTest {
         request.setToLastName("Smith");
         request.setType("spouse");
 
-        ResponseEntity<Relationship> response = controller.addRelationship(request);
+        ResponseEntity<RelationshipResponse> response = controller.addRelationship(request);
 
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
-        verify(commandUseCase).addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.SPOUSE);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getId()).isEqualTo(relationship.id());
+        assertThat(response.getBody().getFromPersonId()).isEqualTo(relationship.fromPersonId());
+        assertThat(response.getBody().getToPersonId()).isEqualTo(relationship.toPersonId());
+        assertThat(response.getBody().getType()).isEqualTo("spouse");
+        verify(commandUseCase).addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "spouse"));
     }
 
     @Test
     @DisplayName("returns not found when no relations are present")
     void returnsNotFoundWhenNoRelations() {
-        when(queryUseCase.findRelations("Smith", RelationshipType.SIBLING)).thenReturn(Collections.emptyList());
+        when(queryUseCase.findRelations(new FindRelationsQuery("Smith", "sibling"))).thenReturn(Collections.emptyList());
 
         ResponseEntity<List<PersonResponse>> response = controller.findRelations("sibling", "Smith");
 
@@ -66,8 +73,8 @@ class RelationshipControllerTest {
     @Test
     @DisplayName("returns relations when present")
     void returnsRelationsWhenPresent() {
-        Person relative = new Person(UUID.randomUUID(), "John", "Smith");
-        when(queryUseCase.findRelations("Smith", RelationshipType.SIBLING)).thenReturn(List.of(relative));
+        PersonResult relative = new PersonResult(UUID.randomUUID(), "John", "Smith");
+        when(queryUseCase.findRelations(new FindRelationsQuery("Smith", "sibling"))).thenReturn(List.of(relative));
 
         ResponseEntity<List<PersonResponse>> response = controller.findRelations("sibling", "Smith");
 

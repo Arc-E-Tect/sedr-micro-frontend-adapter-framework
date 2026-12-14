@@ -139,9 +139,7 @@ npx cucumber-js --profile known-defects
 
 When the issue is fixed, remove both tags in the same pull request.
 
-| Issue | Scenario |
-|---|---|
-| [#43](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/43) | Add a relationship |
+No scenario is tagged as a known defect at the moment.
 
 ## Scripts
 

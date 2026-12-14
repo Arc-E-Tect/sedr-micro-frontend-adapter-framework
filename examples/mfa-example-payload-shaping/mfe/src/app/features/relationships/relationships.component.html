@@ -23,9 +23,9 @@
   @if (addResult()) {
     <div class="success-banner">
       Relatie toegevoegd:
-      {{ addResult()!.vanPersoon?.voornaam }} {{ addResult()!.vanPersoon?.achternaam }}
+      {{ addResult()!.van }}
       &rarr; <em>{{ addResult()!.soort }}</em>
-      &rarr; {{ addResult()!.naarPersoon?.voornaam }} {{ addResult()!.naarPersoon?.achternaam }}
+      &rarr; {{ addResult()!.naar }}
     </div>
   }
 </section>

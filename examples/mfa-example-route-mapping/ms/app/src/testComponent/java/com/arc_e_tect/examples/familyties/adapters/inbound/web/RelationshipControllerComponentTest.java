@@ -1,8 +1,5 @@
 package com.arc_e_tect.examples.familyties.adapters.inbound.web;
 
-import com.arc_e_tect.examples.familyties.application.domain.model.Person;
-import com.arc_e_tect.examples.familyties.application.domain.model.Relationship;
-import com.arc_e_tect.examples.familyties.application.domain.model.RelationshipType;
 import com.arc_e_tect.examples.familyties.application.port.inbound.RelationshipCommandUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.RelationshipQueryUseCase;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +16,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddRelationshipCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.query.FindRelationsQuery;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.PersonResult;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.RelationshipResult;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.BDDMockito.given;
@@ -51,8 +52,8 @@ class RelationshipControllerComponentTest {
 	@Test
 	@DisplayName("creates a relationship via the REST endpoint")
 	void createsRelationship() throws Exception {
-		Relationship created = new Relationship(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), RelationshipType.PARENT);
-		given(commandUseCase.addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.PARENT)).willReturn(created);
+		RelationshipResult created = new RelationshipResult(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "PARENT");
+		given(commandUseCase.addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "parent"))).willReturn(created);
 
 		String payload = "{" +
 				"\"fromFirstName\":\"John\"," +
@@ -65,15 +66,19 @@ class RelationshipControllerComponentTest {
 		mockMvc.perform(post("/v1/familyties/relationships")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(payload))
-				.andExpect(status().isCreated());
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.id").value(created.id().toString()))
+				.andExpect(jsonPath("$.fromPersonId").value(created.fromPersonId().toString()))
+				.andExpect(jsonPath("$.toPersonId").value(created.toPersonId().toString()))
+				.andExpect(jsonPath("$.type").value("parent"));
 
-		then(commandUseCase).should().addRelationship("John", "Smith", "Jane", "Smith", RelationshipType.PARENT);
+		then(commandUseCase).should().addRelationship(new AddRelationshipCommand("John", "Smith", "Jane", "Smith", "parent"));
 	}
 
 	@Test
 	@DisplayName("returns 404 when no relations exist")
 	void returnsNotFoundWhenNoRelations() throws Exception {
-		given(queryUseCase.findRelations("Smith", RelationshipType.SIBLING)).willReturn(Collections.emptyList());
+		given(queryUseCase.findRelations(new FindRelationsQuery("Smith", "sibling"))).willReturn(Collections.emptyList());
 
 		mockMvc.perform(get("/v1/familyties/relationships/sibling/lastnames/Smith")
 				.accept(MediaType.APPLICATION_JSON))
@@ -83,8 +88,8 @@ class RelationshipControllerComponentTest {
 	@Test
 	@DisplayName("returns relations when present")
 	void returnsRelationsWhenPresent() throws Exception {
-		Person relative = new Person(UUID.randomUUID(), "John", "Smith");
-		given(queryUseCase.findRelations("Smith", RelationshipType.SIBLING)).willReturn(List.of(relative));
+		PersonResult relative = new PersonResult(UUID.randomUUID(), "John", "Smith");
+		given(queryUseCase.findRelations(new FindRelationsQuery("Smith", "sibling"))).willReturn(List.of(relative));
 
 		mockMvc.perform(get("/v1/familyties/relationships/sibling/lastnames/Smith")
 				.accept(MediaType.APPLICATION_JSON))
@@ -93,6 +98,6 @@ class RelationshipControllerComponentTest {
 				.andExpect(jsonPath("$[0].firstName").value("John"))
 				.andExpect(jsonPath("$[0].lastName").value("Smith"));
 
-		then(queryUseCase).should().findRelations("Smith", RelationshipType.SIBLING);
+		then(queryUseCase).should().findRelations(new FindRelationsQuery("Smith", "sibling"));
 	}
 }

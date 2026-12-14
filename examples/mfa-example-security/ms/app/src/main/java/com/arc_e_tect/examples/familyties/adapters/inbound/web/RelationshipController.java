@@ -1,12 +1,14 @@
 package com.arc_e_tect.examples.familyties.adapters.inbound.web;
 
-import com.arc_e_tect.examples.familyties.adapters.inbound.web.dto.PersonResponse;
-import com.arc_e_tect.examples.familyties.adapters.inbound.web.dto.RelationshipRequest;
-import com.arc_e_tect.examples.familyties.application.domain.model.Person;
-import com.arc_e_tect.examples.familyties.application.domain.model.Relationship;
-import com.arc_e_tect.examples.familyties.application.domain.model.RelationshipType;
+import com.arc_e_tect.examples.familyties.adapters.inbound.web.request.RelationshipRequest;
+import com.arc_e_tect.examples.familyties.adapters.inbound.web.response.PersonResponse;
+import com.arc_e_tect.examples.familyties.adapters.inbound.web.response.RelationshipResponse;
 import com.arc_e_tect.examples.familyties.application.port.inbound.RelationshipCommandUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.RelationshipQueryUseCase;
+import com.arc_e_tect.examples.familyties.application.port.inbound.command.AddRelationshipCommand;
+import com.arc_e_tect.examples.familyties.application.port.inbound.query.FindRelationsQuery;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.PersonResult;
+import com.arc_e_tect.examples.familyties.application.port.inbound.result.RelationshipResult;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.http.HttpStatus;
@@ -15,6 +17,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 @RestController
@@ -31,33 +34,42 @@ public class RelationshipController {
     }
 
     @PostMapping
-    public ResponseEntity<Relationship> addRelationship(@RequestBody @Valid RelationshipRequest request) {
-        Relationship created = commandUseCase.addRelationship(
+    public ResponseEntity<RelationshipResponse> addRelationship(@RequestBody @Valid RelationshipRequest request) {
+        RelationshipResult created = commandUseCase.addRelationship(new AddRelationshipCommand(
                 request.getFromFirstName(),
                 request.getFromLastName(),
                 request.getToFirstName(),
                 request.getToLastName(),
-                RelationshipType.fromName(request.getType())
-        );
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+                request.getType()
+        ));
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(created));
     }
 
     @GetMapping("/{type}/lastnames/{lastName}")
     public ResponseEntity<List<PersonResponse>> findRelations(@PathVariable("type") @Pattern(regexp = "^[a-z]+$") String type,
                                                               @PathVariable("lastName") @Pattern(regexp = "^[a-zA-Z0-9\\s'-]+$") String lastName) {
-        RelationshipType relationshipType = RelationshipType.fromName(type);
-        List<Person> related = queryUseCase.findRelations(lastName, relationshipType);
+        List<PersonResult> related = queryUseCase.findRelations(new FindRelationsQuery(lastName, type));
         if (related.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(related.stream().map(this::toResponse).collect(Collectors.toList()));
     }
 
-    private PersonResponse toResponse(Person person) {
+    private PersonResponse toResponse(PersonResult person) {
         return PersonResponse.builder()
-                .id(person.getId())
-                .firstName(person.getFirstName())
-                .lastName(person.getLastName())
+                .id(person.id())
+                .firstName(person.firstName())
+                .lastName(person.lastName())
+                .build();
+    }
+
+    // The API names relationship types in lowercase.
+    private RelationshipResponse toResponse(RelationshipResult relationship) {
+        return RelationshipResponse.builder()
+                .id(relationship.id())
+                .fromPersonId(relationship.fromPersonId())
+                .toPersonId(relationship.toPersonId())
+                .type(relationship.type().toLowerCase(Locale.ROOT))
                 .build();
     }
 }

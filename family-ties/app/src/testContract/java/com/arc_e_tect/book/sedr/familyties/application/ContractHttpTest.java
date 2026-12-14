@@ -217,7 +217,7 @@ class ContractHttpTest {
         assertThat(body.get("id").asText()).isNotBlank();
         assertThat(body.get("fromPersonId").asText()).isNotBlank();
         assertThat(body.get("toPersonId").asText()).isNotBlank();
-        assertThat(body.get("type").asText()).isEqualToIgnoringCase("spouse");
+        assertThat(body.get("type").asText()).isEqualTo("spouse");
     }
 
     @Test
