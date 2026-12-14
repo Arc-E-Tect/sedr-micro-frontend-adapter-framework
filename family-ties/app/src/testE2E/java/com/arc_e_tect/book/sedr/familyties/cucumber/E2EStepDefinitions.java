@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
@@ -547,8 +548,10 @@ public class E2EStepDefinitions {
 
     @Then("the request is rejected because http is not supported")
     public void theRequestIsRejectedBecauseHttpIsNotSupported() {
+        // Plain http is rejected when the connection fails, or when the server answers 400 Bad Request,
+        // as Tomcat does on a TLS port; any other status means the endpoint served plain http.
         assertThat(response).isNull();
-        assertThat(lastException).isNotNull();
+        assertThat(lastException).isInstanceOfAny(ResourceAccessException.class, HttpClientErrorException.BadRequest.class);
     }
 
     @Then("the response time is below {int} milliseconds")

@@ -123,6 +123,10 @@ The task verifies:
 ./gradlew testSystem -Dcucumber.filter.tags="@SunnyFlow"
 ```
 
+`testSystem`, `testSystemWiremock` and `testE2E` pass `cucumber.filter.tags` to the tests.
+Without `-Dcucumber.filter.tags` they skip scenarios tagged `@known-defect`, which show a defect that has its own issue, named by the `@issue-<number>` tag next to it.
+Any `-Dcucumber.filter.tags` you give replaces that default.
+
 ### With WireMock Stubs
 ```bash
 # Run system tests with WireMock container
