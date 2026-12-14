@@ -16,3 +16,7 @@ Feature: Manage relationships
     Given "John" "Smith" is the "parent" of "Jane" "Smith"
     When I search for "parent" relations with the last name "Smith"
     Then at least one related person is listed
+
+  Scenario: Nobody is related for an unknown last name
+    When I search for "parent" relations with the last name "Ghost"
+    Then I am told that no "parent" relations were found for "Ghost"

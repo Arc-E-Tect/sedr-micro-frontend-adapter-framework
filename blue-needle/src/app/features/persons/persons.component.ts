@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { PersonsService, PersonResponse } from './persons.service';
 
@@ -52,7 +53,14 @@ export class PersonsComponent {
     this.service
       .findByLastName(this.searchLastName.trim())
       .then(r => { this.searchResults.set(r); this.searchDone.set(true); })
-      .catch(err => this.searchError.set(err?.error?.message ?? err?.message ?? 'No persons found'))
+      .catch(err => {
+        // Family Ties answers 404 when nobody has the last name: that is an empty result, not a failure.
+        if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.searchDone.set(true);
+        } else {
+          this.searchError.set(err?.error?.message ?? err?.message ?? 'Failed to find persons');
+        }
+      })
       .finally(() => this.searchLoading.set(false));
   }
 
