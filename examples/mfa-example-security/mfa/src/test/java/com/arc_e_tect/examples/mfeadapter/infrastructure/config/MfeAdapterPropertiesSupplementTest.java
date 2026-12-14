@@ -136,25 +136,6 @@ class MfeAdapterPropertiesSupplementTest {
     }
 
     // -----------------------------------------------------------------
-    // Kafka inner classes (properties only; beans excluded in vanilla)
-    // -----------------------------------------------------------------
-
-    @Test
-    @DisplayName("Kafka – group id and topic pattern can be set")
-    void kafka_settersGetters() {
-        MfeAdapterProperties.Kafka kafka = new MfeAdapterProperties.Kafka();
-        kafka.getConsumer().setGroupId("my-group");
-        kafka.getReferenceData().setTopicPattern("my-topic\\..*");
-        MfeAdapterProperties.Kafka.Consumer consumer = new MfeAdapterProperties.Kafka.Consumer();
-        kafka.setConsumer(consumer);
-        MfeAdapterProperties.Kafka.ReferenceData rd = new MfeAdapterProperties.Kafka.ReferenceData();
-        kafka.setReferenceData(rd);
-
-        assertThat(kafka.getConsumer().getGroupId()).isEqualTo("mfa-reference-data");
-        assertThat(kafka.getReferenceData().getTopicPattern()).isEqualTo("reference-data\\..*");
-    }
-
-    // -----------------------------------------------------------------
     // Root MfeAdapterProperties wiring
     // -----------------------------------------------------------------
 
@@ -170,7 +151,6 @@ class MfeAdapterPropertiesSupplementTest {
         p.setVersioning(new MfeAdapterProperties.Versioning());
         p.setRouting(new MfeAdapterProperties.Routing());
         p.setMtls(new MfeAdapterProperties.Mtls());
-        p.setKafka(new MfeAdapterProperties.Kafka());
 
         assertThat(p.getSession()).isNotNull();
         assertThat(p.getApiGateway()).isNotNull();
@@ -180,6 +160,5 @@ class MfeAdapterPropertiesSupplementTest {
         assertThat(p.getVersioning()).isNotNull();
         assertThat(p.getRouting()).isNotNull();
         assertThat(p.getMtls()).isNotNull();
-        assertThat(p.getKafka()).isNotNull();
     }
 }

@@ -49,7 +49,7 @@ Dependencies are managed using the `libs.versions.toml` file and the Gradle plug
 The `mfa` is a Spring Boot application based on Spring Boot 4 and Java 21.
 The `mfe-adapter` project is the reference for the to be created MFA.
 It is valid to copy the `mfe-adapter` project and modify it to fit our needs.
-The MFA exposes its features as REST APIs to the MFE and calls the MS through REST APIs, it subscribes to the Kafka topic to consume the events published by the MS if and when relevant.
+The MFA exposes its features as REST APIs to the MFE and calls the MS through REST APIs.
 For the build of the project Gradle 9.5.0 is used based on the Groovy DSL.
 Dependencies are managed using the `libs.versions.toml` file and the Gradle plugin `refreshVersions`.
 
@@ -81,7 +81,7 @@ For storing the data PostgreSQL is used and is to be configured as a Docker cont
 
 The overall architecture is as follows:
 The MFE connects to the MFA through a REST API.
-The MFA calls the MS through REST APIs, and subscribes to the Kafka topic to consume the events published by the MS.
+The MFA calls the MS through REST APIs.
 The MS exposes its features as REST APIs, and publishes events on a Kafka topic.
 The MFE is responsible for the user interface and user experience, the MFA is responsible for the orchestration and the integration between the MFE and the MS, and the MS is responsible for the business logic and the data persistence.
 

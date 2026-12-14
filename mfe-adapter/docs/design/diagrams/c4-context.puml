@@ -14,8 +14,6 @@ System_Boundary(platform, "Platform") {
     System(secservice, "SecService\n(Security Service)", "Issues inner tokens with RBAC/ABAC claims.")
 }
 System_Ext(idp, "Identity Provider (IdP)", "Identity Provider — OIDC / OAuth2 Authorization Server.")
-System_Ext(refDataMs, "Reference Data MS", "Publishes reference-data changes via Kafka.")
-System_Ext(kafka, "Kafka", "Event streaming platform for reference-data events.")
 
 Rel(user, mfe, "Uses", "HTTPS")
 Rel(mfe, ag, "HTTP calls", "HTTPS / REST")
@@ -23,7 +21,5 @@ Rel(ag, mfa, "Forwards requests", "HTTPS mTLS + X-API-Key-Validated")
 Rel(mfa, ms, "Proxies requests", "HTTPS mTLS + inner-token Bearer")
 Rel(mfa, secservice, "Token swap", "HTTPS mTLS")
 Rel(mfa, idp, "OAuth2 code exchange / revoke", "HTTPS")
-Rel(refDataMs, kafka, "Publishes events", "Kafka produce")
-Rel(mfa, kafka, "Consumes events", "Kafka consume")
 Rel(mfe, idp, "Login redirect", "HTTPS")
 @enduml

@@ -68,8 +68,8 @@ unchanged; only key names are translated.
 === Spring Profile
 
 All payload-shaping beans are guarded by `@Profile("payload-shaper")`.
-Beans that must _not_ activate under this profile (Kafka, reference-data
-consumers, etc.) were annotated with `@Profile("!payload-shaper")` to mirror
+Beans that must _not_ activate under this profile (such as the OIDC and
+authentication beans) were annotated with `@Profile("!payload-shaper")` to mirror
 the same constraint already applied for the vanilla profile.
 
 === New Beans

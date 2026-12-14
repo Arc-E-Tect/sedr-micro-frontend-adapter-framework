@@ -1,12 +1,8 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.persistence.adapter;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ReferenceDataEntry;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.Session;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.persistence.entity.ReferenceDataEntity;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.persistence.entity.ReferenceDataEntity.ReferenceDataId;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.persistence.entity.SessionEntity;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.persistence.repository.SpringDataReferenceDataRepository;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.persistence.repository.SpringDataSessionRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,8 +12,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,14 +32,8 @@ class PersistenceAdapterTest {
     @Mock
     private SpringDataSessionRepository sessionRepository;
 
-    @Mock
-    private SpringDataReferenceDataRepository referenceDataRepository;
-
     @InjectMocks
     private SessionStoreAdapter sessionStoreAdapter;
-
-    @InjectMocks
-    private ReferenceDataStoreAdapter referenceDataStoreAdapter;
 
     // -----------------------------------------------------------------
     // SessionStoreAdapter
@@ -91,60 +79,6 @@ class PersistenceAdapterTest {
         sessionStoreAdapter.deleteById("sid-003");
 
         verify(sessionRepository).deleteById("sid-003");
-    }
-
-    // -----------------------------------------------------------------
-    // ReferenceDataStoreAdapter
-    // -----------------------------------------------------------------
-
-    @Test
-    @DisplayName("upsert – delegates to repository with correct entity mapping")
-    void referenceData_upsert_delegatesToRepository() {
-        ReferenceDataEntry entry = new ReferenceDataEntry(
-                "country-codes", "DE", "Germany", Map.of("region", "EU"));
-
-        referenceDataStoreAdapter.upsert(entry);
-
-        verify(referenceDataRepository).save(any(ReferenceDataEntity.class));
-    }
-
-    @Test
-    @DisplayName("findByTypeAndCode – maps entity back to domain entry")
-    void referenceData_findByTypeAndCode_mapsToDomain() {
-        ReferenceDataEntity entity = new ReferenceDataEntity(
-                "country-codes", "FR", "France", Map.of("capital", "Paris"));
-        when(referenceDataRepository.findById(new ReferenceDataId("country-codes", "FR")))
-                .thenReturn(Optional.of(entity));
-
-        Optional<ReferenceDataEntry> result =
-                referenceDataStoreAdapter.findByTypeAndCode("country-codes", "FR");
-
-        assertThat(result).isPresent();
-        assertThat(result.get().name()).isEqualTo("France");
-        assertThat(result.get().attributes()).containsEntry("capital", "Paris");
-    }
-
-    @Test
-    @DisplayName("delete – delegates to repository with composite key")
-    void referenceData_delete_delegatesToRepository() {
-        referenceDataStoreAdapter.delete("country-codes", "IT");
-
-        verify(referenceDataRepository).deleteById(new ReferenceDataId("country-codes", "IT"));
-    }
-
-    @Test
-    @DisplayName("findAllByType – returns mapped list of entries")
-    void referenceData_findAllByType_returnsMappedList() {
-        List<ReferenceDataEntity> entities = List.of(
-                new ReferenceDataEntity("currencies", "EUR", "Euro", Map.of()),
-                new ReferenceDataEntity("currencies", "USD", "US Dollar", Map.of()));
-        when(referenceDataRepository.findByDataType("currencies")).thenReturn(entities);
-
-        List<ReferenceDataEntry> result = referenceDataStoreAdapter.findAllByType("currencies");
-
-        assertThat(result).hasSize(2);
-        assertThat(result).extracting(ReferenceDataEntry::code)
-                .containsExactlyInAnyOrder("EUR", "USD");
     }
 
     // -----------------------------------------------------------------

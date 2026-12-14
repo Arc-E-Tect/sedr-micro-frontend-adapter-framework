@@ -8,13 +8,19 @@ import com.arc_e_tect.examples.mfeadapter.domain.model.ValidationResult;
  * associated microservice.
  *
  * <p>Implement this interface and register the implementation as a Spring
- * bean to add MFA-specific validation logic, for example:
+ * bean to check that a request matches the contract between the MFE and
+ * this MFA before it is forwarded, for example:
  * <ul>
- *   <li>checking that a country code in the request body exists in the
- *       reference-data cache;</li>
- *   <li>enforcing business rules that are MFA-specific and not duplicated
- *       in the microservice.</li>
+ *   <li>the request body is well-formed and matches the expected schema;</li>
+ *   <li>required fields, headers or query parameters are present;</li>
+ *   <li>values have the expected syntax, such as a date or an identifier
+ *       format.</li>
  * </ul>
+ *
+ * <p>A validator checks the shape of a request, not its meaning.
+ * Business rules, such as whether a referenced entity exists or whether an
+ * operation is allowed in the current state, belong to the microservice:
+ * the MFA applies no domain logic (whitepaper, section 5.4).
  *
  * <p>Multiple validators may coexist; all applicable validators are executed
  * and their results are aggregated before any forwarding takes place.

@@ -75,8 +75,8 @@ unchanged; only key names are translated.
 === Spring Profile
 
 All route-mapping beans are guarded by `@Profile("route-mapping")`.
-Beans that must _not_ activate under this profile (Kafka, OIDC, reference-data
-consumers, etc.) were annotated with
+Beans that must _not_ activate under this profile (such as the OIDC and
+authentication beans) were annotated with
 `@Profile("!payload-shaper && !route-mapping")` so they remain excluded under
 both example profiles.
 

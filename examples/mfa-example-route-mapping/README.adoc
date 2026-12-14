@@ -212,7 +212,6 @@ Under `spring.profiles.active=route-mapping` the following beans are excluded:
 * `OidcProviderAdapter` — no OIDC discovery, no JWT validation
 * `AuthorizationServiceAdapter` — no SecService token swap
 * `AuthenticationApplicationService` / `AuthenticationController` — no login/logout endpoints
-* `ReferenceDataEventConsumer` / `KafkaConfiguration` — no Kafka
 * `WebClientConfiguration` — replaced by `RouteMappingWebClientConfiguration` (plain HTTP `WebClient`)
 
 == Further Reading
