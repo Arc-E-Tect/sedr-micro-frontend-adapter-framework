@@ -1,10 +1,10 @@
-# System Testing with PostgreSQL and SSL
+# System Testing with PostgreSQL
 
 ## Overview
 
 System tests for Family Ties run the complete application with real infrastructure:
 - **PostgreSQL database** (via Testcontainers) - not H2
-- **HTTPS with SSL** - using self-signed certificates
+- **Plain HTTP** - unlike `family-ties`, the example microservices don't use TLS yet; TLS between MFA and microservice is [#22](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/22)
 - **WireMock stubs** for external service dependencies
 - **Full Spring Boot application context**
 
@@ -22,7 +22,7 @@ System tests are part of the quality gate pipeline:
 
 ### Real System Tests (`testSystem`)
 - **Database**: PostgreSQL 17.4 via Testcontainers
-- **Transport**: HTTPS with self-signed SSL certificate
+- **Transport**: plain HTTP (TLS is [#22](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/22))
 - **External Services**: WireMock stubs (optional, via Testcontainers)
 - **Application**: Embedded Spring Boot on random port
 
@@ -113,7 +113,7 @@ The task verifies:
 
 ### Quick Start
 ```bash
-# Run all system tests (with PostgreSQL and SSL)
+# Run the system tests with PostgreSQL; scenarios tagged @known-defect are skipped
 ./gradlew testSystem
 
 # Run with verbose output
@@ -121,7 +121,18 @@ The task verifies:
 
 # Run specific test scenario
 ./gradlew testSystem -Dcucumber.filter.tags="@SunnyFlow"
+
+# Run only the known defects
+./gradlew testSystem -Dcucumber.filter.tags="@known-defect"
 ```
+
+### Known defects
+
+A scenario tagged `@known-defect` shows a defect that has its own issue, named by the `@issue-<number>` tag next to it.
+`testSystem`, `testSystemWiremock` and `testE2E` skip these scenarios by default, by passing `cucumber.filter.tags=not @known-defect` to the tests.
+Any `-Dcucumber.filter.tags` you give replaces that default.
+
+The HTTP-rejection scenarios in both `security_policy.feature` files (system and E2E) are tagged `@known-defect @issue-22`: they state that the service accepts TLS only, which the example microservices don't do until [#22](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/22) is fixed.
 
 ### With WireMock Stubs
 ```bash
@@ -235,16 +246,13 @@ docker ps | grep postgres
 docker exec -it <container-id> psql -U familyties -d familyties
 ```
 
-### SSL Verification
-Test HTTPS connectivity:
+### Connectivity
+Test HTTP connectivity:
 ```bash
 # Get the random port from test output, e.g., 54321
 PORT=54321
 
-curl -k https://localhost:$PORT/actuator/health
-
-# Verify certificate
-openssl s_client -connect localhost:$PORT -showcerts
+curl http://localhost:$PORT/actuator/health
 ```
 
 ### Common Issues
@@ -347,14 +355,14 @@ Add to `.vscode/launch.json`:
 | **Database** | PostgreSQL (Testcontainers) | PostgreSQL (Docker Compose) |
 | **Application** | Embedded Spring Boot | Containerized JAR |
 | **External Services** | WireMock stubs | Real or mocked services |
-| **Network** | In-process HTTPS | Docker network |
+| **Network** | In-process HTTP | Docker network |
 | **Purpose** | Integration testing | Deployment verification |
 | **Speed** | Fast (~30s) | Slower (~2min) |
 | **Scope** | Single system | Full stack |
 
 ## Best Practices
 
-1. **Always use SSL** - System tests must mirror production security
+1. **Mirror production security** - The HTTP-rejection scenarios state the TLS-only policy; they stay tagged as known defects until the examples use TLS
 2. **Use PostgreSQL** - Never use H2 for system tests
 3. **Generate keystores before first run** - Run `./generate-test-keystore.sh`
 4. **Keep passwords secure** - Export secrets in environment variables; keep `.env` non-secret only

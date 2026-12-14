@@ -96,7 +96,7 @@ Test suites are defined via `testing { suites { ... } }` in [app/build.gradle](a
 
 E2E tests validate the complete application in a production-like environment by:
 1. Running the containerized Family Ties application (via Docker Compose)
-2. Connecting external REST clients to test the HTTPS endpoints
+2. Connecting external REST clients to test the HTTP endpoints
 3. Using a real PostgreSQL database (not mocked)
 
 #### Quick Start (Recommended)
@@ -143,7 +143,7 @@ export $(grep -v '^#' app/src/testE2E/resources/.env | xargs)
 
 The E2E environment includes:
 - **postgres:18-alpine** - PostgreSQL database on port 5432
-- **familyties/app:e2e** - Containerized Family Ties application on port 8443 (HTTPS)
+- **familyties/app:e2e** - Containerized Family Ties application on port 8081 (plain HTTP)
 - Both containers linked via Docker Compose network
 - Tests run **outside** containers as REST clients (similar to production usage)
 
@@ -157,7 +157,8 @@ Run `./setup-test-env.sh` to generate the `.env` file if it doesn't exist.
 
 ## Security expectations
 
-- HTTPS is mandatory; the Cucumber security suites ([family-ties/app/src/testSystem/resources/features/security_policy.feature](family-ties/app/src/testSystem/resources/features/security_policy.feature) and [family-ties/app/src/testE2E/resources/features/security_policy.feature](family-ties/app/src/testE2E/resources/features/security_policy.feature)) assert that HTTP requests to person and relationship endpoints are rejected.
+- Unlike `family-ties`, the example microservice serves plain HTTP; TLS between MFA and microservice is [#22](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/22).
+- The Cucumber security suite ([app/src/testSystem/resources/features/security_policy.feature](app/src/testSystem/resources/features/security_policy.feature)) states that HTTP requests to person and relationship endpoints are rejected; those scenarios are tagged `@known-defect @issue-22` until the example uses TLS.
 
 ## Run locally
 
@@ -171,7 +172,7 @@ or with containers:
 docker-compose up --build
 ```
 
-Service listens on `https://localhost:8080` for versioned endpoints under `/v1`.
+Service listens on `http://localhost:8081` for versioned endpoints under `/v1`.
 
 ## API Contract
 

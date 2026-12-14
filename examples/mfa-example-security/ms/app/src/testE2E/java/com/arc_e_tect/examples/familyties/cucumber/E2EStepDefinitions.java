@@ -110,6 +110,11 @@ public class E2EStepDefinitions {
         return result;
     }
 
+    // The URL of the same endpoint over plain http, to prove that it is rejected.
+    private String toHttpBaseUrl() {
+        return baseUrl.replaceFirst("^https://", "http://");
+    }
+
     // ===== Person Management Step Definitions =====
 
     @Given("the person with first name {string} and lastname {string} is not yet known to Family Ties")
@@ -221,7 +226,7 @@ public class E2EStepDefinitions {
         );
 
         HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
-        String httpBase = baseUrl;
+        String httpBase = toHttpBaseUrl();
         try {
             lastException = null;
             response = restTemplate.postForEntity(httpBase, request, String.class);
@@ -233,7 +238,7 @@ public class E2EStepDefinitions {
 
     @When("I attempt to look up family members with lastname {string} over http")
     public void iLookUpFamilyMembersOverHttp(String lastName) {
-        String httpBase = baseUrl;
+        String httpBase = toHttpBaseUrl();
         try {
             lastException = null;
             response = restTemplate.getForEntity(httpBase + "/lastnames/" + lastName, String.class);
@@ -245,7 +250,7 @@ public class E2EStepDefinitions {
 
     @When("I attempt to remove the person with first name {string} and lastname {string} over http")
     public void iRemovePersonOverHttp(String firstName, String lastName) {
-        String url = UriComponentsBuilder.fromUriString(baseUrl + "/lastnames/" + lastName)
+        String url = UriComponentsBuilder.fromUriString(toHttpBaseUrl() + "/lastnames/" + lastName)
                 .queryParam("firstname", firstName)
                 .toUriString();
         try {
@@ -447,7 +452,7 @@ public class E2EStepDefinitions {
                 HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
                 try {
                     lastException = null;
-                    response = restTemplate.postForEntity(baseUrl + "/relationships", request, String.class);
+                    response = restTemplate.postForEntity(toHttpBaseUrl() + "/relationships", request, String.class);
                 } catch (ResourceAccessException | HttpStatusCodeException e) {
                     lastException = e;
                     response = null;
@@ -462,7 +467,7 @@ public class E2EStepDefinitions {
 
     @When("I attempt to look up {string} relationships for lastname {string} over http")
     public void iRetrieveRelationshipsByLastnameOverHttp(String relationshipType, String lastName) {
-        String url = baseUrl + "/relationships/" + relationshipType + "/lastnames/" + lastName;
+        String url = toHttpBaseUrl() + "/relationships/" + relationshipType + "/lastnames/" + lastName;
         try {
             lastException = null;
             response = restTemplate.getForEntity(url, String.class);
@@ -512,8 +517,9 @@ public class E2EStepDefinitions {
 
     @Then("the request is rejected because http is not supported")
     public void theRequestIsRejectedBecauseHttpIsNotSupported() {
+        // Only a failure to talk plain http at all counts; an HTTP error status means http was accepted.
         assertThat(response).isNull();
-        assertThat(lastException).isNotNull();
+        assertThat(lastException).isInstanceOf(ResourceAccessException.class);
     }
 
     @Then("the response time is below {int} milliseconds")

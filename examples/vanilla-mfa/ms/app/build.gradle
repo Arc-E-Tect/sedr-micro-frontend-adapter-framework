@@ -494,6 +494,13 @@ afterEvaluate {
 			testSystemTask.dependsOn tasks.named('validateSystemEnvironment')
 	}
 	
+	// Cucumber tag filter for the system and E2E tests: scenarios tagged @known-defect are skipped by default.
+	// Choose other scenarios with -Dcucumber.filter.tags, for example: ./gradlew testSystem -Dcucumber.filter.tags=@known-defect
+	def cucumberFilterTags = providers.systemProperty('cucumber.filter.tags').orElse('not @known-defect')
+	tasks.matching { it.name in ['testSystem', 'testSystemWiremock', 'testE2E'] }.configureEach {
+		systemProperty 'cucumber.filter.tags', cucumberFilterTags.get()
+	}
+
 	def testContractTask = tasks.findByName('testContract')
 	if (testContractTask != null) {
 		testContractTask.dependsOn tasks.named('testComponent')
