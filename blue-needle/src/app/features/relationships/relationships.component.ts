@@ -1,7 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { RelationshipsService, PersonResponse, RelationshipResponse } from './relationships.service';
+import { RelationshipsService, PersonResponse } from './relationships.service';
+
+interface AddedRelationship {
+  from: string;
+  type: string;
+  to: string;
+}
 
 @Component({
   selector: 'app-relationships',
@@ -15,7 +21,7 @@ export class RelationshipsComponent {
 
   // Add Relationship
   protected addForm = { fromFirstName: '', fromLastName: '', toFirstName: '', toLastName: '', type: '' };
-  protected addResult = signal<RelationshipResponse | null>(null);
+  protected addResult = signal<AddedRelationship | null>(null);
   protected addError = signal<string | null>(null);
   protected addLoading = signal(false);
 
@@ -36,15 +42,21 @@ export class RelationshipsComponent {
     this.addLoading.set(true);
     this.addResult.set(null);
     this.addError.set(null);
+    const request = {
+      fromFirstName: this.addForm.fromFirstName.trim(),
+      fromLastName: this.addForm.fromLastName.trim(),
+      toFirstName: this.addForm.toFirstName.trim(),
+      toLastName: this.addForm.toLastName.trim(),
+      type: this.addForm.type.trim()
+    };
     this.service
-      .addRelationship({
-        fromFirstName: this.addForm.fromFirstName.trim(),
-        fromLastName: this.addForm.fromLastName.trim(),
-        toFirstName: this.addForm.toFirstName.trim(),
-        toLastName: this.addForm.toLastName.trim(),
-        type: this.addForm.type.trim()
-      })
-      .then(r => this.addResult.set(r))
+      .addRelationship(request)
+      // Family Ties answers with the ids of both persons, so the confirmation names them as they were entered.
+      .then(r => this.addResult.set({
+        from: `${request.fromFirstName} ${request.fromLastName}`,
+        type: r.type,
+        to: `${request.toFirstName} ${request.toLastName}`
+      }))
       .catch(err => this.addError.set(err?.error?.message ?? err?.message ?? 'Failed to add relationship'))
       .finally(() => this.addLoading.set(false));
   }

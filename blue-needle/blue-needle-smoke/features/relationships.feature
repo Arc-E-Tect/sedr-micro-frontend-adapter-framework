@@ -7,7 +7,6 @@ Feature: Manage relationships
     Given the person "John" "Smith" exists
     And the person "Jane" "Smith" exists
 
-  @known-defect @issue-43
   Scenario: Add a relationship
     When I record that "John" "Smith" is the "parent" of "Jane" "Smith"
     Then I see the relationship "John Smith" "parent" "Jane Smith" confirmed
