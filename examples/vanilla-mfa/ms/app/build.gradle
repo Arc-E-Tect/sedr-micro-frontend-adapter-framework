@@ -405,7 +405,7 @@ tasks.register('validateSystemEnvironment') {
  *   4. ./gradlew e2eComposeLogs  # optional
  * 
  * The plugin-managed compose stack includes:
- *   - vanilla-ms-app (containerized application on :8081)
+ *   - family-ties-app (containerized application on :8081)
  *   - postgres (database on :5432)
  * 
 // Tests connect to running containers via HTTP REST calls.
