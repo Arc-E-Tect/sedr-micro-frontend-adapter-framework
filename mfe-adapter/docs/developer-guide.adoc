@@ -17,8 +17,8 @@ No changes to the template source are required for the common use case; customis
 
 Before working with this template, ensure the following tools are installed:
 
-* JDK 21 or later (`java -version` should report `21.x.x`).
-* Gradle 9.4.1 — the Gradle wrapper included in the project handles this automatically.
+* JDK 25 or later (`java -version` should report `25.x.x`).
+* Gradle 9.9.4 — the Gradle wrapper included in the project handles this automatically.
 * Docker (for running the OIDC Provider and the target microservice locally).
 * Access to a Maven-compatible artifact repository hosting Spring Boot 4 artifacts.
 
@@ -39,7 +39,7 @@ Run the following command once to generate it:
 
 [source,bash]
 ----
-gradle wrapper --gradle-version 9.4.1
+gradle wrapper --gradle-version 9.9.4
 ----
 
 === Run the Tests
@@ -349,7 +349,7 @@ public class PersonRequestValidator implements RequestValidator {
             return body.hasNonNull("firstName") && body.hasNonNull("lastName")
                     ? ValidationResult.ok()
                     : ValidationResult.failure("firstName and lastName are required");
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return ValidationResult.failure("The request body is not valid JSON");
         }
     }

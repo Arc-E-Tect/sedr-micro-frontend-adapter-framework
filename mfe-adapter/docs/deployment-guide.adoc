@@ -296,7 +296,7 @@ Update `spring.jpa.hibernate.ddl-auto` to `validate` and apply the DDL schema in
 
 [source,dockerfile]
 ----
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 COPY build/libs/mfe-adapter-*.jar app.jar
 EXPOSE 8443

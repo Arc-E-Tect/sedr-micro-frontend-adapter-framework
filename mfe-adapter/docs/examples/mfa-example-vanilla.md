@@ -31,26 +31,26 @@ All AsyncAPI descriptions are delivered in the directory `./examples/vanilla-mfa
 ## Technology
 
 ### Frontend
-The `mfe` is an Angular/Typescript application and uses Angular 21. 
+The `mfe` is an Angular/Typescript application and uses Angular 22. 
 The `blue-needle` project is the reference for the to be created micro-frontend.
 It is valid to copy the `blue-needle` project and modify it to fit our needs.
 The MFE is connected to the MFA through a REST API.
 Everything is based on NPM and NodeJS, and the MFE is built using the Angular CLI.
 
 ### Backend
-The `ms` is a Spring Boot application based on Spring Boot 4, and Java 21.
+The `ms` is a Spring Boot application based on Spring Boot 4, and Java 25.
 The `family-ties` project is the reference for the to be created microservice.
 It is valid to copy the `family-ties` project and modify it to fit our needs.
 The MS exposes its features as REST APIs, it publishes events on a Kafka topic if and when relevant.
-For the build of the project Gradle 9.5.0 is used based on the Groovy DSL.
+For the build of the project Gradle 9.9.4 is used based on the Groovy DSL.
 Dependencies are managed using the `libs.versions.toml` file and the Gradle plugin `refreshVersions`.
 
 ### MFA
-The `mfa` is a Spring Boot application based on Spring Boot 4 and Java 21.
+The `mfa` is a Spring Boot application based on Spring Boot 4 and Java 25.
 The `mfe-adapter` project is the reference for the to be created MFA.
 It is valid to copy the `mfe-adapter` project and modify it to fit our needs.
 The MFA exposes its features as REST APIs to the MFE and calls the MS through REST APIs.
-For the build of the project Gradle 9.5.0 is used based on the Groovy DSL.
+For the build of the project Gradle 9.9.4 is used based on the Groovy DSL.
 Dependencies are managed using the `libs.versions.toml` file and the Gradle plugin `refreshVersions`.
 
 ### APIs
