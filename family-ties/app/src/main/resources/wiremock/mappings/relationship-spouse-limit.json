@@ -5,12 +5,21 @@
     "method": "POST",
     "urlPath": "/v1/familyties/relationships",
     "bodyPatterns": [
-      { "matchesJsonPath": "$[?(@.fromFirstName == 'Husband' && @.fromLastName == 'Smith' && @.toFirstName == 'Wife2' && @.toLastName == 'Brown' && @.type == 'spouse')]" }
+      {
+        "matchesJsonPath": "$[?(@.fromFirstName == 'Husband' && @.fromLastName == 'Smith' && @.toFirstName == 'Wife2' && @.toLastName == 'Brown' && @.type == 'spouse')]"
+      }
     ]
   },
   "response": {
     "status": 409,
-    "body": "A person can only have one spouse",
-    "headers": { "Content-Type": "text/plain" }
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "jsonBody": {
+      "title": "Conflict",
+      "status": 409,
+      "detail": "A person can only have one spouse",
+      "instance": "/v1/familyties/relationships"
+    }
   }
 }

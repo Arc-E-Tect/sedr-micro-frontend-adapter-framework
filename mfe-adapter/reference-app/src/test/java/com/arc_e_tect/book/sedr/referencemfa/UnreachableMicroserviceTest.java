@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -18,6 +19,7 @@ import java.net.ServerSocket;
 
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -57,13 +59,15 @@ class UnreachableMicroserviceTest {
     }
 
     @Test
-    @DisplayName("the MFE gets 503 with an ErrorResponse")
-    void unreachable_is503ErrorResponse() throws Exception {
+    @DisplayName("the MFE gets 503 problem details")
+    void unreachable_is503Problem() throws Exception {
         mockMvc.perform(get("/v1/familyties"))
                 .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").doesNotExist())
+                .andExpect(jsonPath("$.title").value("Service Unavailable"))
                 .andExpect(jsonPath("$.status").value(503))
-                .andExpect(jsonPath("$.error").value("service_unavailable"))
-                .andExpect(jsonPath("$.messages[0]").value("The microservice is unavailable"))
-                .andExpect(jsonPath("$.path").value("/v1/familyties"));
+                .andExpect(jsonPath("$.detail").value("The microservice is unavailable"))
+                .andExpect(jsonPath("$.instance").value("/v1/familyties"));
     }
 }

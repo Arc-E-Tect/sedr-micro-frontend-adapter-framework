@@ -5,12 +5,21 @@
     "method": "POST",
     "urlPath": "/v1/familyties/relationships",
     "bodyPatterns": [
-      { "matchesJsonPath": "$[?(@.fromFirstName == 'Thomas' && @.fromLastName == 'Smith' && @.toFirstName == 'Lily' && @.toLastName == 'Smith' && @.type == 'parent')]" }
+      {
+        "matchesJsonPath": "$[?(@.fromFirstName == 'Thomas' && @.fromLastName == 'Smith' && @.toFirstName == 'Lily' && @.toLastName == 'Smith' && @.type == 'parent')]"
+      }
     ]
   },
   "response": {
     "status": 409,
-    "body": "A person can have at most two parents",
-    "headers": { "Content-Type": "text/plain" }
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "jsonBody": {
+      "title": "Conflict",
+      "status": 409,
+      "detail": "A person can have at most two parents",
+      "instance": "/v1/familyties/relationships"
+    }
   }
 }

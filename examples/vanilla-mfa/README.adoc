@@ -35,6 +35,7 @@ The MFA holds only its application class, its configuration and its SPI implemen
 
 `openapi/`::
 OpenAPI 3 specification files describing the MS REST contract.
+Every error, of the MS and of the MFA, is RFC 9457 problem details, described once in `components/shared/ProblemDetail.yaml`.
 
 The microservice (MS) is not in this folder either: it is the Family Ties microservice in `family-ties/` at the repository root.
 It exposes a REST API for managing family members and their relationships.

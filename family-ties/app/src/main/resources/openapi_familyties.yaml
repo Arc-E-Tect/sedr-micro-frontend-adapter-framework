@@ -23,8 +23,16 @@ paths:
                 $ref: '#/components/schemas/Person'
         '400':
           description: Bad request - invalid input or potential security threat
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '409':
           description: Person already exists
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /familyties/lastnames/{lastName}:
     get:
       summary: Get family members by last name
@@ -56,8 +64,16 @@ paths:
                   $ref: '#/components/schemas/Person'
         '400':
           description: Bad request - invalid input or potential security threat
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '404':
           description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
     delete:
       summary: Delete person by last name and first name
       parameters:
@@ -76,8 +92,16 @@ paths:
           description: Deleted
         '400':
           description: Bad request - invalid input or potential security threat
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '404':
           description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /familyties/relationships:
     post:
       summary: Add a relationship
@@ -96,8 +120,16 @@ paths:
                 $ref: '#/components/schemas/Relationship'
         '400':
           description: Bad request - invalid input or potential security threat
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '409':
           description: Constraint violation
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
   /familyties/relationships/{type}/lastnames/{lastName}:
     get:
       summary: Get relationships by type and last name
@@ -123,10 +155,65 @@ paths:
                   $ref: '#/components/schemas/Person'
         '400':
           description: Bad request - invalid input or potential security threat
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
         '404':
           description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 components:
   schemas:
+    ProblemDetail:
+      type: object
+      description: >-
+        An error, as RFC 9457 problem details, with media type application/problem+json.
+        Without a type member the type is about:blank: the status says what kind of error it is.
+      required:
+        - title
+        - status
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+          description: The kind of problem; absent means about:blank.
+        title:
+          type: string
+          description: A short summary of the kind of problem; for about:blank, the phrase of the HTTP status.
+          example: Not Found
+        status:
+          type: integer
+          description: The HTTP status code.
+          example: 404
+        detail:
+          type: string
+          description: What went wrong with this request.
+          example: 'No persons with last name: Smith'
+        instance:
+          type: string
+          format: uri-reference
+          description: The path of the request.
+          example: /v1/familyties/lastnames/Smith
+        errors:
+          type: array
+          description: The validation errors of a 400, one entry per error.
+          items:
+            type: object
+            required:
+              - detail
+            properties:
+              detail:
+                type: string
+                example: First name contains invalid characters
+              pointer:
+                type: string
+                description: A JSON pointer to the rejected field of the request body; absent for a request parameter.
+                example: '#/firstName'
     PersonRequest:
       type: object
       required:

@@ -6,6 +6,18 @@
     "urlPathPattern": "/v1/familyties/lastnames/.*"
   },
   "response": {
-    "status": 404
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "jsonBody": {
+      "title": "Not Found",
+      "status": 404,
+      "detail": "No persons with last name: {{request.pathSegments.[3]}}",
+      "instance": "{{request.path}}"
+    },
+    "transformers": [
+      "response-template"
+    ]
   }
 }

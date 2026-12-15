@@ -7,11 +7,22 @@
   },
   "response": {
     "status": 400,
-    "jsonBody": {
-      "timestamp": "2025-01-01T12:00:00Z",
-      "message": "findByLastName.lastName: must match \"^[a-zA-Z0-9\\\\s'-]+$\"",
-      "path": "/v1/familyties/lastnames/Smith' OR '1'='1"
+    "headers": {
+      "Content-Type": "application/problem+json"
     },
-    "headers": { "Content-Type": "application/json" }
+    "jsonBody": {
+      "title": "Bad Request",
+      "status": 400,
+      "detail": "Invalid request parameters.",
+      "instance": "{{request.path}}",
+      "errors": [
+        {
+          "detail": "lastName: must match \"^[a-zA-Z0-9\\s'-]+$\""
+        }
+      ]
+    },
+    "transformers": [
+      "response-template"
+    ]
   }
 }

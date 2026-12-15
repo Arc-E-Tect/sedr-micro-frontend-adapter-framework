@@ -159,11 +159,11 @@ When a request arrives from the MFE the following steps occur in order:
 
 . *API key check* — `ApiKeyValidationFilter` delegates to an injected `ApiKeyValidator` bean.
 If no `ApiKeyValidator` bean is declared the filter is a no-op and all requests pass through.
-When `StandardApiKeyValidator` is configured it rejects any request that does not carry the `X-API-Key-Validated: true` header (or whichever header and value are configured under `mfe-adapter.api-gateway.*`), returning HTTP 403.
+When `StandardApiKeyValidator` is configured it rejects any request that does not carry the `X-API-Key-Validated: true` header (or whichever header and value are configured under `mfe-adapter.api-gateway.*`), returning HTTP 403 with problem details; see <<_error_handling>>.
 `/actuator/health`, `/actuator/info` and the login endpoints (`/auth/**`) are exempt: the browser reaches the login endpoints through redirects, which carry no API-key header.
 See <<_api_key_validation>> for how to enable this layer.
 . *Session authentication* — `SessionAuthenticationFilter`, in the Spring Security filter chain, reads the session cookie, looks up the session record in H2, and turns a valid session into an `Authentication`.
-  When `mfe-adapter.session.required=true` (the default) and the cookie is missing, unknown or expired, the security chain answers HTTP 401 with an `ErrorResponse` body before the request reaches the proxy.
+  When `mfe-adapter.session.required=true` (the default) and the cookie is missing, unknown or expired, the security chain answers HTTP 401 with problem details before the request reaches the proxy.
   With `mfe-adapter.session.required=false` a request without a session is proxied as `anonymous`.
   `/auth/**`, `/actuator/health` and `/actuator/info` never need a session.
 . *Session resolution* — The stored user token of the session is retrieved for the token exchange.
@@ -498,6 +498,10 @@ public boolean supports(ProxiedResponse response) {
 }
 ----
 
+Error answers are problem details (`application/problem+json`, see <<_error_handling>>).
+A transformer that renames members, such as `type`, skips them, so they reach the MFE as problem details.
+The examples' `EnglishToDutchResponseTransformer` does so by their `Content-Type`.
+
 [[_error_handling]]
 == Error Handling
 
@@ -508,37 +512,57 @@ The MFA forwards it with the microservice's status, body and forwardable headers
 A `400`, `404`, `409` or `500` of the microservice therefore reaches the MFE as `400`, `404`, `409` or `500`, with the microservice's error body.
 
 The MFA answers by itself only when it cannot produce the microservice's answer.
-`MfeAdapterExceptionHandler` then answers with an `ErrorResponse` body: `timestamp`, `status`, `error`, `messages` and `path`.
+It then answers with RFC 9457 problem details, media type `application/problem+json`:
 
-[cols="1,2,3"]
+[source,json]
+----
+{
+  "title": "Service Unavailable",
+  "status": 503,
+  "detail": "The microservice is unavailable",
+  "instance": "/v1/familyties/lastnames/Smith"
+}
+----
+
+* There is no `type` member, which means `about:blank` (RFC 9457 §3.1.1): the status says what kind of error it is.
+* `title` is the phrase of the status, and `detail` says what went wrong; it is the text an MFE shows.
+* `instance` is the path of the request.
+* A validation error carries an `errors` member, with a `detail` per error and, for a field of the request body, a JSON `pointer` to it, such as `#/firstName`.
+
+The microservices in this repository answer their errors in the same format, so an MFE reads the `detail` of every error, whoever answered it.
+
+[cols="1,3,3"]
 |===
-|Status |`error` |When
+|Status |`detail` |When
 
 |`401`
-|`unauthorized`
+|`A valid session is required`, or the reason the session is not valid
 |The request has no valid session, while `mfe-adapter.session.required=true`.
 
+|`403`
+|`API key validation required`
+|The API key check rejected the request; see <<_api_key_validation>>.
+
 |`422`
-|`unprocessable_entity`
-|A `RequestValidator` rejected the request; `messages` holds every validation error.
+|`The request is not valid`; `errors` holds a `detail` per validation error
+|A `RequestValidator` rejected the request.
 
 |`4xx`
-|the status, in lower case
+|Spring MVC's detail, for example `Required parameter 'code' is not present.`
 |Spring MVC rejected the request, for example `400` for `/auth/callback` without a `code`.
 
 |`500`
-|`internal_server_error`
+|`An unexpected error occurred`
 |An unexpected exception inside the MFA itself.
-The body holds no internal details; the exception is logged.
+The problem holds no internal details; the exception is logged.
 
 |`502`
-|`bad_gateway`
+|`The authorization service returned an unusable response`, or the same for the OIDC provider
 |The Authorization Service or the OIDC Provider answered with an error status or a body the MFA cannot use.
 
 |`503`
-|`service_unavailable`
+|`The microservice is unavailable`, or the same for the authorization service or the OIDC provider
 |A service behind the MFA cannot be reached at all: the connection is refused, the host is unknown, or the connection closes before an answer.
-This applies to the microservice, the Authorization Service and the OIDC Provider.
 |===
 
 The handler applies only to the framework's own controllers (`MfeAdapterProxyController` and `AuthenticationController`), so the error handling of the MFA's own controllers stays its own.

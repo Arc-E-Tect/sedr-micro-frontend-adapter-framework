@@ -68,6 +68,32 @@ class EnglishToDutchResponseTransformerTest {
         assertThat(transformer.supports(response)).isTrue();
     }
 
+    @Test
+    @DisplayName("supports() returns false for problem details, so they reach the MFE unchanged")
+    void supports_problemDetails_returnsFalse() {
+        ProxiedResponse response = ProxiedResponse.builder()
+                .statusCode(404)
+                .headers(Map.of("Content-Type", List.of("application/problem+json")))
+                .body("{\"title\":\"Not Found\",\"status\":404}"
+                        .getBytes(StandardCharsets.UTF_8))
+                .build();
+
+        assertThat(transformer.supports(response)).isFalse();
+    }
+
+    @Test
+    @DisplayName("supports() recognises problem details whatever the case of the header name, and with parameters")
+    void supports_problemDetailsLowerCaseHeaderWithCharset_returnsFalse() {
+        ProxiedResponse response = ProxiedResponse.builder()
+                .statusCode(409)
+                .headers(Map.of("content-type", List.of("application/problem+json;charset=UTF-8")))
+                .body("{\"title\":\"Conflict\",\"status\":409}"
+                        .getBytes(StandardCharsets.UTF_8))
+                .build();
+
+        assertThat(transformer.supports(response)).isFalse();
+    }
+
     // -------------------------------------------------------------------------
     // transform() — person response (object)
     // -------------------------------------------------------------------------

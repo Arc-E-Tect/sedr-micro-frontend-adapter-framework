@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Optional;
 
@@ -123,7 +125,7 @@ class ApiKeyValidationFilterTest {
 
             filter.doFilterInternal(request, response, chain);
 
-            assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FORBIDDEN);
+            assertForbiddenProblem(response);
             verifyNoInteractions(chain);
         }
 
@@ -137,7 +139,7 @@ class ApiKeyValidationFilterTest {
 
             filter.doFilterInternal(request, response, chain);
 
-            assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FORBIDDEN);
+            assertForbiddenProblem(response);
             verifyNoInteractions(chain);
         }
 
@@ -201,5 +203,17 @@ class ApiKeyValidationFilterTest {
             MockHttpServletRequest apiRequest = new MockHttpServletRequest("GET", "/api/customers");
             assertThat(filter.shouldNotFilter(apiRequest)).isFalse();
         }
+    }
+
+    // The 403 answer is RFC 9457 problem details
+    private static void assertForbiddenProblem(MockHttpServletResponse response) throws Exception {
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FORBIDDEN);
+        assertThat(response.getContentType()).isEqualTo("application/problem+json");
+        JsonNode problem = JsonMapper.shared().readTree(response.getContentAsString());
+        assertThat(problem.has("type")).isFalse(); // about:blank (RFC 9457 §3.1.1)
+        assertThat(problem.path("title").asString()).isEqualTo("Forbidden");
+        assertThat(problem.path("status").asInt()).isEqualTo(403);
+        assertThat(problem.path("detail").asString()).isEqualTo("API key validation required");
+        assertThat(problem.path("instance").asString()).isEqualTo("/api/items");
     }
 }

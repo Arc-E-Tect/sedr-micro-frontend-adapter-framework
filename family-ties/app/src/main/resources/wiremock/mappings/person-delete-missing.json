@@ -4,11 +4,21 @@
     "method": "DELETE",
     "urlPath": "/v1/familyties/lastnames/Person",
     "queryParameters": {
-      "firstname": { "equalTo": "Missing" }
+      "firstname": {
+        "equalTo": "Missing"
+      }
     }
   },
   "response": {
     "status": 404,
-    "body": "Person not found"
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "jsonBody": {
+      "title": "Not Found",
+      "status": 404,
+      "detail": "Person not found: Missing Person",
+      "instance": "/v1/familyties/lastnames/Person"
+    }
   }
 }

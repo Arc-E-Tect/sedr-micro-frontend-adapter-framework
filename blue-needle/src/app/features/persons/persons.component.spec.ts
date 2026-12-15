@@ -28,7 +28,7 @@ describe('PersonsComponent: find persons', () => {
 
   it('shows an error when the search fails otherwise', async () => {
     const page = await searchFailingWith(
-      new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error', error: { message: 'Something broke' } }),
+      new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error', error: { title: 'Internal Server Error', status: 500, detail: 'Something broke' } }),
       'Smith'
     );
 

@@ -1,6 +1,8 @@
 package com.arc_e_tect.book.sedr.familyties.adapters.inbound.web;
 
+import com.arc_e_tect.book.sedr.familyties.application.common.NotFoundException;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -61,13 +63,13 @@ class RelationshipControllerTest {
     }
 
     @Test
-    @DisplayName("returns not found when no relations are present")
-    void returnsNotFoundWhenNoRelations() {
+    @DisplayName("reports not found when no relations are present")
+    void reportsNotFoundWhenNoRelations() {
         when(queryUseCase.findRelations(new FindRelationsQuery("Smith", "sibling"))).thenReturn(Collections.emptyList());
 
-        ResponseEntity<List<PersonResponse>> response = controller.findRelations("sibling", "Smith");
-
-        assertThat(response.getStatusCode().is4xxClientError()).isTrue();
+        assertThatThrownBy(() -> controller.findRelations("sibling", "Smith"))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("No sibling relations for last name: Smith");
     }
 
     @Test

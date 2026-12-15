@@ -1,7 +1,7 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.AuthenticateUserUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.dto.ErrorResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ProblemDetailWriter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidationFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.SessionAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
@@ -9,14 +9,12 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Spring Security configuration for the MFA.
@@ -37,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
  *       public otherwise.</li>
  * </ul>
  * A request that needs a session and has none gets {@code 401 Unauthorized}
- * with an {@link ErrorResponse} body.
+ * with RFC 9457 problem details ({@code application/problem+json}).
  *
  * <p>Imported by {@link MfeAdapterAutoConfiguration}.
  * The chain steps aside when the application defines its own
@@ -55,16 +53,13 @@ public class SecurityConfiguration {
     private final ApiKeyValidationFilter apiKeyValidationFilter;
     private final ObjectProvider<AuthenticateUserUseCase> authenticateUserUseCase;
     private final MfeAdapterProperties mfeAdapterProperties;
-    private final JsonMapper jsonMapper;
 
     public SecurityConfiguration(ApiKeyValidationFilter apiKeyValidationFilter,
                                  ObjectProvider<AuthenticateUserUseCase> authenticateUserUseCase,
-                                 MfeAdapterProperties mfeAdapterProperties,
-                                 JsonMapper jsonMapper) {
+                                 MfeAdapterProperties mfeAdapterProperties) {
         this.apiKeyValidationFilter = apiKeyValidationFilter;
         this.authenticateUserUseCase = authenticateUserUseCase;
         this.mfeAdapterProperties = mfeAdapterProperties;
-        this.jsonMapper = jsonMapper;
     }
 
     @Bean
@@ -116,12 +111,7 @@ public class SecurityConfiguration {
     }
 
     private AuthenticationEntryPoint unauthorizedEntryPoint() {
-        return (request, response, authException) -> {
-            response.setStatus(HttpStatus.UNAUTHORIZED.value());
-            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-            jsonMapper.writeValue(response.getOutputStream(), ErrorResponse.of(
-                    HttpStatus.UNAUTHORIZED.value(), "unauthorized",
-                    "A valid session is required", request.getRequestURI()));
-        };
+        return (request, response, authException) -> ProblemDetailWriter.write(
+                request, response, HttpStatus.UNAUTHORIZED, "A valid session is required");
     }
 }

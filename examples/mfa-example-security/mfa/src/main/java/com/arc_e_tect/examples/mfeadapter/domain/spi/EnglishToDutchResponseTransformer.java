@@ -10,6 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -30,7 +31,8 @@ import java.util.Map;
  * </ul>
  *
  * <p>Nested objects and JSON arrays are translated recursively.
- * Responses with an empty body (e.g. HTTP 204) are skipped via {@link #supports(ProxiedResponse)}.
+ * Responses with an empty body (e.g. HTTP 204) and problem details ({@code application/problem+json})
+ * are skipped via {@link #supports(ProxiedResponse)}.
  */
 public class EnglishToDutchResponseTransformer implements ResponseTransformer {
 
@@ -55,7 +57,16 @@ public class EnglishToDutchResponseTransformer implements ResponseTransformer {
     @Override
     public boolean supports(ProxiedResponse response) {
         byte[] body = response.getBody();
-        return body != null && body.length > 0;
+        return body != null && body.length > 0 && !isProblem(response);
+    }
+
+    // Problem details (RFC 9457) reach the MFE unchanged: renaming their members, such as
+    // type, would make them something else than problem details
+    private static boolean isProblem(ProxiedResponse response) {
+        return response.getHeaders().entrySet().stream()
+                .filter(header -> header.getKey().equalsIgnoreCase("Content-Type"))
+                .flatMap(header -> header.getValue().stream())
+                .anyMatch(value -> value.toLowerCase(Locale.ROOT).startsWith("application/problem+json"));
     }
 
     @Override
