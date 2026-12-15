@@ -197,7 +197,8 @@ See [app/src/main/resources/openapi_familyties.yaml](app/src/main/resources/open
   docker compose -f docker-compose.prebuilt.yml up --build
   ```
   Docker will fail immediately with a `COPY` error if the jar is missing — this is intentional (fail fast).
-  > **Note**: The jar bundles whatever keystore is at `app/src/main/resources/keystore.p12` at build time. For E2E testing with SSL, ensure the testE2E keystore is in place before running `bootJar`.
+  > **Note**: The image does not contain the E2E keystore.
+  > The E2E stack mounts `app/src/testE2E/resources/ssl/keystore.p12` into the container at runtime.
 
 ## Run system/e2e suites against WireMock only
 

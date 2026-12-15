@@ -17,10 +17,13 @@ services:
       SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: org.hibernate.dialect.PostgreSQLDialect
       SERVER_PORT: ${SERVER_PORT:-8443}
       SERVER_SSL_ENABLED: "true"
-      SERVER_SSL_KEY_STORE: classpath:keystore.p12
+      # The keystore is mounted at runtime, so the image never contains one
+      SERVER_SSL_KEY_STORE: file:/app/ssl/keystore.p12
       SERVER_SSL_KEY_STORE_PASSWORD: ${SSL_KEYSTORE_PASSWORD}
       SERVER_SSL_KEY_STORE_TYPE: PKCS12
       SERVER_SSL_KEY_ALIAS: familyties
+    volumes:
+      - ./ssl/keystore.p12:/app/ssl/keystore.p12:ro
     ports:
       - "${SERVER_PORT:-8443}:${SERVER_PORT:-8443}"
     networks:

@@ -39,8 +39,8 @@ Everything is based on NPM and NodeJS, and the MFE is built using the Angular CL
 
 ### Backend
 The `ms` is a Spring Boot application based on Spring Boot 4, and Java 25.
-The `family-ties` project is the reference for the to be created microservice.
-It is valid to copy the `family-ties` project and modify it to fit our needs.
+The `ms` is the `family-ties` project at the repository root, used as is rather than copied.
+Docker Compose builds it from `family-ties/` and runs it on port 8081.
 The MS exposes its features as REST APIs, it publishes events on a Kafka topic if and when relevant.
 For the build of the project Gradle 9.9.4 is used based on the Groovy DSL.
 Dependencies are managed using the `libs.versions.toml` file and the Gradle plugin `refreshVersions`.
@@ -216,7 +216,7 @@ Any existing functionality that calls an IFF-specific endpoint must be discarded
 
 ### JaCoCo coverage requirement
 
-Both the MS (`examples/vanilla-mfa/ms/`) and the MFA (`examples/vanilla-mfa/mfa/`) must achieve 100% JaCoCo line coverage.
+Both the MS (`family-ties/`) and the MFA (`examples/vanilla-mfa/mfa/`) must achieve 100% JaCoCo line coverage.
 Coverage is enforced via unit tests only; integration tests or Spring context tests are not relied upon to satisfy the coverage threshold.
 
 ### MFE user interface: three tabs

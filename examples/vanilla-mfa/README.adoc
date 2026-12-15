@@ -33,13 +33,12 @@ Every incoming HTTP request is forwarded verbatim to the downstream microservice
 The framework itself is not in this folder: `mfa/settings.gradle` includes `../../../mfe-adapter` as a Gradle composite build, and the MFA depends on it like on any library.
 The MFA holds only its application class, its configuration and its SPI implementations.
 
-`ms/`::
-Spring Boot 4 microservice — a copy of `family-ties`.
-Exposes a REST API for managing family members and their relationships.
-Runs on port 8081 with an in-memory H2 database.
-
 `openapi/`::
 OpenAPI 3 specification files describing the MS REST contract.
+
+The microservice (MS) is not in this folder either: it is the Family Ties microservice in `family-ties/` at the repository root.
+It exposes a REST API for managing family members and their relationships.
+Docker Compose builds it from there and runs it on port 8081 with an in-memory H2 database.
 
 == Prerequisites
 
@@ -53,12 +52,13 @@ OpenAPI 3 specification files describing the MS REST contract.
 
 [source,bash]
 ----
-cd ms
+cd ../../family-ties
 export H2_PASSWORD=""
-./gradlew bootRun
+SERVER_PORT=8081 ./gradlew bootRun
 ----
 
-The MS starts on `http://localhost:8081`.
+The MS is the Family Ties microservice in `family-ties/` at the repository root.
+It starts on `http://localhost:8081`.
 
 === 2. Start the MFA (vanilla profile)
 
@@ -113,14 +113,10 @@ docker compose down -v
 
 == Running Tests
 
-=== Microservice (100 % JaCoCo line coverage)
+=== Microservice
 
-[source,bash]
-----
-cd ms
-export H2_PASSWORD=""
-./gradlew check
-----
+The MS is the Family Ties microservice, and its tests run in `family-ties/`.
+See `family-ties/README.md`.
 
 === MFA (100 % JaCoCo line coverage)
 

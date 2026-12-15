@@ -143,7 +143,7 @@ The Angular MFE (`mfe/`) was updated to use Dutch field names throughout:
 
 === Microservice (MS)
 
-The MS module is an identical copy of the vanilla-mfa MS.
+The MS is the Family Ties microservice in `family-ties/` at the repository root, as in the vanilla-mfa example.
 No changes were required because the transformers ensure the MS always
 receives and returns English field names.
 

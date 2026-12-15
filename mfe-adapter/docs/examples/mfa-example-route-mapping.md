@@ -88,8 +88,8 @@ profile is active even when the image is run without explicit env-var overrides.
 
 ### Microservice (MS): no changes required
 
-The MS used in this example is an unmodified copy of the payload-shaping MS.
-Its source lives in `examples/mfa-example-route-mapping/ms/`.
+The MS used in this example is the Family Ties microservice, as in the payload-shaping example.
+Its source lives in `family-ties/` at the repository root.
 No routing or translation logic needs to be added to the MS.
 
 ### Hop-by-hop header forwarding (library fix)
