@@ -50,8 +50,8 @@ paths:
             application/json:
               schema:
                 $ref: './components/shared/ErrorResponse.yaml'
-        '422':
-          description: Validation failed
+        '409':
+          description: Person already exists
           content:
             application/json:
               schema:
@@ -156,6 +156,12 @@ paths:
                 $ref: './components/shared/ErrorResponse.yaml'
         '404':
           description: One or more persons not found
+          content:
+            application/json:
+              schema:
+                $ref: './components/shared/ErrorResponse.yaml'
+        '409':
+          description: Relationship already exists
           content:
             application/json:
               schema:

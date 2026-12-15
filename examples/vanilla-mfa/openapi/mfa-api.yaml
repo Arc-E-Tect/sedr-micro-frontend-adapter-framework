@@ -57,7 +57,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/mfa/MfaErrorResponse.yaml'
 
   /v1/familyties/lastnames/{lastName}:
     get:
@@ -107,7 +107,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/mfa/MfaErrorResponse.yaml'
 
     delete:
       tags: [persons]
@@ -142,7 +142,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/mfa/MfaErrorResponse.yaml'
 
   /v1/familyties/relationships:
     post:
@@ -173,7 +173,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/mfa/MfaErrorResponse.yaml'
 
   /v1/familyties/relationships/{type}/lastnames/{lastName}:
     get:
@@ -215,7 +215,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/mfa/MfaErrorResponse.yaml'
 
   /actuator/health:
     get:

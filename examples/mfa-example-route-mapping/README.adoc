@@ -204,7 +204,8 @@ mfa-example-route-mapping/
         ├── DutchPersonRequest.yaml
         ├── DutchPersonResponse.yaml
         ├── DutchRelationshipRequest.yaml
-        └── DutchRelationshipResponse.yaml
+        ├── DutchRelationshipResponse.yaml
+        └── MfaErrorResponse.yaml
 ----
 
 == route-mapping Profile — What Is Disabled
