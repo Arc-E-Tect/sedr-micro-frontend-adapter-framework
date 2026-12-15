@@ -68,9 +68,9 @@ export H2_PASSWORD='your-strong-h2-password'
 What `setup-test-env.sh` does:
 
 - Generates keystores if missing:
-  - `app/src/testE2E/resources/ssl/keystore.p12`
+  - `app/src/testE2E/resources/ssl/keystore.p12`, which the E2E stack mounts into the container
   - `app/src/testSystem/resources/ssl/keystore.p12`
-  - `app/src/main/resources/keystore.p12`
+- Removes `app/src/main/resources/keystore.p12` and `app/src/test/resources/ssl/keystore.p12`, which earlier versions generated although nothing uses them
 - Creates/synchronizes root and E2E `.env` files with non-secret values
 - Keeps `SSL_KEYSTORE_PASSWORD` and `POSTGRES_PASSWORD` out of `.env` files
 

@@ -66,6 +66,27 @@ jar {
 	archiveBaseName.set("familyTies")
 }
 
+// A keystore is provided to the application at runtime and is never packaged with it
+def bootJarFile = tasks.named('bootJar').flatMap { it.archiveFile }
+tasks.register('verifyNoKeystoreInJar') {
+	group = 'verification'
+	description = 'Fails when the boot jar contains a keystore (.p12, .pfx, .jks or .keystore)'
+	inputs.file(bootJarFile)
+	doLast {
+		def jarFile = bootJarFile.get().asFile
+		def keystores = new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+			zip.entries().toList()*.name.findAll { it ==~ /(?i).*\.(p12|pfx|jks|keystore)$/ }
+		}
+		if (keystores) {
+			throw new GradleException("${jarFile.name} contains keystores, which must be provided at runtime instead: ${keystores.join(', ')}")
+		}
+	}
+}
+
+tasks.named('check') {
+	dependsOn(tasks.named('verifyNoKeystoreInJar'))
+}
+
 java {
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(25)

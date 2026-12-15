@@ -1,7 +1,7 @@
 #!/bin/bash
 # Setup script to configure test environment variables
 # Prompts for passwords or uses environment variables
-# Generates SSL keystores if they don't exist
+# Generates the SSL keystores of the system and E2E tests if they don't exist
 
 set -e
 
@@ -10,11 +10,22 @@ ENV_FILE_ROOT="$SCRIPT_DIR/.env"
 ENV_FILE_E2E="$SCRIPT_DIR/app/src/testE2E/resources/.env"
 KEYSTORE_E2E="$SCRIPT_DIR/app/src/testE2E/resources/ssl/keystore.p12"
 KEYSTORE_SYSTEM="$SCRIPT_DIR/app/src/testSystem/resources/ssl/keystore.p12"
-KEYSTORE_MAIN="$SCRIPT_DIR/app/src/main/resources/keystore.p12"
-KEYSTORE_TEST="$SCRIPT_DIR/app/src/test/resources/ssl/keystore.p12"
+# Keystores that earlier versions of this script generated, although nothing uses them.
+# The one in main/resources ended up in the jar, so they are removed.
+OBSOLETE_KEYSTORES=(
+    "$SCRIPT_DIR/app/src/main/resources/keystore.p12"
+    "$SCRIPT_DIR/app/src/test/resources/ssl/keystore.p12"
+)
 SSL_PASSWORD_FROM_ENV=false
 POSTGRES_PASSWORD_FROM_ENV=false
 H2_PASSWORD_FROM_ENV=false
+
+for obsolete_keystore in "${OBSOLETE_KEYSTORES[@]}"; do
+    if [ -f "$obsolete_keystore" ]; then
+        rm -f "$obsolete_keystore"
+        echo "🗑️  Removed unused keystore: $obsolete_keystore"
+    fi
+done
 
 if [ -f "$ENV_FILE_ROOT" ] || [ -f "$ENV_FILE_E2E" ]; then
     echo "⚠️  Existing .env file detected"
@@ -134,8 +145,6 @@ generate_keystore() {
 
 generate_keystore "$KEYSTORE_E2E"
 generate_keystore "$KEYSTORE_SYSTEM"
-generate_keystore "$KEYSTORE_MAIN"
-generate_keystore "$KEYSTORE_TEST"
 
 # Create .env file
 cat > "$ENV_FILE_ROOT" <<EOF
