@@ -19,7 +19,7 @@ This configures Git to use hooks from this directory instead of `.git/hooks`.
 
 Validates changes before they are committed:
 
-1. **Keystore Detection**: Blocks commits containing keystore files (.p12, .pfx, .jks, .keystore)
+1. **Keystore Detection**: Blocks commits containing keystore files, recognised by their extension (.p12, .pfx, .jks, .ks, .keystore, .truststore)
 2. **Secret Detection**: Scans staged files for hardcoded credentials (passwords, API keys, tokens, etc.)
    - Allows placeholders: `password: <your-password>`, `password: ${PASSWORD}`
    - Allows environment variables and comments
@@ -42,6 +42,14 @@ Validates changes before they are pushed to remote:
    - Runs `semantic-release --dry-run` when release configs are modified
    - Only validates changes being pushed to main branch
    - Requires GITHUB_TOKEN environment variable
+
+## Tests
+
+The pre-commit hook has tests that run it in a scratch Git repository:
+
+```bash
+node --test .githooks/*.test.js
+```
 
 ## Bypassing Hooks
 
