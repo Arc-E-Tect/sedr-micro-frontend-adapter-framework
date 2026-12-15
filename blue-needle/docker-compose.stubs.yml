@@ -9,7 +9,7 @@
 
 services:
   family-ties-stubs:
-    image: wiremock/wiremock:3.13.2-3
+    image: wiremock/wiremock:4.0.0-beta.44-1
     container_name: blue-needle-family-ties-stubs
     ports:
       - "8443:8443"

@@ -29,9 +29,9 @@ The stubs are the ones in `family-ties/app/src/main/resources/wiremock`.
 
 ## Prerequisites
 
-- Node.js `^22.14.0 || ^24.10.0`, as declared in `package.json`.
+- Node.js `^26.13.0`, as declared in `package.json`.
 - Docker with Docker Compose.
-- For real mode: Java 21 and the keystore set-up of `family-ties` (see `family-ties/setup-test-env.sh`).
+- For real mode: Java 25 and the keystore set-up of `family-ties` (see `family-ties/setup-test-env.sh`).
 
 Install the dependencies once:
 
