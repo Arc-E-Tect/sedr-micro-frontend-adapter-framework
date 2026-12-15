@@ -1,12 +1,10 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.ValidationException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.dto.ErrorResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidationFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionExtractionStrategy;
@@ -16,10 +14,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StreamUtils;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -45,6 +41,10 @@ import java.util.Optional;
  *
  * <p>When a {@link VersionExtractionStrategy} bean is present, the API version
  * is extracted from the request and stored on {@link ProxiedRequest#getVersion()}.
+ *
+ * <p>The microservice's response, whatever its status, is returned to the MFE
+ * with its status, body and forwardable headers.
+ * Failures are answered by {@link MfeAdapterExceptionHandler}.
  */
 @RestController
 public class MfeAdapterProxyController {
@@ -77,9 +77,8 @@ public class MfeAdapterProxyController {
         String sessionId = extractSessionId(httpRequest);
         if (sessionId == null) {
             if (mfeAdapterProperties.getSession().isRequired()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body("{\"error\":\"unauthorized\",\"message\":\"No session cookie\"}".getBytes());
-        }
+                throw new AuthenticationException("No session cookie");
+            }
             sessionId = "anonymous";
         }
 
@@ -117,37 +116,6 @@ public class MfeAdapterProxyController {
                 .status(response.getStatusCode())
                 .headers(responseHeaders)
                 .body(response.getBody());
-    }
-
-    // -----------------------------------------------------------------
-    // Exception handlers
-    // -----------------------------------------------------------------
-
-    @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<ErrorResponse> handleAuthenticationException(
-            AuthenticationException ex, HttpServletRequest request) {
-        log.warn("Authentication failure: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(ErrorResponse.of(401, "unauthorized", ex.getMessage(),
-                        request.getRequestURI()));
-    }
-
-    @ExceptionHandler(ValidationException.class)
-    public ResponseEntity<ErrorResponse> handleValidationException(
-            ValidationException ex, HttpServletRequest request) {
-        log.warn("Validation failure: {}", ex.getErrors());
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
-                .body(ErrorResponse.of(422, "unprocessable_entity", ex.getErrors(),
-                        request.getRequestURI()));
-    }
-
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleGenericException(
-            Exception ex, HttpServletRequest request) {
-        log.error("Unexpected error handling request to '{}'", request.getRequestURI(), ex);
-        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                .body(ErrorResponse.of(502, "bad_gateway", "Upstream service error",
-                        request.getRequestURI()));
     }
 
     // -----------------------------------------------------------------

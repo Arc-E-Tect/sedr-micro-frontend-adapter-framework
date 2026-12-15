@@ -47,13 +47,25 @@ paths:
               schema:
                 $ref: './components/shared/PersonResponse.yaml'
         '400':
-          description: Invalid request payload
+          description: Invalid request payload (the microservice's answer, forwarded)
           content:
             application/json:
               schema:
                 $ref: './components/shared/ErrorResponse.yaml'
-        '502':
-          description: Upstream microservice error
+        '409':
+          description: Person already exists (the microservice's answer, forwarded)
+          content:
+            application/json:
+              schema:
+                $ref: './components/shared/ErrorResponse.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/json:
+              schema:
+                $ref: './components/mfa/MfaErrorResponse.yaml'
+        '503':
+          description: The microservice cannot be reached (answered by the MFA)
           content:
             application/json:
               schema:
@@ -97,13 +109,19 @@ paths:
                 items:
                   $ref: './components/shared/PersonResponse.yaml'
         '404':
-          description: No persons found
+          description: No persons found (the microservice's answer, forwarded)
           content:
             application/json:
               schema:
                 $ref: './components/shared/ErrorResponse.yaml'
-        '502':
-          description: Upstream microservice error
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/json:
+              schema:
+                $ref: './components/mfa/MfaErrorResponse.yaml'
+        '503':
+          description: The microservice cannot be reached (answered by the MFA)
           content:
             application/json:
               schema:
@@ -132,13 +150,19 @@ paths:
         '204':
           description: Person deleted successfully
         '404':
-          description: Person not found
+          description: Person not found (the microservice's answer, forwarded)
           content:
             application/json:
               schema:
                 $ref: './components/shared/ErrorResponse.yaml'
-        '502':
-          description: Upstream microservice error
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/json:
+              schema:
+                $ref: './components/mfa/MfaErrorResponse.yaml'
+        '503':
+          description: The microservice cannot be reached (answered by the MFA)
           content:
             application/json:
               schema:
@@ -163,13 +187,31 @@ paths:
               schema:
                 $ref: './components/shared/RelationshipResponse.yaml'
         '400':
-          description: Invalid request payload
+          description: Invalid request payload (the microservice's answer, forwarded)
           content:
             application/json:
               schema:
                 $ref: './components/shared/ErrorResponse.yaml'
-        '502':
-          description: Upstream microservice error
+        '404':
+          description: One or more persons not found (the microservice's answer, forwarded)
+          content:
+            application/json:
+              schema:
+                $ref: './components/shared/ErrorResponse.yaml'
+        '409':
+          description: Relationship already exists (the microservice's answer, forwarded)
+          content:
+            application/json:
+              schema:
+                $ref: './components/shared/ErrorResponse.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/json:
+              schema:
+                $ref: './components/mfa/MfaErrorResponse.yaml'
+        '503':
+          description: The microservice cannot be reached (answered by the MFA)
           content:
             application/json:
               schema:
@@ -205,13 +247,19 @@ paths:
                 items:
                   $ref: './components/shared/PersonResponse.yaml'
         '404':
-          description: No relations found
+          description: No relations found (the microservice's answer, forwarded)
           content:
             application/json:
               schema:
                 $ref: './components/shared/ErrorResponse.yaml'
-        '502':
-          description: Upstream microservice error
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/json:
+              schema:
+                $ref: './components/mfa/MfaErrorResponse.yaml'
+        '503':
+          description: The microservice cannot be reached (answered by the MFA)
           content:
             application/json:
               schema:

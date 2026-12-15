@@ -4,7 +4,12 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Standardised error response body returned for all MFA error conditions.
+ * The body of the MFA's own error answers: {@code 401}, {@code 422}, {@code 500},
+ * {@code 502}, {@code 503} and the {@code 4xx} errors of Spring MVC, as
+ * {@code MfeAdapterExceptionHandler} answers them.
+ *
+ * <p>Error answers of the microservice are not wrapped in it: they reach the MFE
+ * with the microservice's own status and body.
  *
  * @param timestamp ISO-8601 timestamp of the error
  * @param status    HTTP status code

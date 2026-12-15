@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.IdentityProviderPort;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
@@ -22,10 +23,16 @@ import java.util.Map;
  *
  * <p>Token endpoint, revocation endpoint, and authorization URL construction
  * are all delegated to the OIDC Provider's standard endpoints.
+ *
+ * <p>When the OIDC provider cannot be reached, the adapter raises an
+ * {@link com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException};
+ * when it answers with an error status or an unusable body, a
+ * {@link BadUpstreamResponseException}.
  */
 public class OidcProviderAdapter implements IdentityProviderPort {
 
     private static final Logger log = LoggerFactory.getLogger(OidcProviderAdapter.class);
+    private static final String OIDC_PROVIDER = "OIDC provider";
 
     private final WebClient webClient;
     private final MfeAdapterProperties mfeAdapterProperties;
@@ -49,15 +56,15 @@ public class OidcProviderAdapter implements IdentityProviderPort {
         formData.add("client_secret", kc.getClientSecret());
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> response = webClient.post()
+        Map<String, Object> response = UpstreamCalls.call(OIDC_PROVIDER, () -> webClient.post()
                 .uri(tokenEndpoint)
                 .body(BodyInserters.fromFormData(formData))
                 .retrieve()
                 .bodyToMono(Map.class)
-                .block();
+                .block());
 
         if (response == null || !response.containsKey("access_token")) {
-            throw new IllegalStateException("Invalid token response from OIDC provider");
+            throw new BadUpstreamResponseException(OIDC_PROVIDER, null);
         }
 
         String accessToken = (String) response.get("access_token");
@@ -80,12 +87,12 @@ public class OidcProviderAdapter implements IdentityProviderPort {
         formData.add("client_id", kc.getClientId());
         formData.add("client_secret", kc.getClientSecret());
 
-        webClient.post()
+        UpstreamCalls.call(OIDC_PROVIDER, () -> webClient.post()
                 .uri(revocationEndpoint)
                 .body(BodyInserters.fromFormData(formData))
                 .retrieve()
                 .toBodilessEntity()
-                .block();
+                .block());
 
         log.debug("Token revoked for subject '{}'", userToken.subject());
     }

@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
@@ -14,8 +15,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -23,9 +26,13 @@ import java.util.Optional;
  * mTLS-enabled {@link WebClient}.
  *
  * <p>The inner token is attached as a {@code Bearer} token in the
- * {@code Authorization} header.  The response body and headers are mapped
- * to a {@link ProxiedResponse} and returned to the calling application
- * service.
+ * {@code Authorization} header.  The microservice's response, whatever its
+ * status, is mapped to a {@link ProxiedResponse} with its status, body and
+ * forwardable headers, and returned to the calling application service: an
+ * error answer of the microservice, such as {@code 404} or {@code 409}, reaches
+ * the MFE as it is.
+ * Only a microservice that cannot be reached raises an
+ * {@link UpstreamUnavailableException}.
  *
  * <p>When a {@link RoutingStrategy} bean is present, the forwarding path is
  * resolved through it; otherwise {@link PassThroughRoutingStrategy} is used.
@@ -38,6 +45,7 @@ import java.util.Optional;
 public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
 
     private static final Logger log = LoggerFactory.getLogger(MicroserviceRestClientAdapter.class);
+    private static final String MICROSERVICE = "microservice";
 
     private final WebClient webClient;
     private final MfeAdapterProperties mfeAdapterProperties;
@@ -60,7 +68,7 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
         MfeAdapterProperties.ApiGateway ag = mfeAdapterProperties.getApiGateway();
         boolean forwardScope = ag.isForwardScope() && request.getApiKeyScope() != null;
 
-        ResponseEntity<byte[]> msResponse = webClient
+        ResponseEntity<byte[]> msResponse = UpstreamCalls.call(MICROSERVICE, () -> webClient
                 .method(HttpMethod.valueOf(request.getMethod()))
                 .uri(uri)
                 .headers(headers -> {
@@ -78,15 +86,12 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
                     }
                 })
                 .bodyValue(request.getBody())
-                .retrieve()
-                .toEntity(byte[].class)
-                .block();
+                // Every status is an answer to forward, so no status raises an exception
+                .exchangeToMono(response -> response.toEntity(byte[].class))
+                .block());
+        Objects.requireNonNull(msResponse, "toEntity always emits a response");
 
-        if (msResponse == null) {
-            throw new IllegalStateException("Null response from microservice");
-        }
-
-        Map<String, List<String>> responseHeaders = new java.util.LinkedHashMap<>();
+        Map<String, List<String>> responseHeaders = new LinkedHashMap<>();
         msResponse.getHeaders().forEach((name, values) -> {
             if (isForwardableResponseHeader(name)) {
                 responseHeaders.put(name, values);

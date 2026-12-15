@@ -1,5 +1,5 @@
 type: object
-description: Error returned by the MFA itself, for example when the microservice can't be reached.
+description: Error answered by the MFA itself, for example 503 when the microservice cannot be reached; error answers of the microservice are forwarded in its own format.
 properties:
   timestamp:
     type: string
@@ -7,16 +7,16 @@ properties:
     example: '2026-12-15T10:15:30Z'
   status:
     type: integer
-    example: 502
+    example: 503
   error:
     type: string
-    example: bad_gateway
+    example: service_unavailable
   messages:
     type: array
     items:
       type: string
     example:
-      - Upstream service error
+      - The microservice is unavailable
   path:
     type: string
     example: /v1/familyties/lastnames/Smith

@@ -1,5 +1,7 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
@@ -9,9 +11,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
+import java.net.ConnectException;
+import java.net.URI;
 import java.time.Instant;
 import java.util.Map;
 
@@ -78,27 +86,27 @@ class AuthorizationServiceAdapterTest {
     }
 
     @Test
-    @DisplayName("swapForInnerToken – null response → throws IllegalStateException")
+    @DisplayName("swapForInnerToken – empty response → BadUpstreamResponseException")
     void swapForInnerToken_nullResponse_throwsException() {
         when(responseSpec.bodyToMono(Map.class)).thenReturn(Mono.justOrEmpty(null));
 
         UserToken userToken = new UserToken("user-tok", Instant.now().plusSeconds(300), "sub");
 
         assertThatThrownBy(() -> adapter.swapForInnerToken(userToken))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Invalid inner-token response");
+                .isInstanceOf(BadUpstreamResponseException.class)
+                .hasMessage("The authorization service returned an unusable response");
     }
 
     @Test
-    @DisplayName("swapForInnerToken – response without token field → throws IllegalStateException")
+    @DisplayName("swapForInnerToken – response without token field → BadUpstreamResponseException")
     void swapForInnerToken_missingTokenField_throwsException() {
         when(responseSpec.bodyToMono(Map.class)).thenReturn(Mono.just(Map.of("other_field", "value")));
 
         UserToken userToken = new UserToken("user-tok", Instant.now().plusSeconds(300), "sub");
 
         assertThatThrownBy(() -> adapter.swapForInnerToken(userToken))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Invalid inner-token response");
+                .isInstanceOf(BadUpstreamResponseException.class)
+                .hasMessage("The authorization service returned an unusable response");
     }
 
     @Test
@@ -116,5 +124,32 @@ class AuthorizationServiceAdapterTest {
 
         assertThat(result.tokenValue()).isEqualTo("inner-token-no-claims");
         assertThat(result.claims()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("swapForInnerToken – the authorization service answers with an error status → BadUpstreamResponseException")
+    void swapForInnerToken_errorStatus_throwsBadUpstreamResponse() {
+        when(responseSpec.bodyToMono(Map.class)).thenReturn(Mono.error(
+                WebClientResponseException.create(500, "Internal Server Error", HttpHeaders.EMPTY, new byte[0], null)));
+
+        UserToken userToken = new UserToken("user-tok", Instant.now().plusSeconds(300), "sub");
+
+        assertThatThrownBy(() -> adapter.swapForInnerToken(userToken))
+                .isInstanceOf(BadUpstreamResponseException.class)
+                .hasMessage("The authorization service returned an unusable response");
+    }
+
+    @Test
+    @DisplayName("swapForInnerToken – the authorization service cannot be reached → UpstreamUnavailableException")
+    void swapForInnerToken_unreachable_throwsUpstreamUnavailable() {
+        when(responseSpec.bodyToMono(Map.class)).thenReturn(Mono.error(new WebClientRequestException(
+                new ConnectException("Connection refused"), HttpMethod.POST,
+                URI.create("http://wiremock-authz:8080/authz/token/swap"), HttpHeaders.EMPTY)));
+
+        UserToken userToken = new UserToken("user-tok", Instant.now().plusSeconds(300), "sub");
+
+        assertThatThrownBy(() -> adapter.swapForInnerToken(userToken))
+                .isInstanceOf(UpstreamUnavailableException.class)
+                .hasMessage("The authorization service is unavailable");
     }
 }

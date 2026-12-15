@@ -13,6 +13,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.AuthenticationController;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterExceptionHandler;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidationFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidator;
@@ -110,6 +111,16 @@ public class MfeAdapterAutoConfiguration {
             ObjectProvider<VersionExtractionStrategy> versionExtractionStrategy) {
         return new MfeAdapterProxyController(handleRequestUseCase, mfeAdapterProperties,
                 Optional.ofNullable(versionExtractionStrategy.getIfAvailable()));
+    }
+
+    /**
+     * The framework's error handling for its own controllers; a bean of the same
+     * type replaces it.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public MfeAdapterExceptionHandler mfeAdapterExceptionHandler() {
+        return new MfeAdapterExceptionHandler();
     }
 
     @Bean
