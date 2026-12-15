@@ -28,8 +28,16 @@ public interface RoutingStrategy {
     /**
      * Resolves the forwarding path (without base URL) for the given request.
      *
+     * <p>The path is appended to {@code mfe-adapter.microservice.base-url}, as it is:
+     * it must start with a single {@code /}, and keep the percent-encoding of
+     * {@link ProxiedRequest#getPath()}. Anything else, such as an absolute URL,
+     * a network-path reference ({@code //host/...}) or a relative path, is
+     * rejected and the request fails with {@code 500}, so a strategy can never
+     * send a request to another host.
+     *
      * @param request the proxied request domain object
-     * @return the path to use when forwarding to the microservice, never {@code null}
+     * @return the path to use when forwarding to the microservice, starting with
+     *         a single {@code /}, never {@code null}
      */
     String resolvePath(ProxiedRequest request);
 }
