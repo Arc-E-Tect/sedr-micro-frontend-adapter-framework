@@ -197,7 +197,7 @@ This automatically:
 
 ### Schema Management
 - **DDL Mode**: `create-drop`
-- **Dialect**: PostgreSQL
+- **Dialect**: detected by Hibernate from the connection, as in the main configuration; the system tests set none, so they run the dialect setting the application ships with
 - Schema is created before each test suite and dropped after
 
 ## Test Output

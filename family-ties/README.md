@@ -179,9 +179,10 @@ See [app/src/main/resources/openapi_familyties.yaml](app/src/main/resources/open
 
 ## Docker
 
-- `docker-compose.yml` starts app, PostgreSQL 18 Alpine, and WireMock (TLS-ready)
-  - **PostgreSQL 18-alpine**: Smaller image size, full ARM64/Apple Silicon support
-  - **WireMock 3.13.2-2**: Standard image (Alpine variant not available for ARM64)
+- `docker-compose.yml` starts app, PostgreSQL 19 Alpine, and WireMock (TLS-ready)
+  - **PostgreSQL 19-alpine**: Smaller image size, full ARM64/Apple Silicon support
+  - **WireMock 4.0.0-beta.44-1**: Standard image (Alpine variant not available for ARM64)
+  - The application sets no Hibernate dialect: Hibernate detects it from the connection, so the same configuration runs on H2 and on PostgreSQL
 - `SSL_KEYSTORE_PASSWORD` is reused for keystore and Postgres; set it via environment or a local `.env` (keep `.env` out of version control)
 - WireMock mounts stubs from `app/src/main/resources/wiremock` with response templating enabled; start it alone with `docker-compose up wiremock` to serve the mocked API contract on ports 8089 (HTTP) and 8443 (HTTPS)
 - Docker Compose plugin configuration ensures automatic container cleanup:
