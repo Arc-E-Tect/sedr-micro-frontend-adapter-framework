@@ -332,6 +332,17 @@ mfe-adapter:
       "/api/v2": "/v2/api"
 ----
 
+==== What a Strategy May Return
+
+The MFA forwards the request to `mfe-adapter.microservice.base-url`, followed by the path the strategy returns and the query string.
+Both reach the microservice as the MFE encoded them: `%20` stays `%20`, and the MFA does not treat braces as a URI template; characters a URI cannot hold, such as `{`, are percent-encoded.
+
+The path must start with a single `/` and keep the encoding of `ProxiedRequest.getPath()`.
+An absolute URL, a network-path reference (`//host/...`) or a relative path is rejected before any call, and the MFE gets a `500`.
+A strategy can therefore never send a request to a host other than the microservice.
+
+The MFA doesn't forward the inbound `Host` and `Content-Length` headers: the outbound request sets its own.
+
 == Switching Defaults Off and Replacing Them
 
 The framework's auto-configuration, `MfeAdapterAutoConfiguration`, provides every bean the request pipeline needs.

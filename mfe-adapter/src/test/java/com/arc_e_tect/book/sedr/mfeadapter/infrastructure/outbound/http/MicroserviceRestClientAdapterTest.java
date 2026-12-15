@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -71,6 +72,7 @@ class MicroserviceRestClientAdapterTest {
     }
 
     private MicroserviceRestClientAdapter adapterFor(String baseUrl, Optional<RoutingStrategy> routingStrategy) {
+        props.getMicroservice().setBaseUrl(baseUrl);
         return new MicroserviceRestClientAdapter(
                 WebClient.builder().baseUrl(baseUrl).build(), props, routingStrategy);
     }
@@ -240,6 +242,102 @@ class MicroserviceRestClientAdapterTest {
         routed.forward(get("/lastnames/Smith"), null);
 
         microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties/lastnames/Smith")));
+    }
+
+    // -----------------------------------------------------------------
+    // The forwarded URI: as the MFE sent it, and always to the microservice
+    // -----------------------------------------------------------------
+
+    @Test
+    @DisplayName("forward – a percent-encoded path reaches the microservice exactly as sent")
+    void forward_encodedPath_arrivesUnchanged() {
+        adapter.forward(get("/v1/familyties/lastnames/Andr%C3%A9%20de%20Vries"), null);
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties/lastnames/Andr%C3%A9%20de%20Vries")));
+    }
+
+    @Test
+    @DisplayName("forward – a percent-encoded query string reaches the microservice exactly as sent")
+    void forward_encodedQuery_arrivesUnchanged() {
+        adapter.forward(ProxiedRequest.builder().method("GET").path("/v1/familyties")
+                .queryString("name=John%20Doe&plus=a%2Bb").build(), null);
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties?name=John%20Doe&plus=a%2Bb")));
+    }
+
+    @Test
+    @DisplayName("forward – braces in the path and the query are not a URI template: they arrive encoded")
+    void forward_braces_arriveEncoded() {
+        adapter.forward(ProxiedRequest.builder().method("GET").path("/v1/{x}")
+                .queryString("filter={x}").build(), null);
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/%7Bx%7D?filter=%7Bx%7D")));
+    }
+
+    @Test
+    @DisplayName("forward – a base URL with a path keeps that path in front of the forwarded path")
+    void forward_baseUrlWithPath_prefixesPath() {
+        MicroserviceRestClientAdapter prefixed = adapterFor(microservice.baseUrl() + "/api", Optional.empty());
+
+        prefixed.forward(get("/v1/familyties"), null);
+
+        microservice.verify(getRequestedFor(urlEqualTo("/api/v1/familyties")));
+    }
+
+    @Test
+    @DisplayName("forward – a base URL ending in a slash does not double the slash in front of the path")
+    void forward_baseUrlWithTrailingSlash_hasSingleSlash() {
+        MicroserviceRestClientAdapter trailing = adapterFor(microservice.baseUrl() + "/", Optional.empty());
+
+        trailing.forward(get("/v1/familyties"), null);
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties")));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"absolute", "network-path", "relative"})
+    @DisplayName("forward – a routing strategy that resolves outside the microservice is rejected before any call")
+    void forward_routingOutsideMicroservice_isRejected(String kind) {
+        WireMockServer otherHost = new WireMockServer(wireMockConfig().dynamicPort());
+        otherHost.start();
+        try {
+            String resolved = switch (kind) {
+                case "absolute" -> otherHost.baseUrl() + "/steal";
+                case "network-path" -> "//localhost:" + otherHost.port() + "/steal";
+                default -> "steal";
+            };
+            MicroserviceRestClientAdapter routed = adapterFor(microservice.baseUrl(), Optional.of(request -> resolved));
+
+            assertThatThrownBy(() -> routed.forward(get("/v1/familyties"), null))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("does not resolve to a path of the microservice");
+            assertThat(otherHost.getAllServeEvents()).isEmpty();
+            assertThat(microservice.getAllServeEvents()).isEmpty();
+        } finally {
+            otherHost.stop();
+        }
+    }
+
+    @Test
+    @DisplayName("forward – the inbound Host header is not forwarded: the microservice gets its own host")
+    void forward_inboundHost_isNotForwarded() {
+        adapter.forward(ProxiedRequest.builder().method("GET").path("/v1/familyties")
+                .headers(Map.of("Host", List.of("mfa.example.com"))).build(), null);
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
+                .withHeader("Host", equalTo("localhost:" + microservice.port())));
+    }
+
+    @Test
+    @Timeout(10)
+    @DisplayName("forward – the inbound Content-Length is not forwarded: the forwarded body sets its own")
+    void forward_inboundContentLength_isNotForwarded() {
+        adapter.forward(ProxiedRequest.builder().method("POST").path("/v1/familyties")
+                .headers(Map.of("Content-Length", List.of("999")))
+                .body("{\"id\":1}".getBytes()).build(), null);
+
+        microservice.verify(postRequestedFor(urlEqualTo("/v1/familyties"))
+                .withHeader("Content-Length", equalTo("8")));
     }
 
     // -----------------------------------------------------------------

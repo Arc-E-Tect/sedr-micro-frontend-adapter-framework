@@ -15,6 +15,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,9 @@ import java.util.Optional;
  *
  * <p>When a {@link RoutingStrategy} bean is present, the forwarding path is
  * resolved through it; otherwise {@link PassThroughRoutingStrategy} is used.
+ * The request goes to {@code mfe-adapter.microservice.base-url} followed by that
+ * path and the query string, exactly as the MFE encoded them; a path that would
+ * leave the microservice, such as an absolute URL, is rejected.
  *
  * <p>When {@code mfe-adapter.api-gateway.forward-scope=true} (the default) and
  * the request carries a non-null API-key scope, the scope is added to the
@@ -46,6 +51,10 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
 
     private static final Logger log = LoggerFactory.getLogger(MicroserviceRestClientAdapter.class);
     private static final String MICROSERVICE = "microservice";
+    // RFC 3986 unreserved and sub-delimiter characters, ':', '@', '/', '?', and '%' of what is already encoded
+    private static final String ALLOWED =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;=:@/?%";
+    private static final char[] HEX = "0123456789ABCDEF".toCharArray();
 
     private final WebClient webClient;
     private final MfeAdapterProperties mfeAdapterProperties;
@@ -62,7 +71,7 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
 
     @Override
     public ProxiedResponse forward(ProxiedRequest request, InnerToken innerToken) {
-        String uri = buildUri(request);
+        URI uri = buildUri(request);
         log.debug("Forwarding {} {} to MS: {}", request.getMethod(), request.getPath(), uri);
 
         MfeAdapterProperties.ApiGateway ag = mfeAdapterProperties.getApiGateway();
@@ -109,20 +118,55 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
     // Helpers
     // -----------------------------------------------------------------
 
-    private String buildUri(ProxiedRequest request) {
+    /**
+     * The microservice's base URL followed by the resolved path and the query
+     * string, as the MFE sent them: already percent-encoded, so neither encoded
+     * again nor expanded as a URI template. Characters a URI cannot hold, such
+     * as braces, are percent-encoded.
+     *
+     * <p>Only a path that starts with a single {@code /} is accepted, so the
+     * request always goes to the microservice's host, whatever the routing
+     * strategy returns.
+     */
+    private URI buildUri(ProxiedRequest request) {
         String path = routingStrategy.resolvePath(request);
+        if (path == null || !path.startsWith("/") || path.startsWith("//")) {
+            throw new IllegalStateException("The routing strategy's path '" + path
+                    + "' does not resolve to a path of the microservice");
+        }
+        String baseUrl = mfeAdapterProperties.getMicroservice().getBaseUrl();
+        if (baseUrl.endsWith("/")) {
+            baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
+        }
         String query = request.getQueryString();
-        return query != null && !query.isBlank() ? path + "?" + query : path;
+        String target = baseUrl + encodeIllegalCharacters(path)
+                + (query != null && !query.isBlank() ? "?" + encodeIllegalCharacters(query) : "");
+        return URI.create(target);
+    }
+
+    // Percent-encodes, as UTF-8, every character that is not allowed in a path or query
+    private static String encodeIllegalCharacters(String value) {
+        StringBuilder encoded = new StringBuilder(value.length());
+        for (byte b : value.getBytes(StandardCharsets.UTF_8)) {
+            char c = (char) (b & 0xFF);
+            if (c < 0x80 && ALLOWED.indexOf(c) >= 0) {
+                encoded.append(c);
+            } else {
+                encoded.append('%').append(HEX[(b >> 4) & 0x0F]).append(HEX[b & 0x0F]);
+            }
+        }
+        return encoded.toString();
     }
 
     private boolean isForwardableHeader(String name) {
         if (name == null) return false;
         String lower = name.toLowerCase();
-        // Hop-by-hop, MFA-internal, and scope headers that must not be forwarded from inbound
+        // Hop-by-hop, MFA-internal, and scope headers that must not be forwarded from inbound;
+        // Host and Content-Length belong to the outbound request, which sets its own
         return switch (lower) {
             case "connection", "keep-alive", "proxy-authenticate",
                  "proxy-authorization", "te", "trailer", "transfer-encoding",
-                 "upgrade", "cookie", "authorization",
+                 "upgrade", "cookie", "authorization", "host", "content-length",
                  "x-api-key", "x-api-key-validated", "x-api-key-scope" -> false;
             default -> true;
         };
