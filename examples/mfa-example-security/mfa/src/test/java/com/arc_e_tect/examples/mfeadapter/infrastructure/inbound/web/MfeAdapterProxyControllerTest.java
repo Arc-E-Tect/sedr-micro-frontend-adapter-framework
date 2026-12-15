@@ -177,7 +177,7 @@ class MfeAdapterProxyControllerTest {
 
         ResponseEntity<?> result = controller.handleValidationException(ex, req);
 
-        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     @Test

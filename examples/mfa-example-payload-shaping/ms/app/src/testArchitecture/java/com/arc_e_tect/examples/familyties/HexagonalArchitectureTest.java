@@ -106,7 +106,8 @@ class HexagonalArchitectureTest {
                     "javax.validation..",
                     "org.hibernate..",
                     "lombok..",
-                    "com.fasterxml.jackson.."
+                    "com.fasterxml.jackson..",
+                    "tools.jackson.."
                 )
                 .because("Core application layer must be completely free of framework dependencies, including transitive ones")
                 .check(classes);

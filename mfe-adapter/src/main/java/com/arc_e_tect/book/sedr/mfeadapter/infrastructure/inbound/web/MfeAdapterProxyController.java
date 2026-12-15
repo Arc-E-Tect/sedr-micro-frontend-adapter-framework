@@ -136,7 +136,7 @@ public class MfeAdapterProxyController {
     public ResponseEntity<ErrorResponse> handleValidationException(
             ValidationException ex, HttpServletRequest request) {
         log.warn("Validation failure: {}", ex.getErrors());
-        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
                 .body(ErrorResponse.of(422, "unprocessable_entity", ex.getErrors(),
                         request.getRequestURI()));
     }

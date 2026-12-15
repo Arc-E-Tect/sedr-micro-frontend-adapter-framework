@@ -2,7 +2,7 @@
 # Requires: build/libs/vanilla-mfa-*.jar must exist on the host before building.
 # Build locally first: ./gradlew bootJar -x test --no-daemon
 # Then run: docker compose -f docker-compose.prebuilt.yml up --build
-FROM eclipse-temurin:21-jre AS runtime
+FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
 # Install curl for health checks

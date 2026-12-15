@@ -2,7 +2,7 @@
 # Requires: dist/vanilla-mfe/browser/ must exist on the host before building.
 # Build locally first: npm ci && npm run build
 # Then run: docker compose -f docker-compose.prebuilt.yml up --build
-FROM nginx:1.27-alpine AS runtime
+FROM nginx:1.30-alpine AS runtime
 
 # Remove default nginx config
 RUN rm /etc/nginx/conf.d/default.conf

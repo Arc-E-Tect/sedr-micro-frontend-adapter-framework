@@ -223,8 +223,8 @@ export $(grep -v '^#' app/src/testE2E/resources/.env | xargs)
 
 #### E2E Infrastructure
 
-- **PostgreSQL**: Database container (`postgres:16-alpine`)
-- **WireMock**: External API mocking (`wiremock/wiremock:4.0.0-beta-24`)
+- **PostgreSQL**: Database container (`postgres:19-alpine`)
+- **WireMock**: External API mocking (`wiremock/wiremock:4.0.0-beta.44-1`)
 - **SSL/TLS**: Keystores from `app/src/testE2E/resources/ssl/`
 - **Credentials**: From `.env` file or environment variables
 
@@ -256,7 +256,7 @@ For detailed SSL configuration, see [SYSTEM_TESTING.md](SYSTEM_TESTING.md#ssl-ke
 
 - **Unit tests**: No database (pure Java tests)
 - **Component/Contract/Architecture tests**: H2 in-memory database with defaults (no SSL)
-- **System tests**: PostgreSQL 17.4-alpine via Testcontainers with SSL (production-like)
+- **System tests**: PostgreSQL 19-alpine via Testcontainers with SSL (production-like)
 - **E2E tests**: PostgreSQL 18-alpine container via Docker Compose (production deployment simulation)
 
 For detailed system test configuration, see [SYSTEM_TESTING.md](SYSTEM_TESTING.md).

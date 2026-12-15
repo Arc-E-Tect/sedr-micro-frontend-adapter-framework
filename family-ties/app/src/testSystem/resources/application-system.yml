@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:tc:postgresql:17.4-alpine:///familyties?TC_DAEMON=true
+    url: jdbc:tc:postgresql:19-alpine:///familyties?TC_DAEMON=true
     username: familyties
     password: ${POSTGRES_PASSWORD}
     driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver

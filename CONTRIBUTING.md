@@ -53,7 +53,7 @@ Found a bug or security issue?
 
 - **Java**:
   - Follow Google Java Style Guide conventions
-  - Use JDK 21+ features appropriately
+  - Use JDK 25+ features appropriately
   - Add meaningful comments for complex logic
   - Write unit tests for new functionality
 
@@ -104,7 +104,7 @@ gradle dependencyCheckAnalyze
 
 ## Development Setup
 
-1. **Prerequisites**: Java 21+, Gradle 9.5.0+
+1. **Prerequisites**: Java 25+, Gradle 9.9.4+
 2. **Clone**: `git clone https://github.com/Arc-E-Tect/SoftwareEngineeringDoneRight-Examples.git`
 3. **Setup environment**:
    ```bash

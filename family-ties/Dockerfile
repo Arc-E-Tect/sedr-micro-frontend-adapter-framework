@@ -1,6 +1,6 @@
 # Multi-stage build for Family Ties application
 # Stage 1: Build the application
-FROM eclipse-temurin:21-jdk AS builder
+FROM eclipse-temurin:25-jdk AS builder
 WORKDIR /workspace
 
 # Copy gradle wrapper and build files first (these change rarely)
@@ -29,7 +29,7 @@ COPY app/src/testE2E/resources/ssl/keystore.p12 ./app/src/main/resources/keystor
 RUN ./gradlew :app:clean :app:bootJar -x test --no-daemon
 
 # Stage 2: Runtime image
-FROM eclipse-temurin:21-jre AS runtime
+FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
 # Install curl for health checks

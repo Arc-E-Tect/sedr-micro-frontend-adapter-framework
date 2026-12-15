@@ -142,7 +142,7 @@ export $(grep -v '^#' app/src/testE2E/resources/.env | xargs)
 #### What's Running?
 
 The E2E environment includes:
-- **postgres:18-alpine** - PostgreSQL database on port 5432
+- **postgres:19-alpine** - PostgreSQL database on port 5432
 - **familyties/app:e2e** - Containerized Family Ties application on port 8081 (plain HTTP)
 - Both containers linked via Docker Compose network
 - Tests run **outside** containers as REST clients (similar to production usage)

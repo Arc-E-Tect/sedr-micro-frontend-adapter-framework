@@ -121,7 +121,7 @@ The container diagram zooms into the MFE Adapter service boundary and shows the 
 
 The MFE Adapter service boundary contains two containers:
 
-* *MFE Adapter Spring Boot App* — the main Java 21 process.
+* *MFE Adapter Spring Boot App* — the main Java 25 process.
   It handles session management, OAuth2 / OIDC flows, inner-token exchange, SPI-based request customisation, and MS proxying.
 * *H2 In-Memory DB* — the embedded relational database used in development and as the default in production.
   It stores active sessions.
@@ -296,7 +296,7 @@ plantuml::design/diagrams/sequence-request-proxy.puml[format=svg,opts=inline]
 
 The MFE Adapter requires:
 
-* JDK 21 or later.
+* JDK 25 or later.
 * OIDC Provider configured with an OIDC client.
 * Authorization Service endpoint reachable from the MFE Adapter pod/container.
 * PKI certificates for mTLS (AG ↔ MFE Adapter and MFE Adapter ↔ MS chains).

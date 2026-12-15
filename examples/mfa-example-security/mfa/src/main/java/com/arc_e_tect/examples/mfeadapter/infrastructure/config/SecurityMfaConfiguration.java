@@ -6,11 +6,11 @@ import com.arc_e_tect.examples.mfeadapter.domain.spi.RegexRoutingStrategy;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.examples.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidator;
 import com.arc_e_tect.examples.mfeadapter.infrastructure.inbound.web.filter.StandardApiKeyValidator;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Spring configuration that registers the security-mfa beans.
@@ -35,18 +35,6 @@ public class SecurityMfaConfiguration {
     @Bean
     public RoutingStrategy routingStrategy(SecurityMfaProperties securityMfaProperties) {
         return new RegexRoutingStrategy(securityMfaProperties);
-    }
-
-    /**
-     * Explicit Jackson 2 {@link ObjectMapper} bean.
-     *
-     * <p>Spring Boot 4 auto-configures a Jackson 3 ({@code tools.jackson}) mapper,
-     * which is a different class. The payload transformers depend on the Jackson 2
-     * API ({@code com.fasterxml.jackson}), so we register the mapper explicitly.
-     */
-    @Bean
-    public ObjectMapper objectMapper() {
-        return new ObjectMapper();
     }
 
     @Bean
