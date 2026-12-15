@@ -48,7 +48,7 @@ Dependencies are managed using the `libs.versions.toml` file and the Gradle plug
 ### MFA
 The `mfa` is a Spring Boot application based on Spring Boot 4 and Java 25.
 The `mfe-adapter` project is the reference for the to be created MFA.
-It is valid to copy the `mfe-adapter` project and modify it to fit our needs.
+The MFA consumes the `mfe-adapter` framework as a library, through a Gradle composite build (`includeBuild`); it does not copy it.
 The MFA exposes its features as REST APIs to the MFE and calls the MS through REST APIs.
 For the build of the project Gradle 9.9.4 is used based on the Groovy DSL.
 Dependencies are managed using the `libs.versions.toml` file and the Gradle plugin `refreshVersions`.
@@ -206,7 +206,7 @@ All changes must go into the newly created directories under `./examples/vanilla
 
 The `mfe-adapter` project contains a configurable framework that is extended via dependency injection.
 When no implementation is injected for a pipeline step, the MFA skips that step automatically.
-The framework pipeline classes must remain intact in the copied MFA project; vanilla behaviour is achieved by providing dedicated vanilla-specific beans (e.g. `VanillaPreAuthFilter`, `VanillaSessionStorePort`, `VanillaSecurityConfiguration`) rather than modifying framework source files.
+The MFA contains no framework classes; vanilla behaviour is achieved by configuration (`mfe-adapter.session.required=false`, `mfe-adapter.authorization-service.required=false`) and, where needed, by beans that replace a framework default, rather than by modifying framework source files.
 
 ### Health check endpoint
 

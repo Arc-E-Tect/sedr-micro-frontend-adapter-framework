@@ -1,19 +1,25 @@
 # Multi-stage build for Route-Mapping MFA application
 # Stage 1: Build the application
 FROM eclipse-temurin:25-jdk AS builder
+# The build context is the repository root: the MFA builds against the framework
+# in mfe-adapter through a Gradle composite build (see settings.gradle).
+# examples/mfa-example-route-mapping/mfa/Dockerfile.dockerignore limits the context to what the build needs.
 WORKDIR /workspace
 
-# Copy gradle wrapper and build files first (these change rarely)
-COPY gradlew ./
-COPY gradle/ ./gradle/
-COPY settings.gradle ./
-COPY build.gradle ./
+# Copy the Gradle wrapper and build files first (these change rarely)
+COPY mfe-adapter/settings.gradle mfe-adapter/build.gradle ./mfe-adapter/
+COPY mfe-adapter/reference-app/build.gradle ./mfe-adapter/reference-app/
+COPY examples/mfa-example-route-mapping/mfa/gradlew examples/mfa-example-route-mapping/mfa/settings.gradle examples/mfa-example-route-mapping/mfa/build.gradle ./examples/mfa-example-route-mapping/mfa/
+COPY examples/mfa-example-route-mapping/mfa/gradle/ ./examples/mfa-example-route-mapping/mfa/gradle/
+WORKDIR /workspace/examples/mfa-example-route-mapping/mfa
 
 # Download and cache dependencies in a separate layer
 RUN chmod +x ./gradlew && ./gradlew dependencies --no-daemon > /dev/null 2>&1 || true
 
 # Now copy the source code (changes frequently)
-COPY src ./src/
+COPY mfe-adapter/src /workspace/mfe-adapter/src/
+COPY mfe-adapter/reference-app/src /workspace/mfe-adapter/reference-app/src/
+COPY examples/mfa-example-route-mapping/mfa/src ./src/
 
 # Build the application (skip tests as they run separately)
 RUN ./gradlew clean bootJar -x test --no-daemon
@@ -29,7 +35,7 @@ RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r route-mapping-mfa && useradd -r -g route-mapping-mfa route-mapping-mfa
 
 # Copy the built jar from builder stage
-COPY --from=builder /workspace/build/libs/route-mapping-mfa-*.jar app.jar
+COPY --from=builder /workspace/examples/mfa-example-route-mapping/mfa/build/libs/route-mapping-mfa-*.jar app.jar
 
 # Change ownership
 RUN chown -R route-mapping-mfa:route-mapping-mfa /app

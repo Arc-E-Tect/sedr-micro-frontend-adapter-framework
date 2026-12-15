@@ -35,8 +35,9 @@ services:
   # ── Micro-Frontend Adapter (route-mapping proxy) ──────────────────────────────────────
   mfa:
     build:
-      context: ./mfa
-      dockerfile: Dockerfile
+      # The repository root: the MFA builds against the framework in mfe-adapter
+      context: ../..
+      dockerfile: examples/mfa-example-route-mapping/mfa/Dockerfile
     image: route-mapping-mfa/mfa:latest
     environment:
       SPRING_PROFILES_ACTIVE: route-mapping

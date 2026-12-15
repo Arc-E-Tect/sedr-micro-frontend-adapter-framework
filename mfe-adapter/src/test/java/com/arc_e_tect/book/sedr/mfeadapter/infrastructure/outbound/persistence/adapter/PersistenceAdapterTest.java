@@ -81,6 +81,29 @@ class PersistenceAdapterTest {
         verify(sessionRepository).deleteById("sid-003");
     }
 
+    @Test
+    @DisplayName("purgeExpiredSessions – delegates to repository.deleteExpiredSessions")
+    void session_purgeExpiredSessions_delegatesToRepository() {
+        sessionStoreAdapter.purgeExpiredSessions();
+
+        verify(sessionRepository).deleteExpiredSessions(any(java.time.Instant.class));
+    }
+
+    @Test
+    @DisplayName("SessionEntity – all getters return correctly constructed values")
+    void sessionEntity_accessors() {
+        Instant tokenExpiry = Instant.now().plusSeconds(3600);
+        Instant sessionExpiry = Instant.now().plusSeconds(1800);
+        SessionEntity entity = new SessionEntity(
+                "sid-x", "tkval", tokenExpiry, "subj", sessionExpiry);
+
+        assertThat(entity.getSessionId()).isEqualTo("sid-x");
+        assertThat(entity.getUserTokenValue()).isEqualTo("tkval");
+        assertThat(entity.getUserTokenExpiresAt()).isEqualTo(tokenExpiry);
+        assertThat(entity.getSubject()).isEqualTo("subj");
+        assertThat(entity.getSessionExpiresAt()).isEqualTo(sessionExpiry);
+    }
+
     // -----------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------

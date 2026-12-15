@@ -1,3 +1,0 @@
-# Source-build context: exclude build artifacts and Gradle cache
-.gradle/
-build/

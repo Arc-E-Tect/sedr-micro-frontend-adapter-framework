@@ -1,11 +1,12 @@
 package com.arc_e_tect.examples.mfeadapter.infrastructure.config;
 
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.DutchToEnglishRequestTransformer;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.EnglishToDutchResponseTransformer;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.RegexRoutingStrategy;
-import com.arc_e_tect.examples.mfeadapter.domain.spi.RoutingStrategy;
-import com.arc_e_tect.examples.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidator;
-import com.arc_e_tect.examples.mfeadapter.infrastructure.inbound.web.filter.StandardApiKeyValidator;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidator;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.StandardApiKeyValidator;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

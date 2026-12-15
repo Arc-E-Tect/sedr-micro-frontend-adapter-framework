@@ -74,8 +74,9 @@ services:
   # ── Micro-Frontend Adapter (security-mfa proxy) ──────────────────────────────
   mfa:
     build:
-      context: ./mfa
-      dockerfile: Dockerfile
+      # The repository root: the MFA builds against the framework in mfe-adapter
+      context: ../..
+      dockerfile: examples/mfa-example-security/mfa/Dockerfile
     image: security-mfa/mfa:latest
     environment:
       SPRING_PROFILES_ACTIVE: security-mfa

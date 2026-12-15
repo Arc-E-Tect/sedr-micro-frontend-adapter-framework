@@ -32,8 +32,9 @@ services:
   # ── Micro-Frontend Adapter (pass-through proxy) ─────────────────────────────
   mfa:
     build:
-      context: ./mfa
-      dockerfile: Dockerfile
+      # The repository root: the MFA builds against the framework in mfe-adapter
+      context: ../..
+      dockerfile: examples/vanilla-mfa/mfa/Dockerfile
     image: vanilla-mfa/mfa:latest
     environment:
       SPRING_PROFILES_ACTIVE: vanilla

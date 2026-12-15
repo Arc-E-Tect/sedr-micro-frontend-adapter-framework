@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.persistence.entity;
 
+import com.arc_e_tect.sedr.utils.jacoco.marker.ExcludeFromJacocoGeneratedCodeCoverage;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -34,6 +35,7 @@ public class SessionEntity {
     @Column(name = "session_expires_at", nullable = false)
     private Instant sessionExpiresAt;
 
+    @ExcludeFromJacocoGeneratedCodeCoverage(justification = "JPA requires a no-argument constructor; only Hibernate calls it")
     protected SessionEntity() {
     }
 

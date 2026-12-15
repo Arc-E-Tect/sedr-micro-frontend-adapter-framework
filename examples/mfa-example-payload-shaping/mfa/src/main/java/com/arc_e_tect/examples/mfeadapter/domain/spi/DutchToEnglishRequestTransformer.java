@@ -1,6 +1,7 @@
 package com.arc_e_tect.examples.mfeadapter.domain.spi;
 
-import com.arc_e_tect.examples.mfeadapter.domain.model.ProxiedRequest;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;

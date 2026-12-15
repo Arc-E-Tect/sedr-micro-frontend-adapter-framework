@@ -32,7 +32,9 @@ import java.util.Optional;
  * components can make scope-aware decisions.
  *
  * <p>Actuator health and info endpoints are always exempt from validation,
- * regardless of which validator is configured.
+ * regardless of which validator is configured, and so are the login endpoints
+ * ({@code /auth/**}): the browser reaches them through redirects, which carry
+ * no API-key header.
  *
  * @see ApiKeyValidator
  * @see StandardApiKeyValidator
@@ -62,7 +64,9 @@ public class ApiKeyValidationFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path.startsWith("/actuator/health") || path.startsWith("/actuator/info");
+        return path.startsWith("/actuator/health")
+                || path.startsWith("/actuator/info")
+                || path.startsWith("/auth/");
     }
 
     @Override

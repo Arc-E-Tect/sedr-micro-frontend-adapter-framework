@@ -1,7 +1,8 @@
 package com.arc_e_tect.examples.mfeadapter.infrastructure.config;
 
-import com.arc_e_tect.examples.mfeadapter.domain.spi.RoutingStrategy;
-import com.arc_e_tect.examples.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidator;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -105,5 +105,4 @@ response headers are filtered through `isForwardableResponseHeader(name)` before
 placed in the `ProxiedResponse`.  The filtered headers are:
 `transfer-encoding`, `content-length`, `connection`, `keep-alive`, `te`, `trailer`, `upgrade`.
 
-This fix must also be applied to the local copy of `MicroserviceRestClientAdapter` that
-lives inside each example's `mfa/` subproject.
+The examples' MFAs consume the framework as a library, so they get this fix with it.

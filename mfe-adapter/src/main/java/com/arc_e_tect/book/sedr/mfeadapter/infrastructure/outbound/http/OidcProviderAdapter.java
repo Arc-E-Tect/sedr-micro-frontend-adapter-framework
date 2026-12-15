@@ -10,6 +10,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.util.StringUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.Instant;
@@ -92,7 +93,9 @@ public class OidcProviderAdapter implements IdentityProviderPort {
     @Override
     public String buildAuthorizationUrl(String redirectUri, String state) {
         MfeAdapterProperties.OidcProvider kc = mfeAdapterProperties.getOidcProvider();
-        String authEndpoint = kc.getIssuerUri() + "/protocol/openid-connect/auth";
+        // The browser follows this redirect, so it uses the browser-facing address when one is configured.
+        String baseUri = StringUtils.hasText(kc.getPublicIssuerUri()) ? kc.getPublicIssuerUri() : kc.getIssuerUri();
+        String authEndpoint = baseUri + "/protocol/openid-connect/auth";
 
         return UriComponentsBuilder.fromUriString(authEndpoint)
                 .queryParam("response_type", "code")
@@ -100,6 +103,7 @@ public class OidcProviderAdapter implements IdentityProviderPort {
                 .queryParam("redirect_uri", redirectUri)
                 .queryParam("scope", "openid profile email")
                 .queryParam("state", state)
+                .encode()
                 .build()
                 .toUriString();
     }

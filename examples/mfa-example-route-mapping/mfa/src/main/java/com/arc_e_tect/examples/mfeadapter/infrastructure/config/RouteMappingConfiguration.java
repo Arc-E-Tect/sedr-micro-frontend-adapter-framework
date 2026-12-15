@@ -3,7 +3,7 @@ package com.arc_e_tect.examples.mfeadapter.infrastructure.config;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.DutchToEnglishRequestTransformer;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.EnglishToDutchResponseTransformer;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.RegexRoutingStrategy;
-import com.arc_e_tect.examples.mfeadapter.domain.spi.RoutingStrategy;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

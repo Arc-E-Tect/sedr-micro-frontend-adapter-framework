@@ -241,6 +241,7 @@ The inner token is forwarded in the `Authorization` header to the microservice.
 
 The `ApiKeyValidator` SPI implementation (registered via `SecurityMfaConfiguration`) checks for the presence and value of the `X-API-Key-Validated: true` header on every inbound request.
 The MFE's `apiKeyInterceptor` adds this header (and `X-API-Key-Scope: READ_WRITE`) to every `HttpClient` request, simulating what an API gateway would inject.
+The login endpoints (`/auth/**`) are exempt, because the browser reaches them through redirects, which carry no such header.
 
 The Relationships tab (`RelationshipsService`) deliberately uses the native `fetch()` API instead of `HttpClient`, which bypasses the `apiKeyInterceptor`.
 As a result, the MFA receives requests to `/v1/dutch/familyties/relationships/…` with no `X-API-Key-Validated` header and immediately returns `403 Forbidden`.
@@ -300,24 +301,15 @@ mfa-example-security/
 ├── docker-compose.yml                   # orchestrates MFE + MFA + MS + WireMock IdP + WireMock Authz
 ├── ms/                                  # Family Ties microservice (unchanged copy)
 ├── mfa/                                 # Micro-Frontend Adapter (security-mfa profile)
+│   ├── settings.gradle                  # includes ../../../mfe-adapter (composite build)
 │   └── src/main/java/.../
-│       ├── application/
-│       │   └── service/
-│       │       └── AuthenticationApplicationService.java   # NEW: session lifecycle
 │       ├── domain/spi/
 │       │   ├── DutchToEnglishRequestTransformer.java       # inherited unchanged
 │       │   ├── EnglishToDutchResponseTransformer.java      # inherited unchanged
 │       │   └── RegexRoutingStrategy.java                   # inherited (uses SecurityMfaProperties)
-│       └── infrastructure/
-│           ├── config/
-│           │   ├── SecurityMfaConfiguration.java           # NEW: registers all security beans
-│           │   ├── SecurityMfaWebClientConfiguration.java  # NEW: WebClient for IdP + Authz + MS
-│           │   └── SecurityMfaProperties.java              # NEW: @ConfigurationProperties
-│           ├── inbound/web/
-│           │   └── AuthenticationController.java           # NEW: /auth/login, /callback, /logout
-│           └── outbound/http/
-│               ├── OidcProviderAdapter.java                # NEW: OAuth2 code exchange + revoke
-│               └── AuthorizationServiceAdapter.java        # NEW: inner-token swap
+│       └── infrastructure/config/
+│           ├── SecurityMfaConfiguration.java           # NEW: registers routing, transformers, API-key validator
+│           └── SecurityMfaProperties.java              # NEW: @ConfigurationProperties
 ├── mfe/                                 # Angular SPA
 │   ├── proxy.conf.json                  # dev-server proxy for local run (target: localhost:8080)
 │   ├── proxy.conf.docker.json           # dev-server proxy for Docker run (target: mfa:8080)
@@ -337,9 +329,13 @@ mfa-example-security/
 
 == security-mfa Profile — What Is Activated / Disabled
 
+The login, session and token-swap classes below come from the `mfe-adapter` framework, which the MFA consumes through a Gradle composite build (`mfa/settings.gradle` includes `../../../mfe-adapter`).
+The example itself holds only its configuration, its SPI implementations and `SecurityMfaConfiguration`.
+In Docker, `mfe-adapter.oidc-provider.public-issuer-uri` gives the browser-facing address of the WireMock IdP for the login redirect, because the browser can't reach the internal `wiremock-idp` host name.
+
 Under `spring.profiles.active=security-mfa`:
 
-.Activated by `@ConditionalOnProperty`
+.Activated by the framework's auto-configuration
 [cols="1,2", options="header"]
 |===
 |Bean / Class                       |Condition

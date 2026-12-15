@@ -32,8 +32,9 @@ services:
   # ── Micro-Frontend Adapter (field-name-translating proxy) ───────────────────
   mfa:
     build:
-      context: ./mfa
-      dockerfile: Dockerfile
+      # The repository root: the MFA builds against the framework in mfe-adapter
+      context: ../..
+      dockerfile: examples/mfa-example-payload-shaping/mfa/Dockerfile
     image: payload-shaping-mfa/mfa:latest
     environment:
       SPRING_PROFILES_ACTIVE: payload-shaper

@@ -46,6 +46,9 @@ dependencies {
     // Actuator
     api 'org.springframework.boot:spring-boot-starter-actuator'
 
+    // Marks the few members the coverage gate excludes, each with its justification
+    implementation 'com.arc-e-tect.sedr.utils:sedr-library:1.0.2'
+
     // Testing
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
@@ -64,3 +67,30 @@ jacocoTestReport {
         html.required = true
     }
 }
+
+// Coverage gate: every line of the framework is covered by its own tests or by
+// the tests of the reference MFA, which run the framework as an application.
+def frameworkCoverageData = files(
+        layout.buildDirectory.file('jacoco/test.exec'),
+        'reference-app/build/jacoco/test.exec')
+
+tasks.named('jacocoTestReport') {
+    dependsOn ':reference-app:test'
+    executionData.setFrom(frameworkCoverageData)
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn tasks.named('test'), ':reference-app:test'
+    executionData.setFrom(frameworkCoverageData)
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+        }
+    }
+}
+
+tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) }
