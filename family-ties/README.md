@@ -142,7 +142,7 @@ export $(grep -v '^#' app/src/testE2E/resources/.env | xargs)
 #### What's Running?
 
 The E2E environment includes:
-- **postgres:18-alpine** - PostgreSQL database on port 5432
+- **postgres:19-alpine** - PostgreSQL database on port 5432
 - **familyties/app:e2e** - Containerized Family Ties application on port 8443 (HTTPS)
 - Both containers linked via Docker Compose network
 - Tests run **outside** containers as REST clients (similar to production usage)
@@ -190,7 +190,7 @@ See [app/src/main/resources/openapi_familyties.yaml](app/src/main/resources/open
   - Individual test tasks (e.g., `testContractWiremock`, `testSystemWiremock`) automatically clean up their containers
 - `docker-compose.prebuilt.yml` is provided for **offline or firewalled environments** where Docker cannot run Gradle during the build. Pre-build the jar locally first, then Docker skips the Gradle step entirely:
   ```bash
-  # 1. Build the jar locally (requires JDK 21)
+  # 1. Build the jar locally (requires JDK 25)
   ./gradlew :app:bootJar -x test --no-daemon
 
   # 2. Start the stack using the pre-built jar

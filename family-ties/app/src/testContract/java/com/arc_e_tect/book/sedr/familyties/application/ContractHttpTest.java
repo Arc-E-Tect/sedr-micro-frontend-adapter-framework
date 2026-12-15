@@ -1,8 +1,5 @@
 package com.arc_e_tect.book.sedr.familyties.application;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
@@ -25,6 +22,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import javax.net.ssl.SSLContext;
 import java.util.List;
@@ -50,7 +49,7 @@ class ContractHttpTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private final JsonMapper jsonMapper = new JsonMapper();
     private RestTemplate restTemplate;
     private String baseUrl;
     private boolean stubbedMode;
@@ -77,7 +76,7 @@ class ContractHttpTest {
     void addPerson_returnsCreatedWithBody() throws Exception {
         String firstName = "John";
         String lastName = "Contract";
-        String payload = objectMapper.writeValueAsString(Map.of(
+        String payload = jsonMapper.writeValueAsString(Map.of(
             "firstName", firstName,
             "lastName", lastName
         ));
@@ -91,7 +90,7 @@ class ContractHttpTest {
 
         assertThat(response.getStatusCode().value()).isEqualTo(201);
         assertThat(response.getHeaders().getLocation()).isNotNull();
-        JsonNode body = objectMapper.readTree(response.getBody());
+        JsonNode body = jsonMapper.readTree(response.getBody());
         assertThat(body.get("id").asText()).isNotBlank();
         assertThat(body.get("firstName").asText()).isEqualTo(firstName);
         assertThat(body.get("lastName").asText()).isEqualTo(lastName);
@@ -106,7 +105,7 @@ class ContractHttpTest {
             ensurePersonExists("Jane", "Conflict");
         }
         
-        String duplicatePayload = objectMapper.writeValueAsString(Map.of(
+        String duplicatePayload = jsonMapper.writeValueAsString(Map.of(
             "firstName", "Jane",
             "lastName", "Conflict"
         ));
@@ -136,7 +135,7 @@ class ContractHttpTest {
         ));
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
-        JsonNode body = objectMapper.readTree(response.getBody());
+        JsonNode body = jsonMapper.readTree(response.getBody());
         assertThat(body.isArray()).isTrue();
         assertThat(body).isNotEmpty();
         body.forEach(node -> assertThat(node.get("lastName").asText()).isEqualTo("Smith"));
@@ -192,7 +191,7 @@ class ContractHttpTest {
         String fromLast = "Johnson";
         String toFirst = "Alice";
         String toLast = "Williams";
-        String payload = objectMapper.writeValueAsString(Map.of(
+        String payload = jsonMapper.writeValueAsString(Map.of(
             "fromFirstName", fromFirst,
             "fromLastName", fromLast,
             "toFirstName", toFirst,
@@ -213,7 +212,7 @@ class ContractHttpTest {
         ));
 
         assertThat(response.getStatusCode().value()).isEqualTo(201);
-        JsonNode body = objectMapper.readTree(response.getBody());
+        JsonNode body = jsonMapper.readTree(response.getBody());
         assertThat(body.get("id").asText()).isNotBlank();
         assertThat(body.get("fromPersonId").asText()).isNotBlank();
         assertThat(body.get("toPersonId").asText()).isNotBlank();
@@ -229,7 +228,7 @@ class ContractHttpTest {
             String toFirst = "Ellen";
             ensurePersonExists(fromFirst, fromLast);
             ensurePersonExists(toFirst, lastName);
-            String payload = objectMapper.writeValueAsString(Map.of(
+            String payload = jsonMapper.writeValueAsString(Map.of(
                 "fromFirstName", fromFirst,
                 "fromLastName", fromLast,
                 "toFirstName", toFirst,
@@ -252,7 +251,7 @@ class ContractHttpTest {
         ));
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
-        JsonNode body = objectMapper.readTree(response.getBody());
+        JsonNode body = jsonMapper.readTree(response.getBody());
         assertThat(body.isArray()).isTrue();
         assertThat(body).isNotEmpty();
         if (stubbedMode) {
@@ -263,7 +262,7 @@ class ContractHttpTest {
     }
 
     private void ensurePersonExists(String firstName, String lastName) throws Exception {
-        String payload = objectMapper.writeValueAsString(Map.of(
+        String payload = jsonMapper.writeValueAsString(Map.of(
             "firstName", firstName,
             "lastName", lastName
         ));
@@ -353,7 +352,7 @@ class ContractHttpTest {
 
     @Test
     void addPerson_sqlInjectionInFirstName_returnsBadRequest() throws Exception {
-        String payload = objectMapper.writeValueAsString(Map.of(
+        String payload = jsonMapper.writeValueAsString(Map.of(
             "firstName", "'; DROP TABLE persons; --",
             "lastName", "Smith"
         ));
@@ -370,7 +369,7 @@ class ContractHttpTest {
 
     @Test
     void addPerson_sqlInjectionInLastName_returnsBadRequest() throws Exception {
-        String payload = objectMapper.writeValueAsString(Map.of(
+        String payload = jsonMapper.writeValueAsString(Map.of(
             "firstName", "John",
             "lastName", "' OR '1'='1"
         ));
@@ -399,7 +398,7 @@ class ContractHttpTest {
 
     @Test
     void addRelationship_sqlInjectionInType_returnsBadRequest() throws Exception {
-        String payload = objectMapper.writeValueAsString(Map.of(
+        String payload = jsonMapper.writeValueAsString(Map.of(
             "fromFirstName", "John",
             "fromLastName", "Smith",
             "toFirstName", "Jane",

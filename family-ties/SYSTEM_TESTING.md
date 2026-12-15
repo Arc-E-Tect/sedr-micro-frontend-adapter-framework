@@ -21,7 +21,7 @@ System tests are part of the quality gate pipeline:
 ## Architecture
 
 ### Real System Tests (`testSystem`)
-- **Database**: PostgreSQL 17.4 via Testcontainers
+- **Database**: PostgreSQL 19 via Testcontainers
 - **Transport**: HTTPS with self-signed SSL certificate
 - **External Services**: WireMock stubs (optional, via Testcontainers)
 - **Application**: Embedded Spring Boot on random port
@@ -35,8 +35,8 @@ System tests are part of the quality gate pipeline:
 
 ### Required
 - Docker running locally
-- Java 21
-- Gradle 9.3+
+- Java 25
+- Gradle 9.9.4+
 - Environment-only secrets exported in shell
 
 ### Environment Variables
@@ -184,12 +184,12 @@ System tests use Testcontainers' special JDBC URL:
 ```yaml
 spring:
   datasource:
-    url: jdbc:tc:postgresql:17.4-alpine:///familyties?TC_DAEMON=true
+    url: jdbc:tc:postgresql:19-alpine:///familyties?TC_DAEMON=true
     driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
 ```
 
 This automatically:
-- Starts a PostgreSQL 17.4 Docker container
+- Starts a PostgreSQL 19 Docker container
 - Creates the `familyties` database
 - Configures connection pooling
 - Reuses containers across tests (TC_DAEMON=true)

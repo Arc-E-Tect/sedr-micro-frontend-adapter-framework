@@ -68,7 +68,7 @@ jar {
 
 java {
 	toolchain {
-		languageVersion = JavaLanguageVersion.of(21)
+		languageVersion = JavaLanguageVersion.of(25)
 	}
 }
 
@@ -93,7 +93,6 @@ dependencies {
 	implementation(ftlibs.spring.boot.starter.actuator)
 	implementation(ftlibs.springdoc.openapi.ui)
 	implementation(ftlibs.jackson.databind)
-	implementation(ftlibs.jackson.datatype.jsr310)
 
 	compileOnly(ftlibs.lombok)
 	annotationProcessor(ftlibs.lombok)
@@ -151,7 +150,6 @@ testing {
 				implementation(ftlibs.rest.docs.mockmvc)
 				implementation(ftlibs.spring.boot.starter.web)
 				implementation(ftlibs.jackson.databind)
-				implementation(ftlibs.jackson.datatype.jsr310)
 			}
 			sources {
 				java { setSrcDirs(["src/docGen/java"]) }
@@ -170,7 +168,6 @@ testing {
 				implementation(ftlibs.httpcore5)
 				implementation(ftlibs.rest.docs.mockmvc)
 				implementation(ftlibs.jackson.databind)
-				implementation(ftlibs.jackson.datatype.jsr310)
 				implementation(ftlibs.cucumber.java)
 				implementation(ftlibs.cucumber.junit)
 				implementation(ftlibs.cucumber.spring)
@@ -194,6 +191,14 @@ testing {
 			sources {
 				java { setSrcDirs(["src/testArchitecture/java"]) }
 				resources { setSrcDirs(["src/testArchitecture/resources"]) }
+			}
+			targets {
+				all {
+					testTask.configure {
+						// JacksonArchitectureTest reads the compiled classes of every other source set.
+						dependsOn(sourceSets.matching { it.name != "testArchitecture" }.collect { it.classesTaskName })
+					}
+				}
 			}
 		}
 
