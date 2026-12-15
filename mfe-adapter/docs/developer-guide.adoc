@@ -134,8 +134,11 @@ When a request arrives from the MFE the following steps occur in order:
 If no `ApiKeyValidator` bean is declared the filter is a no-op and all requests pass through.
 When `StandardApiKeyValidator` is configured it rejects any request that does not carry the `X-API-Key-Validated: true` header (or whichever header and value are configured under `mfe-adapter.api-gateway.*`), returning HTTP 403.
 See <<_api_key_validation>> for how to enable this layer.
-. *Session resolution* — The session cookie is read, the corresponding session record is looked up in H2, and the stored user token is retrieved.
-  If the cookie is missing or the session has expired, the MFE Adapter returns HTTP 401.
+. *Session authentication* — `SessionAuthenticationFilter`, in the Spring Security filter chain, reads the session cookie, looks up the session record in H2, and turns a valid session into an `Authentication`.
+  When `mfe-adapter.session.required=true` (the default) and the cookie is missing, unknown or expired, the security chain answers HTTP 401 with an `ErrorResponse` body before the request reaches the proxy.
+  With `mfe-adapter.session.required=false` a request without a session is proxied as `anonymous`.
+  `/auth/**`, `/actuator/health` and `/actuator/info` never need a session.
+. *Session resolution* — The stored user token of the session is retrieved for the token exchange.
 . *Inner token exchange* — When `mfe-adapter.authorization-service.required=true` (the default), the user token is sent to the Authorization Service at `mfe-adapter.authorization-service.base-url` + `mfe-adapter.authorization-service.token-swap-path`.
   The Authorization Service returns a short-lived inner token scoped to the target microservice.
   Set `mfe-adapter.authorization-service.required=false` to skip this step and run in pure session-authenticated proxy mode.

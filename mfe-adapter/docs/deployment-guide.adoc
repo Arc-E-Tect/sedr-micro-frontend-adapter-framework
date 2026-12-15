@@ -238,14 +238,6 @@ mfe-adapter:
     realm:       local-dev
     client-id:   mfe-adapter-client
     client-secret: mfe-adapter-secret
-
-spring:
-  security:
-    oauth2:
-      client:
-        provider:
-          oidc-provider:
-            issuer-uri: http://localhost:8090
 ----
 
 == OIDC Provider Configuration (Production)
