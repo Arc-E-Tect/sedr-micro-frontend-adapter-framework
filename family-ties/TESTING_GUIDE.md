@@ -88,6 +88,7 @@ The `check` task is optimized for fast developer feedback and includes:
 - Unit tests (`test`)
 - Component tests (`testComponent`) 
 - Architecture validation (`testArchitecture`)
+- A check that the boot jar contains no keystore (`verifyNoKeystoreInJar`); keystores are provided at runtime
 
 ### Complete QA Pipeline
 

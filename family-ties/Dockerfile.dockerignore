@@ -1,0 +1,10 @@
+# Build context of Dockerfile: keep keystores, .env files and build output out of the image build.
+# Keystores are provided at runtime; the E2E stack mounts its own.
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/.env
+.gradle/
+app/build/
+node_modules/

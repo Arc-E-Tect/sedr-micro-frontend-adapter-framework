@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Bootstrap the Family Ties test environment (keystores + .env files).
+# Bootstrap the Family Ties test environment (the system and E2E keystores + .env files).
 # Run from the family-ties/ project root. Assumes a clean or resettable state.
 #
 # Required environment variable:

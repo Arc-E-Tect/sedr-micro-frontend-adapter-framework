@@ -64,7 +64,7 @@ The `.env` file and `keystore.p12` files are gitignored and will never be commit
 ```
 
 **Test Pipeline:**
-- `check` runs fast tests only (unit + component + architecture)
+- `check` runs fast tests only (unit + component + architecture), and `verifyNoKeystoreInJar`, which fails when the boot jar contains a keystore
 - `QA` runs the complete verification pipeline: build → WireMock verification → contract tests → system tests → E2E tests
   - **Configuration cache is automatically disabled** for QA task to ensure proper Docker container lifecycle
   - Ensures sequential execution: `testContractWiremock` → `testSystemWiremock` → `composeDown` → `testContract` → `testSystem` → `testE2E`
