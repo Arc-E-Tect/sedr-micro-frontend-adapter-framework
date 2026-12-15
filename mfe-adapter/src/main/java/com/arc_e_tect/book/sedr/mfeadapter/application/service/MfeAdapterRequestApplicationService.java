@@ -18,7 +18,6 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +25,8 @@ import java.util.List;
 /**
  * Application service that orchestrates the MFA's core request-handling flow:
  * <ol>
- *   <li>Validate the session and retrieve the associated user token.</li>
+ *   <li>Validate the session and retrieve the associated user token (skipped when
+ *       {@code mfe-adapter.session.required=false}).</li>
  *   <li>Obtain an inner token from SecService (skipped when
  *       {@code mfe-adapter.authorization-service.required=false}).</li>
  *   <li>Run all applicable {@link RequestValidator}s.</li>
@@ -36,7 +36,6 @@ import java.util.List;
  *   <li>Return the (possibly transformed) response.</li>
  * </ol>
  */
-@Service
 public class MfeAdapterRequestApplicationService implements HandleRequestUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(MfeAdapterRequestApplicationService.class);
@@ -49,6 +48,17 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
     private final List<RequestTransformer> requestTransformers;
     private final List<ResponseTransformer> responseTransformers;
 
+    /**
+     * @param sessionStore         the session store; may be {@code null} when
+     *                             {@code mfe-adapter.session.required=false}
+     * @param innerTokenService    the inner-token exchange; may be {@code null} when
+     *                             {@code mfe-adapter.authorization-service.required=false}
+     * @param microserviceClient   the client that forwards requests to the microservice
+     * @param mfeAdapterProperties the framework's configuration
+     * @param requestValidators    the request validators, in order
+     * @param requestTransformers  the request transformers, in order
+     * @param responseTransformers the response transformers, in order
+     */
     public MfeAdapterRequestApplicationService(
             SessionStorePort sessionStore,
             InnerTokenServicePort innerTokenService,
@@ -70,13 +80,17 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
     public ProxiedResponse handle(ProxiedRequest request) {
         log.debug("Handling proxied request: {} {}", request.getMethod(), request.getPath());
 
-        // 1. Retrieve and validate session
-        Session session = sessionStore.findById(request.getSessionId())
-                .filter(s -> !s.isExpired())
-                .orElseThrow(() -> new AuthenticationException(
-                        "No valid session for id: " + request.getSessionId()));
-
-        UserToken userToken = session.userToken();
+        // 1. Retrieve and validate session — conditional on config
+        UserToken userToken = null;
+        if (mfeAdapterProperties.getSession().isRequired()) {
+            Session session = sessionStore.findById(request.getSessionId())
+                    .filter(s -> !s.isExpired())
+                    .orElseThrow(() -> new AuthenticationException(
+                            "No valid session for id: " + request.getSessionId()));
+            userToken = session.userToken();
+        } else {
+            log.debug("Session lookup skipped – mfe-adapter.session.required=false");
+        }
 
         // 2. Swap user token for inner token (SecService) — conditional on config
         InnerToken innerToken = null;

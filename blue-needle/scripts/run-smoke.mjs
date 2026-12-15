@@ -2,7 +2,7 @@
 // runs Cucumber against the UI, and stops everything again.
 //
 //   SMOKE_MODE=stubs (default)  family-ties' contract stubs in WireMock (docker-compose.stubs.yml)
-//   SMOKE_MODE=real             family-ties (its own Docker Compose stack) behind the reference MFA (mfe-adapter)
+//   SMOKE_MODE=real             family-ties (its own Docker Compose stack) behind the reference MFA (mfe-adapter/reference-app)
 import { spawn, spawnSync } from 'node:child_process';
 import https from 'node:https';
 import net from 'node:net';
@@ -27,7 +27,7 @@ const modes = {
       run('docker', ['compose', '-f', '../family-ties/docker-compose.yml', 'up', '-d', '--build', 'app', 'postgres']);
       // The reference MFA in front of family-ties, without login or token exchange.
       background('reference MFA', '../mfe-adapter/gradlew', [
-        '-p', '../mfe-adapter', 'bootRun',
+        '-p', '../mfe-adapter', ':reference-app:bootRun',
         `--args=--spring.profiles.active=local --server.port=${MFA_PORT}` +
           ' --mfe-adapter.microservice.base-url=http://localhost:8080' +
           ' --mfe-adapter.session.required=false --mfe-adapter.authorization-service.required=false'

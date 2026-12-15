@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
+package com.arc_e_tect.book.sedr.referencemfa;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.Session;
@@ -36,7 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Security slice test: the framework's security chain, with its filters and
- * controllers, in front of mocked use cases and outbound ports.
+ * controllers, as the reference application gets it from the auto-configuration,
+ * in front of mocked use cases and outbound ports.
  */
 @SpringBootTest
 @ActiveProfiles("test")

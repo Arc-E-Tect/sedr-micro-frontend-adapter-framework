@@ -6,7 +6,7 @@
 == Purpose and scope
 
 Blue Needle is the reference micro-frontend (MFE) of this repository.
-It is the browser side of the MFE : MFA : microservice triple, next to the reference micro-frontend adapter (MFA) in `mfe-adapter` and the Family Ties microservice in `family-ties`.
+It is the browser side of the MFE : MFA : microservice triple, next to the reference micro-frontend adapter (MFA) in `mfe-adapter/reference-app` and the Family Ties microservice in `family-ties`.
 
 It is deliberately small.
 It is not a product UI, but a working example with three goals:
@@ -127,7 +127,7 @@ Reasoning:
 
 | Real
 | `family-ties` and PostgreSQL, behind the reference MFA on port 8091
-| `family-ties/docker-compose.yml` and `mfe-adapter` with `bootRun`
+| `family-ties/docker-compose.yml` and the reference MFA with `:reference-app:bootRun` in `mfe-adapter`
 |===
 
 In real mode the reference MFA runs with the `local` profile, with login and token exchange switched off.

@@ -6,3 +6,6 @@ pluginManagement {
 }
 
 rootProject.name = 'mfe-adapter'
+
+// The runnable reference MFA: the framework with nothing added.
+include 'reference-app'

@@ -5,7 +5,8 @@ import io.netty.handler.ssl.SslContextBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
@@ -18,17 +19,21 @@ import java.security.KeyStore;
 /**
  * {@link WebClient} beans for outbound HTTP calls from the MFA.
  *
- * <p>Two clients are configured:
+ * <p>Three clients are configured; each steps aside for a {@code WebClient} bean
+ * of the same name that the application defines itself:
  * <ol>
  *   <li><b>microserviceWebClient</b> – mTLS-enabled client used to forward
  *       requests to the associated microservice.</li>
  *   <li><b>authorizationServiceWebClient</b> – mTLS-enabled client used to call
- *       the Authorization Service for inner-token exchange.</li>
+ *       the Authorization Service for inner-token exchange; only when
+ *       {@code mfe-adapter.authorization-service.required} is {@code true}.</li>
  *   <li><b>oidcProviderWebClient</b> – plain TLS client used to talk to the OIDC Provider
- *       (the OIDC Provider typically terminates at the load balancer).</li>
+ *       (the OIDC Provider typically terminates at the load balancer); only when
+ *       {@code mfe-adapter.session.required} is {@code true}.</li>
  * </ol>
+ *
+ * <p>Imported by {@link MfeAdapterAutoConfiguration}.
  */
-@Configuration
 public class WebClientConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(WebClientConfiguration.class);
@@ -40,6 +45,7 @@ public class WebClientConfiguration {
     }
 
     @Bean("microserviceWebClient")
+    @ConditionalOnMissingBean(name = "microserviceWebClient")
     public WebClient microserviceWebClient() {
         HttpClient httpClient = buildMtlsHttpClient();
         return WebClient.builder()
@@ -49,6 +55,9 @@ public class WebClientConfiguration {
     }
 
     @Bean("authorizationServiceWebClient")
+    @ConditionalOnMissingBean(name = "authorizationServiceWebClient")
+    @ConditionalOnProperty(prefix = "mfe-adapter.authorization-service", name = "required",
+            havingValue = "true", matchIfMissing = true)
     public WebClient authorizationServiceWebClient() {
         HttpClient httpClient = buildMtlsHttpClient();
         return WebClient.builder()
@@ -58,6 +67,9 @@ public class WebClientConfiguration {
     }
 
     @Bean("oidcProviderWebClient")
+    @ConditionalOnMissingBean(name = "oidcProviderWebClient")
+    @ConditionalOnProperty(prefix = "mfe-adapter.session", name = "required",
+            havingValue = "true", matchIfMissing = true)
     public WebClient oidcProviderWebClient() {
         return WebClient.builder()
                 .baseUrl(mfeAdapterProperties.getOidcProvider().getIssuerUri())

@@ -2,7 +2,7 @@
 
 Blue Needle is the reference micro-frontend (MFE) of this repository.
 It is a small Angular client for the Family Ties microservice in [`../family-ties`](../family-ties).
-Together with the reference micro-frontend adapter (MFA) in [`../mfe-adapter`](../mfe-adapter) it forms the MFE : MFA : microservice triple of the pattern.
+Together with the reference micro-frontend adapter (MFA) in [`../mfe-adapter/reference-app`](../mfe-adapter/reference-app), which runs the [`../mfe-adapter`](../mfe-adapter) framework with nothing added, it forms the MFE : MFA : microservice triple of the pattern.
 
 The app has three lazy-loaded routes:
 
@@ -81,7 +81,7 @@ export SSL_KEYSTORE_PASSWORD='<your-local-secret>'
 docker compose -f ../family-ties/docker-compose.yml up -d --build app postgres
 
 # 3. Start the reference MFA on http://localhost:8091, without login or token exchange
-../mfe-adapter/gradlew -p ../mfe-adapter bootRun \
+../mfe-adapter/gradlew -p ../mfe-adapter :reference-app:bootRun \
   --args='--spring.profiles.active=local --server.port=8091 --mfe-adapter.microservice.base-url=http://localhost:8080 --mfe-adapter.session.required=false --mfe-adapter.authorization-service.required=false'
 
 # 4. Start the Angular dev server against the MFA

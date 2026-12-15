@@ -185,7 +185,7 @@ The extracted version is stored in `ProxiedRequest.getVersion()`.
 Three ready-made implementations are provided: `PassThroughRoutingStrategy` (default, path unchanged), `PrefixStrippingRoutingStrategy` (strips the context-path prefix), and `PathMappingRoutingStrategy` (translates path prefixes via a mapping table).
 
 All SPI implementations are discovered automatically via Spring dependency injection.
-A team creates a `@Component` class that implements the relevant interface and registers it as a Spring bean; no modifications to the template code are required.
+A team creates a `@Component` class in its MFA that implements the relevant interface and registers it as a Spring bean; no modifications to the framework code are required.
 
 ==== Application Layer
 
@@ -213,9 +213,11 @@ It adapts the domain ports to concrete technologies.
 * `AuthorizationServiceAdapter` implements `InnerTokenServicePort` by calling the Authorization Service token-swap endpoint.
 
 .Configuration
+* `MfeAdapterAutoConfiguration` — Spring Boot auto-configuration: the framework is a library, and an MFA gets all of the beans below from it, without component scanning of the framework's packages.
+Sessions and login, and the inner-token exchange, are switched off by `mfe-adapter.session.required=false` and `mfe-adapter.authorization-service.required=false`; every default steps aside for a bean the MFA defines itself.
 * `MfeAdapterProperties` — type-safe `@ConfigurationProperties` aggregating all `mfe-adapter.*` YAML properties.
 * `SecurityConfiguration` — Spring Security filter chain: stateless, the API-key filter, then `SessionAuthenticationFilter`; a session is required for everything except `/auth/**`, health and info, and error dispatches; 401 without one.
-* `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS, Authorization Service, OIDC Provider).
+* `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS, Authorization Service, OIDC Provider), each replaceable by a bean of the same name.
 
 For a detailed component view, see <<fig-c4-component>>.
 
