@@ -246,6 +246,44 @@ class MfeAdapterRequestApplicationServiceTest {
         assertThat(result.getStatusCode()).isEqualTo(200);
     }
 
+    @Test
+    @DisplayName("an error answer of the microservice goes through the response transformers that support it")
+    void handle_errorAnswer_passesThroughSupportingTransformers() {
+        ResponseTransformer errorsOnly = new ResponseTransformer() {
+            @Override
+            public boolean supports(ProxiedResponse response) { return response.getStatusCode() >= 400; }
+
+            @Override
+            public ProxiedResponse transform(ProxiedResponse response, ProxiedRequest originalRequest) {
+                return ProxiedResponse.builder()
+                        .statusCode(response.getStatusCode())
+                        .body("{\"melding\":\"Niet gevonden\"}".getBytes())
+                        .build();
+            }
+        };
+        ResponseTransformer successOnly = new ResponseTransformer() {
+            @Override
+            public boolean supports(ProxiedResponse response) { return response.getStatusCode() < 400; }
+
+            @Override
+            public ProxiedResponse transform(ProxiedResponse response, ProxiedRequest originalRequest) {
+                throw new AssertionError("transform() must not be called when supports()=false");
+            }
+        };
+        MfeAdapterProperties props = new MfeAdapterProperties();
+        props.getSession().setRequired(false);
+        props.getAuthorizationService().setRequired(false);
+        service = new MfeAdapterRequestApplicationService(
+                null, null, microserviceClient, props, List.of(), List.of(), List.of(successOnly, errorsOnly));
+        when(microserviceClient.forward(any(), any())).thenReturn(ProxiedResponse.builder()
+                .statusCode(404).body("{\"message\":\"Not found\"}".getBytes()).build());
+
+        ProxiedResponse result = service.handle(buildRequest());
+
+        assertThat(result.getStatusCode()).isEqualTo(404);
+        assertThat(new String(result.getBody())).isEqualTo("{\"melding\":\"Niet gevonden\"}");
+    }
+
     // -----------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------

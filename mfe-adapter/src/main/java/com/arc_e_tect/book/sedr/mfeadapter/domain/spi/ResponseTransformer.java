@@ -14,6 +14,12 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
  *   <li>adding or removing response headers.</li>
  * </ul>
  *
+ * <p>Transformers see every response of the microservice, error answers
+ * included: a {@code 404} or {@code 409} reaches them as well as a {@code 200}.
+ * A transformer that only shapes successful responses says so in
+ * {@link #supports(ProxiedResponse)}, for example by checking
+ * {@link ProxiedResponse#getStatusCode()}.
+ *
  * <p>Multiple transformers may coexist; they are applied in {@code @Order}
  * sequence.  A no-op implementation is provided by the framework when no
  * bean is found.

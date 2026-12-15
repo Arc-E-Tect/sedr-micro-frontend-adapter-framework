@@ -1,5 +1,7 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import org.junit.jupiter.api.BeforeEach;
@@ -8,9 +10,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
+import java.net.ConnectException;
 import java.net.URI;
 import java.util.Map;
 
@@ -80,23 +87,23 @@ class OidcProviderAdapterTest {
     }
 
     @Test
-    @DisplayName("exchangeCodeForToken – null response → throws IllegalStateException")
+    @DisplayName("exchangeCodeForToken – empty response → BadUpstreamResponseException")
     void exchangeCodeForToken_nullResponse_throwsException() {
         when(responseSpec.bodyToMono(Map.class)).thenReturn(Mono.justOrEmpty(null));
 
         assertThatThrownBy(() -> adapter.exchangeCodeForToken("code", "http://localhost:8080/auth/callback"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Invalid token response");
+                .isInstanceOf(BadUpstreamResponseException.class)
+                .hasMessage("The OIDC provider returned an unusable response");
     }
 
     @Test
-    @DisplayName("exchangeCodeForToken – response without access_token → throws IllegalStateException")
+    @DisplayName("exchangeCodeForToken – response without access_token → BadUpstreamResponseException")
     void exchangeCodeForToken_missingAccessToken_throwsException() {
         when(responseSpec.bodyToMono(Map.class)).thenReturn(Mono.just(Map.of("token_type", "Bearer")));
 
         assertThatThrownBy(() -> adapter.exchangeCodeForToken("code", "http://localhost:8080/auth/callback"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Invalid token response");
+                .isInstanceOf(BadUpstreamResponseException.class)
+                .hasMessage("The OIDC provider returned an unusable response");
     }
 
     @Test
@@ -177,5 +184,56 @@ class OidcProviderAdapterTest {
 
         UserToken result = adapter.exchangeCodeForToken("code", "http://localhost/cb");
         assertThat(result.subject()).isEqualTo("unknown");
+    }
+
+    @Test
+    @DisplayName("exchangeCodeForToken – the OIDC provider answers with an error status → BadUpstreamResponseException")
+    void exchangeCodeForToken_errorStatus_throwsBadUpstreamResponse() {
+        when(responseSpec.bodyToMono(Map.class)).thenReturn(Mono.error(
+                WebClientResponseException.create(400, "Bad Request", HttpHeaders.EMPTY, new byte[0], null)));
+
+        assertThatThrownBy(() -> adapter.exchangeCodeForToken("code", "http://localhost:8080/auth/callback"))
+                .isInstanceOf(BadUpstreamResponseException.class)
+                .hasMessage("The OIDC provider returned an unusable response");
+    }
+
+    @Test
+    @DisplayName("exchangeCodeForToken – the OIDC provider cannot be reached → UpstreamUnavailableException")
+    void exchangeCodeForToken_unreachable_throwsUpstreamUnavailable() {
+        when(responseSpec.bodyToMono(Map.class)).thenReturn(Mono.error(unreachable()));
+
+        assertThatThrownBy(() -> adapter.exchangeCodeForToken("code", "http://localhost:8080/auth/callback"))
+                .isInstanceOf(UpstreamUnavailableException.class)
+                .hasMessage("The OIDC provider is unavailable");
+    }
+
+    @Test
+    @DisplayName("revokeToken – the OIDC provider answers with an error status → BadUpstreamResponseException")
+    void revokeToken_errorStatus_throwsBadUpstreamResponse() {
+        when(responseSpec.toBodilessEntity()).thenReturn(Mono.error(
+                WebClientResponseException.create(503, "Service Unavailable", HttpHeaders.EMPTY, new byte[0], null)));
+
+        UserToken token = new UserToken("tok", java.time.Instant.now().plusSeconds(300), "sub");
+
+        assertThatThrownBy(() -> adapter.revokeToken(token))
+                .isInstanceOf(BadUpstreamResponseException.class)
+                .hasMessage("The OIDC provider returned an unusable response");
+    }
+
+    @Test
+    @DisplayName("revokeToken – the OIDC provider cannot be reached → UpstreamUnavailableException")
+    void revokeToken_unreachable_throwsUpstreamUnavailable() {
+        when(responseSpec.toBodilessEntity()).thenReturn(Mono.error(unreachable()));
+
+        UserToken token = new UserToken("tok", java.time.Instant.now().plusSeconds(300), "sub");
+
+        assertThatThrownBy(() -> adapter.revokeToken(token))
+                .isInstanceOf(UpstreamUnavailableException.class)
+                .hasMessage("The OIDC provider is unavailable");
+    }
+
+    private static WebClientRequestException unreachable() {
+        return new WebClientRequestException(new ConnectException("Connection refused"), HttpMethod.POST,
+                URI.create("http://wiremock-idp:8080/protocol/openid-connect/token"), HttpHeaders.EMPTY);
     }
 }

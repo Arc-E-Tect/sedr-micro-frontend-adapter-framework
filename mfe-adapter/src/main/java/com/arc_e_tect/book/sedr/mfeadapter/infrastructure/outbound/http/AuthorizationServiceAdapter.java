@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
@@ -18,10 +19,16 @@ import java.util.Map;
  *
  * <p>Communication with the Authorization Service uses the same mTLS {@link WebClient} configured
  * for microservice calls.
+ *
+ * <p>When the Authorization Service cannot be reached, the adapter raises an
+ * {@link com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException};
+ * when it answers with an error status or an unusable body, a
+ * {@link BadUpstreamResponseException}.
  */
 public class AuthorizationServiceAdapter implements InnerTokenServicePort {
 
     private static final Logger log = LoggerFactory.getLogger(AuthorizationServiceAdapter.class);
+    private static final String AUTHORIZATION_SERVICE = "authorization service";
 
     private final WebClient webClient;
     private final MfeAdapterProperties mfeAdapterProperties;
@@ -39,15 +46,15 @@ public class AuthorizationServiceAdapter implements InnerTokenServicePort {
         String swapPath = mfeAdapterProperties.getAuthorizationService().getTokenSwapPath();
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> response = webClient.post()
+        Map<String, Object> response = UpstreamCalls.call(AUTHORIZATION_SERVICE, () -> webClient.post()
                 .uri(swapPath)
                 .header("Authorization", "Bearer " + userToken.tokenValue())
                 .retrieve()
                 .bodyToMono(Map.class)
-                .block();
+                .block());
 
         if (response == null || !response.containsKey("token")) {
-            throw new IllegalStateException("Invalid inner-token response from Authorization Service");
+            throw new BadUpstreamResponseException(AUTHORIZATION_SERVICE, null);
         }
 
         String innerTokenValue = (String) response.get("token");

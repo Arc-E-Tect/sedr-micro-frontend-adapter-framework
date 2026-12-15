@@ -1,7 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.ValidationException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
@@ -15,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -23,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -64,15 +63,14 @@ class MfeAdapterProxyControllerTest {
     }
 
     @Test
-    @DisplayName("proxy – no session cookie + session.required=true → 401 Unauthorized")
-    void proxy_noSessionCookie_sessionRequired_returns401() throws Exception {
+    @DisplayName("proxy – no session cookie + session.required=true → AuthenticationException, answered as 401")
+    void proxy_noSessionCookie_sessionRequired_throwsAuthenticationException() {
         props.getSession().setRequired(true);
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v1/persons");
 
-        ResponseEntity<byte[]> result = controller.proxy(req);
-
-        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(new String(result.getBody())).contains("unauthorized");
+        assertThatThrownBy(() -> controller.proxy(req))
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("No session cookie");
     }
 
     @Test
@@ -152,42 +150,5 @@ class MfeAdapterProxyControllerTest {
 
         assertThat(result.getStatusCode().value()).isEqualTo(201);
         assertThat(result.getHeaders().getFirst("X-Custom")).isEqualTo("value");
-    }
-
-    // -----------------------------------------------------------------
-    // Exception handlers
-    // -----------------------------------------------------------------
-
-    @Test
-    @DisplayName("handleAuthenticationException – returns 401 with error body")
-    void handleAuthenticationException_returns401() {
-        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v1/persons");
-        AuthenticationException ex = new AuthenticationException("No valid session");
-
-        ResponseEntity<?> result = controller.handleAuthenticationException(ex, req);
-
-        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-    }
-
-    @Test
-    @DisplayName("handleValidationException – returns 422 with error body")
-    void handleValidationException_returns422() {
-        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/v1/persons");
-        ValidationException ex = new ValidationException(List.of("Name is required"));
-
-        ResponseEntity<?> result = controller.handleValidationException(ex, req);
-
-        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
-    }
-
-    @Test
-    @DisplayName("handleGenericException – returns 502 bad gateway")
-    void handleGenericException_returns502() {
-        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v1/persons");
-        Exception ex = new RuntimeException("Upstream failure");
-
-        ResponseEntity<?> result = controller.handleGenericException(ex, req);
-
-        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
     }
 }

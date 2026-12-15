@@ -203,6 +203,7 @@ It adapts the domain ports to concrete technologies.
 
 .Inbound adapters
 * Spring MVC controllers (`MfeAdapterProxyController`, `AuthenticationController`) translate HTTP to domain use-case calls.
+* `MfeAdapterExceptionHandler` answers the failures of those controllers with an `ErrorResponse`; see <<_error_propagation>>.
 * `ApiKeyValidationFilter` delegates to an optional `ApiKeyValidator` bean; if no bean is declared the filter is a no-op.
 `StandardApiKeyValidator` is a ready-made implementation that enforces the AG API-key handshake.
 
@@ -297,6 +298,22 @@ When one or more SPI beans are registered, `MfeAdapterRequestApplicationService`
 [[fig-seq-proxy]]
 .Customised request-proxy sequence (with SPI implementations)
 plantuml::design/diagrams/sequence-request-proxy.puml[format=svg,opts=inline]
+
+[[_error_propagation]]
+=== Error Propagation
+
+The MFE contract keeps the microservice's error semantics: an answer of the microservice, whatever its status, travels back to the MFE through the same pipeline as a successful one.
+`MicroserviceRestClientAdapter` maps every answer to a `ProxiedResponse`, the `ResponseTransformer` beans that support it shape it, and the proxy controller returns it with the microservice's status.
+The MFE can therefore tell "not found" from "invalid input" from "already exists".
+
+Only failures are answered by the MFA itself, by `MfeAdapterExceptionHandler`, with an `ErrorResponse`:
+
+* a service behind the MFA that cannot be reached at all is `503 Service Unavailable`: the outbound adapters raise `UpstreamUnavailableException`;
+* the Authorization Service or the OIDC Provider answering with an error status or an unusable body is `502 Bad Gateway`: the adapters raise `BadUpstreamResponseException`;
+* a failure inside the MFA itself is `500 Internal Server Error`, without internal details, so it is not mistaken for an upstream failure;
+* a missing session is `401`, a rejected request `422`.
+
+Timeouts (`504`) and an open circuit breaker are not part of the framework yet.
 
 == Deployment Overview
 

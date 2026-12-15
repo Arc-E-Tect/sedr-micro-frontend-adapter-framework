@@ -1,0 +1,150 @@
+package com.arc_e_tect.book.sedr.referencemfa;
+
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
+import com.github.tomakehurst.wiremock.WireMockServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * End-to-end test of error propagation through the reference MFA: the framework's
+ * security chain, controllers and outbound adapter, as the auto-configuration
+ * provides them, in front of a real HTTP server (WireMock) standing in for the
+ * microservice.
+ */
+@SpringBootTest(properties = {
+        "mfe-adapter.session.required=false",
+        "mfe-adapter.authorization-service.required=false"
+})
+@ActiveProfiles("test")
+@DisplayName("Error propagation from the microservice to the MFE")
+class UpstreamErrorPropagationTest {
+
+    private static final WireMockServer microservice = new WireMockServer(wireMockConfig().dynamicPort());
+
+    @DynamicPropertySource
+    static void microserviceBaseUrl(DynamicPropertyRegistry registry) {
+        // Started here, because the application context reads the base URL before any test method runs
+        microservice.start();
+        registry.add("mfe-adapter.microservice.base-url", microservice::baseUrl);
+    }
+
+    @AfterAll
+    static void stopMicroservice() {
+        microservice.stop();
+    }
+
+    @Autowired
+    private WebApplicationContext context;
+
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        microservice.resetAll();
+        mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    }
+
+    @Test
+    @DisplayName("the microservice's 404 reaches the MFE as 404, with its body and headers")
+    void notFound_isForwarded() throws Exception {
+        microservice.stubFor(get(urlEqualTo("/v1/familyties/lastnames/Ghost")).willReturn(aResponse()
+                .withStatus(404)
+                .withHeader("Content-Type", "application/json")
+                .withHeader("X-Custom-Header", "keep-me")
+                .withBody("{\"message\":\"No person with last name Ghost\"}")));
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties/lastnames/Ghost"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("X-Custom-Header", "keep-me"))
+                .andExpect(content().json("{\"message\":\"No person with last name Ghost\"}"));
+    }
+
+    @Test
+    @DisplayName("the microservice's 409 reaches the MFE as 409, with its body")
+    void conflict_isForwarded() throws Exception {
+        microservice.stubFor(post(urlEqualTo("/v1/familyties")).willReturn(aResponse()
+                .withStatus(409)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"message\":\"Person already exists\"}")));
+
+        mockMvc.perform(MockMvcRequestBuilders.post("/v1/familyties")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(content().json("{\"message\":\"Person already exists\"}"));
+    }
+
+    @Test
+    @DisplayName("the microservice's 500 reaches the MFE as 500, with its body")
+    void serverError_isForwarded() throws Exception {
+        microservice.stubFor(get(urlEqualTo("/v1/familyties")).willReturn(aResponse()
+                .withStatus(500)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"message\":\"Database down\"}")));
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().json("{\"message\":\"Database down\"}"));
+    }
+
+    @Test
+    @DisplayName("a failure inside the MFA reaches the MFE as 500 ErrorResponse, without internal details")
+    void mfaFailure_is500ErrorResponse() throws Exception {
+        microservice.stubFor(get(urlEqualTo("/v1/boom")).willReturn(aResponse().withStatus(200).withBody("{}")));
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/v1/boom"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.error").value("internal_server_error"))
+                .andExpect(content().string(not(containsString("transformer bug"))));
+    }
+
+    /**
+     * A response transformer with a bug, standing in for a failure inside the MFA.
+     */
+    @TestConfiguration
+    static class FailingTransformerConfiguration {
+
+        @Bean
+        ResponseTransformer failingOnBoom() {
+            return new ResponseTransformer() {
+                @Override
+                public ProxiedResponse transform(ProxiedResponse response, ProxiedRequest originalRequest) {
+                    if (originalRequest.getPath().endsWith("/boom")) {
+                        throw new NullPointerException("transformer bug");
+                    }
+                    return response;
+                }
+            };
+        }
+    }
+}

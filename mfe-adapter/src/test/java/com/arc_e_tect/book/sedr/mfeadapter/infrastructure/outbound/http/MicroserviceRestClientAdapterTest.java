@@ -1,209 +1,264 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
+import com.github.tomakehurst.wiremock.WireMockServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.web.reactive.function.client.WebClient;
-import reactor.core.publisher.Mono;
 
+import java.io.IOException;
+import java.net.ServerSocket;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.springframework.http.HttpHeaders;
-
+import static com.github.tomakehurst.wiremock.client.WireMock.absent;
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
+/**
+ * Component test of the outbound adapter against a real HTTP server (WireMock)
+ * standing in for the microservice.
+ */
 @DisplayName("MicroserviceRestClientAdapter")
-@SuppressWarnings("unchecked")
 class MicroserviceRestClientAdapterTest {
 
-    @Mock
-    private WebClient webClient;
+    private static final WireMockServer microservice = new WireMockServer(wireMockConfig().dynamicPort());
 
     private MfeAdapterProperties props;
     private MicroserviceRestClientAdapter adapter;
 
-    // Shared mocks
-    private WebClient.RequestBodyUriSpec uriSpec;
-    private WebClient.RequestBodySpec bodySpec;
-    private WebClient.RequestHeadersSpec headersSpec;
-    private WebClient.ResponseSpec responseSpec;
+    @BeforeAll
+    static void startMicroservice() {
+        microservice.start();
+    }
+
+    @AfterAll
+    static void stopMicroservice() {
+        microservice.stop();
+    }
 
     @BeforeEach
     void setUp() {
+        microservice.resetAll();
         props = new MfeAdapterProperties();
-        props.getMicroservice().setBaseUrl("http://localhost:8081");
+        adapter = adapterFor(microservice.baseUrl(), Optional.empty());
+        microservice.stubFor(any(anyUrl()).willReturn(aResponse()
+                .withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"id\":1}")));
+    }
 
-        uriSpec = mock(WebClient.RequestBodyUriSpec.class);
-        bodySpec = mock(WebClient.RequestBodySpec.class);
-        headersSpec = mock(WebClient.RequestHeadersSpec.class);
-        responseSpec = mock(WebClient.ResponseSpec.class);
+    private MicroserviceRestClientAdapter adapterFor(String baseUrl, Optional<RoutingStrategy> routingStrategy) {
+        return new MicroserviceRestClientAdapter(
+                WebClient.builder().baseUrl(baseUrl).build(), props, routingStrategy);
+    }
 
-        HttpHeaders responseHeaders = new HttpHeaders();
-        responseHeaders.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
-        ResponseEntity<byte[]> entity = new ResponseEntity<>(
-                "{\"id\":1}".getBytes(), responseHeaders, HttpStatus.OK);
+    private static ProxiedRequest get(String path) {
+        return ProxiedRequest.builder().method("GET").path(path).build();
+    }
 
-        lenient().when(webClient.method(any())).thenReturn(uriSpec);
-        lenient().when(uriSpec.uri(any(String.class))).thenReturn(bodySpec);
-        // Invoke the headers Consumer so that lambda body lines are covered
-        lenient().doAnswer(invocation -> {
-            java.util.function.Consumer<HttpHeaders> consumer = invocation.getArgument(0);
-            consumer.accept(new HttpHeaders());
-            return bodySpec;
-        }).when(bodySpec).headers(any());
-        lenient().when(bodySpec.bodyValue(any())).thenReturn(headersSpec);
-        lenient().when(headersSpec.retrieve()).thenReturn(responseSpec);
-        lenient().when(responseSpec.toEntity(byte[].class)).thenReturn(Mono.just(entity));
+    // -----------------------------------------------------------------
+    // The microservice's response, whatever its status, is returned as is
+    // -----------------------------------------------------------------
 
-        adapter = new MicroserviceRestClientAdapter(webClient, props, Optional.empty());
+    @ParameterizedTest(name = "status {0}")
+    @ValueSource(ints = {200, 400, 404, 409, 500})
+    @DisplayName("forward – the microservice's status, body and headers are returned, whatever the status")
+    void forward_anyStatus_returnsStatusBodyAndHeaders(int status) {
+        microservice.stubFor(any(urlEqualTo("/v1/familyties")).willReturn(aResponse()
+                .withStatus(status)
+                .withHeader("Content-Type", "application/json")
+                .withHeader("X-Custom-Header", "keep-me")
+                .withBody("{\"message\":\"status " + status + "\"}")));
+
+        ProxiedResponse response = adapter.forward(get("/v1/familyties"), null);
+
+        assertThat(response.getStatusCode()).isEqualTo(status);
+        assertThat(new String(response.getBody())).isEqualTo("{\"message\":\"status " + status + "\"}");
+        assertThat(response.getHeaders()).containsEntry("X-Custom-Header", List.of("keep-me"));
+        assertThat(response.getHeaders()).containsEntry("Content-Type", List.of("application/json"));
     }
 
     @Test
-    @DisplayName("forward – basic request without inner token → proxies and returns response")
-    void forward_basicRequest_returnsResponse() {
-        ProxiedRequest request = ProxiedRequest.builder()
-                .method("GET").path("/v1/persons").build();
+    @DisplayName("forward – an error response without a body is returned with its status")
+    void forward_errorWithoutBody_returnsStatus() {
+        microservice.stubFor(any(urlEqualTo("/v1/familyties/42")).willReturn(aResponse().withStatus(404)));
 
-        ProxiedResponse response = adapter.forward(request, null);
+        ProxiedResponse response = adapter.forward(get("/v1/familyties/42"), null);
 
-        assertThat(response.getStatusCode()).isEqualTo(200);
-        assertThat(response.getBody()).isEqualTo("{\"id\":1}".getBytes());
+        assertThat(response.getStatusCode()).isEqualTo(404);
+        assertThat(response.getBody()).isNullOrEmpty();
     }
 
     @Test
-    @DisplayName("forward – with inner token → Authorization header added")
-    void forward_withInnerToken_addsAuthorizationHeader() {
-        ProxiedRequest request = ProxiedRequest.builder()
-                .method("GET").path("/v1/persons").build();
+    @DisplayName("forward – hop-by-hop response headers are not returned")
+    void forward_hopByHopResponseHeaders_areNotReturned() {
+        microservice.stubFor(any(urlEqualTo("/v1/familyties")).willReturn(aResponse()
+                .withStatus(200)
+                .withHeader("Connection", "keep-alive")
+                .withHeader("Keep-Alive", "timeout=5")
+                .withHeader("X-Custom-Header", "keep-me")
+                .withBody("{}")));
+
+        ProxiedResponse response = adapter.forward(get("/v1/familyties"), null);
+
+        assertThat(response.getHeaders().keySet())
+                .noneMatch(name -> name.equalsIgnoreCase("Content-Length"))
+                .noneMatch(name -> name.equalsIgnoreCase("Transfer-Encoding"))
+                .noneMatch(name -> name.equalsIgnoreCase("Connection"))
+                .noneMatch(name -> name.equalsIgnoreCase("Keep-Alive"));
+        assertThat(response.getHeaders()).containsKey("X-Custom-Header");
+    }
+
+    // -----------------------------------------------------------------
+    // The forwarded request
+    // -----------------------------------------------------------------
+
+    @Test
+    @DisplayName("forward – with an inner token → sent as a Bearer token")
+    void forward_withInnerToken_sendsBearerToken() {
         InnerToken token = new InnerToken("tok-xyz", Map.of(), Instant.now().plusSeconds(300));
 
-        ProxiedResponse response = adapter.forward(request, token);
+        adapter.forward(get("/v1/familyties"), token);
 
-        assertThat(response.getStatusCode()).isEqualTo(200);
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
+                .withHeader("Authorization", equalTo("Bearer tok-xyz")));
     }
 
     @Test
-    @DisplayName("forward – with query string → URI includes query")
-    void forward_withQueryString_includesQueryInUri() {
-        ProxiedRequest request = ProxiedRequest.builder()
-                .method("GET").path("/v1/persons").queryString("page=1&size=10").build();
+    @DisplayName("forward – without an inner token → no Authorization header")
+    void forward_withoutInnerToken_sendsNoAuthorization() {
+        adapter.forward(get("/v1/familyties"), null);
 
-        ProxiedResponse response = adapter.forward(request, null);
-
-        assertThat(response.getStatusCode()).isEqualTo(200);
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
+                .withHeader("Authorization", absent()));
     }
 
     @Test
-    @DisplayName("forward – with forwardable headers → header is passed")
-    void forward_withForwardableHeaders_passesThem() {
+    @DisplayName("forward – the query string is forwarded")
+    void forward_withQueryString_forwardsQuery() {
         ProxiedRequest request = ProxiedRequest.builder()
-                .method("GET").path("/v1/persons")
-                .headers(Map.of("Accept", List.of("application/json"),
-                        "cookie", List.of("session=abc"),       // should NOT be forwarded
-                        "x-api-key", List.of("key123")))        // should NOT be forwarded
+                .method("GET").path("/v1/familyties").queryString("page=1&size=10").build();
+
+        adapter.forward(request, null);
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties?page=1&size=10")));
+    }
+
+    @Test
+    @DisplayName("forward – the request body is forwarded")
+    void forward_withBody_forwardsBody() {
+        ProxiedRequest request = ProxiedRequest.builder()
+                .method("POST").path("/v1/familyties")
+                .headers(Map.of("Content-Type", List.of("application/json")))
+                .body("{\"firstName\":\"Ada\"}".getBytes())
                 .build();
 
-        ProxiedResponse response = adapter.forward(request, null);
+        adapter.forward(request, null);
 
-        assertThat(response.getStatusCode()).isEqualTo(200);
+        microservice.verify(postRequestedFor(urlEqualTo("/v1/familyties"))
+                .withRequestBody(equalTo("{\"firstName\":\"Ada\"}")));
     }
 
     @Test
-    @DisplayName("forward – with API key scope and forwardScope=true → scope header added")
-    void forward_withApiKeyScope_forwardsScope() {
-        props.getApiGateway().setForwardScope(true);
+    @DisplayName("forward – forwardable headers are passed on; cookies, credentials and API-key headers are not")
+    void forward_headers_onlyForwardableArePassedOn() {
+        Map<String, List<String>> headers = new HashMap<>();
+        headers.put("Accept", List.of("application/json"));
+        headers.put("Cookie", List.of("MFESESSION=abc"));
+        headers.put("Authorization", List.of("Bearer user-token"));
+        headers.put("X-API-Key", List.of("key123"));
+        headers.put("X-API-Key-Validated", List.of("true"));
+        headers.put("Connection", List.of("keep-alive"));
+        headers.put(null, List.of("a header without a name"));
         ProxiedRequest request = ProxiedRequest.builder()
-                .method("GET").path("/v1/persons")
-                .apiKeyScope(ApiKeyScope.READ)
-                .build();
+                .method("GET").path("/v1/familyties").headers(headers).build();
 
-        ProxiedResponse response = adapter.forward(request, null);
+        adapter.forward(request, null);
 
-        assertThat(response.getStatusCode()).isEqualTo(200);
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
+                .withHeader("Accept", equalTo("application/json"))
+                .withHeader("Cookie", absent())
+                .withHeader("Authorization", absent())
+                .withHeader("X-API-Key", absent())
+                .withHeader("X-API-Key-Validated", absent()));
     }
 
     @Test
-    @DisplayName("forward – null MS response → throws IllegalStateException")
-    void forward_nullMsResponse_throwsIllegalStateException() {
-        WebClient.RequestBodyUriSpec uriSpec2 = mock(WebClient.RequestBodyUriSpec.class);
-        WebClient.RequestBodySpec bodySpec2 = mock(WebClient.RequestBodySpec.class);
-        WebClient.RequestHeadersSpec headersSpec2 = mock(WebClient.RequestHeadersSpec.class);
-        WebClient.ResponseSpec responseSpec2 = mock(WebClient.ResponseSpec.class);
-
-        when(webClient.method(any())).thenReturn(uriSpec2);
-        when(uriSpec2.uri(any(String.class))).thenReturn(bodySpec2);
-        doAnswer(invocation -> {
-            java.util.function.Consumer<HttpHeaders> consumer = invocation.getArgument(0);
-            consumer.accept(new HttpHeaders());
-            return bodySpec2;
-        }).when(bodySpec2).headers(any());
-        when(bodySpec2.bodyValue(any())).thenReturn(headersSpec2);
-        when(headersSpec2.retrieve()).thenReturn(responseSpec2);
-        when(responseSpec2.toEntity(byte[].class)).thenReturn(Mono.empty());
-
+    @DisplayName("forward – with an API-key scope and forward-scope=true → scope header sent")
+    void forward_withApiKeyScope_sendsScopeHeader() {
         ProxiedRequest request = ProxiedRequest.builder()
-                .method("GET").path("/v1/persons").build();
+                .method("GET").path("/v1/familyties").apiKeyScope(ApiKeyScope.READ).build();
 
-        assertThatThrownBy(() -> adapter.forward(request, null))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Null response");
+        adapter.forward(request, null);
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
+                .withHeader("X-API-Key-Scope", equalTo("READ")));
     }
 
     @Test
-    @DisplayName("constructor – null headers name → isForwardableHeader returns false")
-    void forward_nullHeaderName_notForwarded() {
-        // Build a request with a null header entry to exercise the null guard
-        Map<String, List<String>> headersWithNull = new java.util.HashMap<>();
-        headersWithNull.put(null, List.of("value"));
+    @DisplayName("forward – with an API-key scope and forward-scope=false → no scope header")
+    void forward_forwardScopeOff_sendsNoScopeHeader() {
+        props.getApiGateway().setForwardScope(false);
         ProxiedRequest request = ProxiedRequest.builder()
-                .method("GET").path("/v1/persons")
-                .headers(headersWithNull)
-                .build();
+                .method("GET").path("/v1/familyties").apiKeyScope(ApiKeyScope.READ).build();
 
-        ProxiedResponse response = adapter.forward(request, null);
+        adapter.forward(request, null);
 
-        assertThat(response.getStatusCode()).isEqualTo(200);
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
+                .withHeader("X-API-Key-Scope", absent()));
     }
 
     @Test
-    @DisplayName("forward() – hop-by-hop response headers are not forwarded")
-    void forward_hopByHopResponseHeaders_areNotForwarded() {
-        // Arrange: MS returns hop-by-hop headers that must be stripped
-        when(responseSpec.toEntity(byte[].class)).thenReturn(Mono.just(
-                ResponseEntity.ok()
-                        .header("Transfer-Encoding", "chunked")
-                        .header("Content-Length", "8")
-                        .header("Connection", "keep-alive")
-                        .header("X-Custom-Header", "keep-me")
-                        .body(new byte[0])));
+    @DisplayName("forward – a routing strategy decides the forwarded path")
+    void forward_withRoutingStrategy_usesResolvedPath() {
+        MicroserviceRestClientAdapter routed = adapterFor(microservice.baseUrl(),
+                Optional.of(request -> "/v1/familyties" + request.getPath()));
 
-        ProxiedResponse response = adapter.forward(
-                ProxiedRequest.builder().method("GET").path("/v1/persons").build(), null);
+        routed.forward(get("/lastnames/Smith"), null);
 
-        assertThat(response.getHeaders()).doesNotContainKey("Transfer-Encoding");
-        assertThat(response.getHeaders()).doesNotContainKey("Content-Length");
-        assertThat(response.getHeaders()).doesNotContainKey("Connection");
-        assertThat(response.getHeaders()).containsKey("X-Custom-Header");
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties/lastnames/Smith")));
+    }
+
+    // -----------------------------------------------------------------
+    // The microservice cannot be reached
+    // -----------------------------------------------------------------
+
+    @Test
+    @DisplayName("forward – the microservice cannot be reached → UpstreamUnavailableException")
+    void forward_microserviceUnreachable_throwsUpstreamUnavailable() throws IOException {
+        MicroserviceRestClientAdapter unreachable = adapterFor("http://localhost:" + closedPort(), Optional.empty());
+
+        assertThatThrownBy(() -> unreachable.forward(get("/v1/familyties"), null))
+                .isInstanceOf(UpstreamUnavailableException.class)
+                .hasMessage("The microservice is unavailable");
+    }
+
+    private static int closedPort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
     }
 }

@@ -16,9 +16,15 @@ public interface MicroserviceClientPort {
     /**
      * Forward the request to the microservice and return its response.
      *
+     * <p>Every answer of the microservice is returned, whatever its status: an
+     * error answer, such as {@code 404} or {@code 409}, is a response for the MFE,
+     * not a failure.
+     *
      * @param request    the (optionally transformed) request to forward
      * @param innerToken the inner token issued by SecService, used as Bearer credential
-     * @return the raw response from the microservice
+     * @return the raw response from the microservice, with its status, body and forwardable headers
+     * @throws com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException
+     *         when the microservice cannot be reached
      */
     ProxiedResponse forward(ProxiedRequest request, InnerToken innerToken);
 }

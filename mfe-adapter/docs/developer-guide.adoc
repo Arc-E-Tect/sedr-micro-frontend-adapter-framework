@@ -171,7 +171,8 @@ See <<_api_key_validation>> for how to enable this layer.
   The Authorization Service returns a short-lived inner token scoped to the target microservice.
   Set `mfe-adapter.authorization-service.required=false` to skip this step and run in pure session-authenticated proxy mode.
 . *Forwarding* — The original request headers, query string, and body are forwarded to the microservice at `mfe-adapter.microservice.base-url`, with the `Authorization` header replaced by the inner token.
-  The microservice response (status, headers, body) is returned to the MFE as-is.
+  The microservice response (status, headers, body) is returned to the MFE as-is, whatever its status: a `404` or `409` of the microservice reaches the MFE as `404` or `409`, with the microservice's body.
+  See <<_error_handling>> for the answers the MFA gives itself.
 
 Because no `RequestValidator`, `RequestTransformer`, or `ResponseTransformer` beans are registered, the pipeline performs no additional validation or rewriting.
 
@@ -485,6 +486,63 @@ public class SensitiveFieldMaskTransformer implements ResponseTransformer {
     }
 }
 ----
+
+Response transformers see every response of the microservice, error answers included.
+A transformer that only shapes successful responses says so in `supports()`:
+
+[source,java]
+----
+@Override
+public boolean supports(ProxiedResponse response) {
+    return response.getStatusCode() < 400;
+}
+----
+
+[[_error_handling]]
+== Error Handling
+
+The MFA distinguishes the microservice's answers from its own.
+
+An answer of the microservice, whatever its status, is a response for the MFE.
+The MFA forwards it with the microservice's status, body and forwardable headers, after the response transformers that support it.
+A `400`, `404`, `409` or `500` of the microservice therefore reaches the MFE as `400`, `404`, `409` or `500`, with the microservice's error body.
+
+The MFA answers by itself only when it cannot produce the microservice's answer.
+`MfeAdapterExceptionHandler` then answers with an `ErrorResponse` body: `timestamp`, `status`, `error`, `messages` and `path`.
+
+[cols="1,2,3"]
+|===
+|Status |`error` |When
+
+|`401`
+|`unauthorized`
+|The request has no valid session, while `mfe-adapter.session.required=true`.
+
+|`422`
+|`unprocessable_entity`
+|A `RequestValidator` rejected the request; `messages` holds every validation error.
+
+|`4xx`
+|the status, in lower case
+|Spring MVC rejected the request, for example `400` for `/auth/callback` without a `code`.
+
+|`500`
+|`internal_server_error`
+|An unexpected exception inside the MFA itself.
+The body holds no internal details; the exception is logged.
+
+|`502`
+|`bad_gateway`
+|The Authorization Service or the OIDC Provider answered with an error status or a body the MFA cannot use.
+
+|`503`
+|`service_unavailable`
+|A service behind the MFA cannot be reached at all: the connection is refused, the host is unknown, or the connection closes before an answer.
+This applies to the microservice, the Authorization Service and the OIDC Provider.
+|===
+
+The handler applies only to the framework's own controllers (`MfeAdapterProxyController` and `AuthenticationController`), so the error handling of the MFA's own controllers stays its own.
+To answer differently, declare a bean of type `MfeAdapterExceptionHandler`; the framework's default then steps aside.
 
 == Configuration Reference
 
