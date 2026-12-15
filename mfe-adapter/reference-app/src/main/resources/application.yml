@@ -43,6 +43,21 @@ management:
 
 # ── MFA Properties ──────────────────────────────────────────────────────────
 mfe-adapter:
+  # Security capabilities: each one is off unless switched on here
+  security:
+    login:
+      enabled: true
+    session:
+      enabled: true
+    token-exchange:
+      enabled: true
+    token-relay:
+      enabled: true
+    gateway-trust:
+      enabled: false
+    mtls:
+      enabled: true
+
   session:
     cookie-name: MFESESSION
     ttl-minutes: 30
@@ -70,7 +85,6 @@ mfe-adapter:
     context-path: /api
 
   mtls:
-    enabled: true
     key-store: classpath:ssl/keystore.p12
     key-store-password: ${MFE_ADAPTER_KEYSTORE_PASSWORD}
     key-store-type: PKCS12

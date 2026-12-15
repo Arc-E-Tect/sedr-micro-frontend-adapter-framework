@@ -28,8 +28,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * the base URL points to a port nothing listens on.
  */
 @SpringBootTest(properties = {
-        "mfe-adapter.session.required=false",
-        "mfe-adapter.authorization-service.required=false"
+        "mfe-adapter.security.login.enabled=false",
+        "mfe-adapter.security.session.enabled=false",
+        "mfe-adapter.security.token-exchange.enabled=false",
+        "mfe-adapter.security.token-relay.enabled=false"
 })
 @ActiveProfiles("test")
 @DisplayName("The microservice cannot be reached")

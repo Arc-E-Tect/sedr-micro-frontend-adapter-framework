@@ -8,10 +8,18 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.IdentityProvider
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.AuthenticationController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidationFilter;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidator;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.GatewayTrustAutoConfiguration;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.LoginAutoConfiguration;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.SessionAutoConfiguration;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.TokenExchangeAutoConfiguration;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.TokenRelayAutoConfiguration;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustVerifier;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.HeaderGatewayTrustVerifier;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.AuthorizationServiceAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.MicroserviceRestClientAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcProviderAdapter;
@@ -32,6 +40,7 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
+import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.transaction.autoconfigure.TransactionAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
@@ -54,6 +63,12 @@ import static org.mockito.Mockito.mock;
 class MfeAdapterAutoConfigurationTest {
 
     private static final String FRAMEWORK_PACKAGE = "com.arc_e_tect.book.sedr.mfeadapter";
+
+    private static final String SESSION = "mfe-adapter.security.session.enabled=true";
+    private static final String LOGIN = "mfe-adapter.security.login.enabled=true";
+    private static final String TOKEN_EXCHANGE = "mfe-adapter.security.token-exchange.enabled=true";
+    private static final String TOKEN_RELAY = "mfe-adapter.security.token-relay.enabled=true";
+    private static final String GATEWAY_TRUST = "mfe-adapter.security.gateway-trust.enabled=true";
 
     private final WebApplicationContextRunner contextRunner = new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
@@ -82,12 +97,23 @@ class MfeAdapterAutoConfigurationTest {
         assertThat(frameworkAutoConfigurations()).isNotEmpty();
     }
 
+    @Test
+    @DisplayName("registers each security capability as an auto-configuration of its own")
+    void registersEachCapability() {
+        assertThat(frameworkAutoConfigurations()).contains(
+                LoginAutoConfiguration.class,
+                SessionAutoConfiguration.class,
+                TokenExchangeAutoConfiguration.class,
+                TokenRelayAutoConfiguration.class,
+                GatewayTrustAutoConfiguration.class);
+    }
+
     @Nested
     @DisplayName("by default")
     class Defaults {
 
         @Test
-        @DisplayName("provides the request pipeline, the proxy controller and the API-key filter")
+        @DisplayName("provides the request pipeline, the proxy controller and the microservice client")
         void providesPipeline() {
             contextRunner.run(context -> {
                 assertThat(context).hasNotFailed();
@@ -97,35 +123,7 @@ class MfeAdapterAutoConfigurationTest {
                 assertThat(context).getBean(MicroserviceClientPort.class)
                         .isInstanceOf(MicroserviceRestClientAdapter.class);
                 assertThat(context).hasSingleBean(MfeAdapterProxyController.class);
-                assertThat(context).hasSingleBean(ApiKeyValidationFilter.class);
                 assertThat(context).hasBean("microserviceWebClient");
-            });
-        }
-
-        @Test
-        @DisplayName("provides sessions and login")
-        void providesSessions() {
-            contextRunner.run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context).getBean(SessionStorePort.class)
-                        .isInstanceOf(SessionStoreAdapter.class);
-                assertThat(context).getBean(AuthenticateUserUseCase.class)
-                        .isInstanceOf(AuthenticationApplicationService.class);
-                assertThat(context).getBean(IdentityProviderPort.class)
-                        .isInstanceOf(OidcProviderAdapter.class);
-                assertThat(context).hasSingleBean(AuthenticationController.class);
-                assertThat(context).hasBean("oidcProviderWebClient");
-            });
-        }
-
-        @Test
-        @DisplayName("provides the inner-token exchange")
-        void providesInnerTokenExchange() {
-            contextRunner.run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context).getBean(InnerTokenServicePort.class)
-                        .isInstanceOf(AuthorizationServiceAdapter.class);
-                assertThat(context).hasBean("authorizationServiceWebClient");
             });
         }
 
@@ -139,42 +137,126 @@ class MfeAdapterAutoConfigurationTest {
         }
 
         @Test
-        @DisplayName("provides no API-key validator: API-key validation is opt-in")
-        void providesNoApiKeyValidator() {
+        @DisplayName("provides no security capability: each one is opt-in")
+        void providesNoSecurityCapability() {
             contextRunner.run(context -> {
                 assertThat(context).hasNotFailed();
-                assertThat(context).doesNotHaveBean(ApiKeyValidator.class);
+                // session
+                assertThat(context).doesNotHaveBean(SessionStorePort.class);
+                // login
+                assertThat(context).doesNotHaveBean(AuthenticateUserUseCase.class);
+                assertThat(context).doesNotHaveBean(IdentityProviderPort.class);
+                assertThat(context).doesNotHaveBean(AuthenticationController.class);
+                assertThat(context).doesNotHaveBean("oidcProviderWebClient");
+                // token exchange
+                assertThat(context).doesNotHaveBean(InnerTokenServicePort.class);
+                assertThat(context).doesNotHaveBean("authorizationServiceWebClient");
+                // token relay
+                assertThat(context).doesNotHaveBean(TokenRelay.class);
+                // gateway trust
+                assertThat(context).doesNotHaveBean(GatewayTrustVerifier.class);
+                assertThat(context).doesNotHaveBean(GatewayTrustFilter.class);
             });
         }
     }
 
     @Nested
-    @DisplayName("switched off by property")
-    class SwitchedOff {
+    @DisplayName("switched on by property")
+    class SwitchedOn {
 
         @Test
-        @DisplayName("mfe-adapter.session.required=false: no sessions and no login")
-        void sessionsOff() {
-            contextRunner.withPropertyValues("mfe-adapter.session.required=false").run(context -> {
+        @DisplayName("mfe-adapter.security.session.enabled=true: the session store, without login")
+        void session() {
+            contextRunner.withPropertyValues(SESSION).run(context -> {
                 assertThat(context).hasNotFailed();
-                assertThat(context).doesNotHaveBean(SessionStorePort.class);
-                assertThat(context).doesNotHaveBean(AuthenticateUserUseCase.class);
-                assertThat(context).doesNotHaveBean(IdentityProviderPort.class);
+                assertThat(context).getBean(SessionStorePort.class)
+                        .isInstanceOf(SessionStoreAdapter.class);
                 assertThat(context).doesNotHaveBean(AuthenticationController.class);
-                assertThat(context).doesNotHaveBean("oidcProviderWebClient");
-                assertThat(context).hasSingleBean(HandleRequestUseCase.class);
+                assertThat(context).doesNotHaveBean(IdentityProviderPort.class);
             });
         }
 
         @Test
-        @DisplayName("mfe-adapter.authorization-service.required=false: no inner-token exchange")
-        void innerTokenExchangeOff() {
-            contextRunner.withPropertyValues("mfe-adapter.authorization-service.required=false").run(context -> {
+        @DisplayName("mfe-adapter.security.login.enabled=true: the OIDC Provider client and the /auth endpoints")
+        void login() {
+            contextRunner.withPropertyValues(SESSION, LOGIN).run(context -> {
                 assertThat(context).hasNotFailed();
-                assertThat(context).doesNotHaveBean(InnerTokenServicePort.class);
-                assertThat(context).doesNotHaveBean("authorizationServiceWebClient");
-                assertThat(context).hasSingleBean(HandleRequestUseCase.class);
+                assertThat(context).getBean(IdentityProviderPort.class)
+                        .isInstanceOf(OidcProviderAdapter.class);
+                assertThat(context).getBean(AuthenticateUserUseCase.class)
+                        .isInstanceOf(AuthenticationApplicationService.class);
+                assertThat(context).hasSingleBean(AuthenticationController.class);
+                assertThat(context).hasBean("oidcProviderWebClient");
             });
+        }
+
+        @Test
+        @DisplayName("mfe-adapter.security.token-exchange.enabled=true: the inner-token exchange")
+        void tokenExchange() {
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).getBean(InnerTokenServicePort.class)
+                        .isInstanceOf(AuthorizationServiceAdapter.class);
+                assertThat(context).hasBean("authorizationServiceWebClient");
+                assertThat(context).doesNotHaveBean(TokenRelay.class);
+            });
+        }
+
+        @Test
+        @DisplayName("mfe-adapter.security.token-relay.enabled=true: the inner token relayed as a Bearer token")
+        void tokenRelay() {
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE, TOKEN_RELAY).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).getBean(TokenRelay.class).isInstanceOf(BearerTokenRelay.class);
+            });
+        }
+
+        @Test
+        @DisplayName("mfe-adapter.security.gateway-trust.enabled=true: the gateway-trust filter with the header check")
+        void gatewayTrust() {
+            contextRunner.withPropertyValues(GATEWAY_TRUST).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).getBean(GatewayTrustVerifier.class)
+                        .isInstanceOf(HeaderGatewayTrustVerifier.class);
+                assertThat(context).hasSingleBean(GatewayTrustFilter.class);
+            });
+        }
+    }
+
+    @Nested
+    @DisplayName("refuses to start when a capability's prerequisite is off")
+    class Prerequisites {
+
+        @Test
+        @DisplayName("login without session")
+        void loginWithoutSession() {
+            contextRunner.withPropertyValues(LOGIN).run(context ->
+                    assertFailedNaming(context, "mfe-adapter.security.login.enabled",
+                            "mfe-adapter.security.session.enabled=true"));
+        }
+
+        @Test
+        @DisplayName("token exchange without session")
+        void tokenExchangeWithoutSession() {
+            contextRunner.withPropertyValues(TOKEN_EXCHANGE).run(context ->
+                    assertFailedNaming(context, "mfe-adapter.security.token-exchange.enabled",
+                            "mfe-adapter.security.session.enabled=true"));
+        }
+
+        @Test
+        @DisplayName("token relay without token exchange")
+        void tokenRelayWithoutTokenExchange() {
+            contextRunner.withPropertyValues(SESSION, TOKEN_RELAY).run(context ->
+                    assertFailedNaming(context, "mfe-adapter.security.token-relay.enabled",
+                            "mfe-adapter.security.token-exchange.enabled=true"));
+        }
+
+        private void assertFailedNaming(AssertableWebApplicationContext context,
+                                        String capability, String prerequisite) {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).rootCause()
+                    .hasMessageContaining(capability)
+                    .hasMessageContaining(prerequisite);
         }
     }
 
@@ -186,24 +268,56 @@ class MfeAdapterAutoConfigurationTest {
         @DisplayName("SessionStorePort")
         void sessionStore() {
             SessionStorePort own = mock(SessionStorePort.class);
-            contextRunner.withBean(SessionStorePort.class, () -> own).run(context ->
-                    assertThat(context).getBean(SessionStorePort.class).isSameAs(own));
+            contextRunner.withPropertyValues(SESSION)
+                    .withBean(SessionStorePort.class, () -> own).run(context ->
+                            assertThat(context).getBean(SessionStorePort.class).isSameAs(own));
         }
 
         @Test
         @DisplayName("IdentityProviderPort")
         void identityProvider() {
             IdentityProviderPort own = mock(IdentityProviderPort.class);
-            contextRunner.withBean(IdentityProviderPort.class, () -> own).run(context ->
-                    assertThat(context).getBean(IdentityProviderPort.class).isSameAs(own));
+            contextRunner.withPropertyValues(SESSION, LOGIN)
+                    .withBean(IdentityProviderPort.class, () -> own).run(context ->
+                            assertThat(context).getBean(IdentityProviderPort.class).isSameAs(own));
+        }
+
+        @Test
+        @DisplayName("AuthenticateUserUseCase")
+        void authenticateUserUseCase() {
+            AuthenticateUserUseCase own = mock(AuthenticateUserUseCase.class);
+            contextRunner.withPropertyValues(SESSION, LOGIN)
+                    .withBean(AuthenticateUserUseCase.class, () -> own).run(context ->
+                            assertThat(context).getBean(AuthenticateUserUseCase.class).isSameAs(own));
         }
 
         @Test
         @DisplayName("InnerTokenServicePort")
         void innerTokenService() {
             InnerTokenServicePort own = mock(InnerTokenServicePort.class);
-            contextRunner.withBean(InnerTokenServicePort.class, () -> own).run(context ->
-                    assertThat(context).getBean(InnerTokenServicePort.class).isSameAs(own));
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE)
+                    .withBean(InnerTokenServicePort.class, () -> own).run(context ->
+                            assertThat(context).getBean(InnerTokenServicePort.class).isSameAs(own));
+        }
+
+        @Test
+        @DisplayName("TokenRelay")
+        void tokenRelay() {
+            TokenRelay own = mock(TokenRelay.class);
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE, TOKEN_RELAY)
+                    .withBean(TokenRelay.class, () -> own).run(context ->
+                            assertThat(context).getBean(TokenRelay.class).isSameAs(own));
+        }
+
+        @Test
+        @DisplayName("GatewayTrustVerifier")
+        void gatewayTrustVerifier() {
+            GatewayTrustVerifier own = mock(GatewayTrustVerifier.class);
+            contextRunner.withPropertyValues(GATEWAY_TRUST)
+                    .withBean(GatewayTrustVerifier.class, () -> own).run(context -> {
+                        assertThat(context).getBean(GatewayTrustVerifier.class).isSameAs(own);
+                        assertThat(context).hasSingleBean(GatewayTrustFilter.class);
+                    });
         }
 
         @Test

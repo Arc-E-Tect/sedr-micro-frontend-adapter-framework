@@ -204,21 +204,21 @@ It adapts the domain ports to concrete technologies.
 .Inbound adapters
 * Spring MVC controllers (`MfeAdapterProxyController`, `AuthenticationController`) translate HTTP to domain use-case calls.
 * `MfeAdapterExceptionHandler` answers the failures of those controllers with RFC 9457 problem details; see <<_error_propagation>>.
-* `ApiKeyValidationFilter` delegates to an optional `ApiKeyValidator` bean; if no bean is declared the filter is a no-op.
-`StandardApiKeyValidator` is a ready-made implementation that enforces the AG API-key handshake.
+* `GatewayTrustFilter` lets a request through only when the `GatewayTrustVerifier` trusts it; `HeaderGatewayTrustVerifier` is the default, which checks the header of the AG API-key handshake.
 
 .Outbound adapters
 * `SessionStoreAdapter` implements `SessionStorePort` using H2 via Spring Data JPA.
-* `MicroserviceRestClientAdapter` implements `MicroserviceClientPort` using a mTLS-enabled `WebClient`.
+* `MicroserviceRestClientAdapter` implements `MicroserviceClientPort` using a mTLS-capable `WebClient`; a `TokenRelay` adds the inner token to the forwarded request.
 * `OidcProviderAdapter` implements `IdentityProviderPort` using the OIDC Provider's endpoints.
 * `AuthorizationServiceAdapter` implements `InnerTokenServicePort` by calling the Authorization Service token-swap endpoint.
 
 .Configuration
 * `MfeAdapterAutoConfiguration` — Spring Boot auto-configuration: the framework is a library, and an MFA gets all of the beans below from it, without component scanning of the framework's packages.
-Sessions and login, and the inner-token exchange, are switched off by `mfe-adapter.session.required=false` and `mfe-adapter.authorization-service.required=false`; every default steps aside for a bean the MFA defines itself.
+Every default steps aside for a bean the MFA defines itself.
+* `LoginAutoConfiguration`, `SessionAutoConfiguration`, `TokenExchangeAutoConfiguration`, `TokenRelayAutoConfiguration` and `GatewayTrustAutoConfiguration` — one auto-configuration per security capability, each active only when its switch under `mfe-adapter.security` is on; see <<_security_capabilities>>.
 * `MfeAdapterProperties` — type-safe `@ConfigurationProperties` aggregating all `mfe-adapter.*` YAML properties.
-* `SecurityConfiguration` — Spring Security filter chain: stateless, the API-key filter, then `SessionAuthenticationFilter`; a session is required for everything except `/auth/**`, health and info, and error dispatches; 401 without one.
-* `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS, Authorization Service, OIDC Provider), each replaceable by a bean of the same name.
+* `SecurityConfiguration` — Spring Security filter chain: stateless, the `GatewayTrustFilter` when gateway trust is on, then `SessionAuthenticationFilter` when sessions are on; with sessions on, a session is required for everything except health and info, error dispatches and, with login on, `/auth/**`; 401 without one.
+* `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS; Authorization Service with token exchange on; OIDC Provider with login on), each replaceable by a bean of the same name.
 
 For a detailed component view, see <<fig-c4-component>>.
 
@@ -233,20 +233,35 @@ plantuml::design/diagrams/c4-component.puml[format=svg,opts=inline]
 The MFE Adapter operates under a Zero-Trust model: every request is authenticated and authorized, regardless of its network origin.
 No implicit trust is granted based on IP address or network segment.
 
+[[_security_capabilities]]
+=== Security Capabilities
+
+Security is built into the framework, opt-in and pluggable.
+It consists of six capabilities: login, session, token exchange, token relay, gateway trust and mTLS.
+Each has one switch, `mfe-adapter.security.<capability>.enabled`, and is off unless switched on.
+Each, except mTLS, has an auto-configuration of its own, whose defaults step aside for a bean of the same type.
+A capability whose prerequisite is off stops the MFA at startup: login and token exchange need sessions, and token relay needs token exchange.
+
+The implementations follow industry standards and build on what Spring offers.
+A framework port is kept where Spring has no plug point of its own: `InnerTokenServicePort` for authorization services that don't speak OAuth 2.0 Token Exchange (RFC 8693), `TokenRelay` and `GatewayTrustVerifier`.
+Where Spring has one, it becomes the plug point: Spring Security's OAuth 2.0 client for login, Spring Session for sessions, and Spring Boot SSL bundles for mTLS.
+
+The request pipeline uses the ports of the capabilities that are on, and skips the steps of those that are off.
+The developer guide describes how to switch each capability on and how to plug in an alternative.
+
 === API-Key Handshake
 
-The MFE Adapter does not enforce API-key validation by default.
-Validation is activated by declaring an `ApiKeyValidator` bean in the application context.
+Gateway trust (`mfe-adapter.security.gateway-trust.enabled=true`) makes the MFE Adapter reject every request that the `GatewayTrustVerifier` does not trust.
 
-The provided `StandardApiKeyValidator` implements the AG handshake: the AG validates the API key at the edge and signals its outcome via a configurable request header (`X-API-Key-Validated: true` by default).
-The validator rejects any request that arrives without this header, returning HTTP 403, preventing MFE Adapter endpoints from being called directly by any actor other than the AG.
-The health and info endpoints and the login endpoints (`/auth/**`) are exempt; the browser reaches the login endpoints through redirects, which carry no API-key header.
+The default `HeaderGatewayTrustVerifier` implements the AG handshake: the AG validates the API key at the edge and signals its outcome via a configurable request header (`X-API-Key-Validated: true` by default).
+The verifier rejects any request that arrives without this header, returning HTTP 403, preventing MFE Adapter endpoints from being called directly by any actor other than the AG.
+The health and info endpoints are exempt, and so are the login endpoints (`/auth/**`) when login is on; the browser reaches them through redirects, which carry no API-key header.
 
-When validation succeeds, `StandardApiKeyValidator` also reads an optional scope header (`X-API-Key-Scope` by default) and maps it to an `ApiKeyScope` enum value (`READ`, `WRITE`, or `AUDIT`).
+When verification succeeds, `HeaderGatewayTrustVerifier` also reads an optional scope header (`X-API-Key-Scope` by default) and maps it to an `ApiKeyScope` enum value (`READ`, `WRITE`, or `AUDIT`).
 The resolved scope is stored as request attribute `mfa.api-key-scope` and carried in `ProxiedRequest.getApiKeyScope()`.
 When `mfe-adapter.api-gateway.forward-scope=true` (the default), the MFA forwards the scope to the microservice under the configured scope header.
 
-A custom `ApiKeyValidator` implementation can replace or extend this behaviour without modifying any template code.
+A `GatewayTrustVerifier` bean of the MFA replaces this behaviour without modifying any framework code.
 
 === Session Management
 
@@ -254,27 +269,27 @@ After a successful OAuth2 login, the MFE Adapter creates a `Session` domain obje
 The session is stored in H2 (or a distributed cache in production) and a short, random, opaque session identifier is issued to the MFE as an `HttpOnly`, `Secure`, `SameSite=Strict` cookie.
 The cookie never carries the actual token, which remains server-side only.
 
-On every request, `SessionAuthenticationFilter` in the Spring Security filter chain looks up the session named by the cookie and, when it exists and hasn't expired, turns it into an `Authentication` with the session's subject as principal.
-The authorization rules then require that `Authentication` for every request except `/auth/**` (login, callback, logout), `/actuator/health`, `/actuator/info` and error dispatches.
+With sessions on (`mfe-adapter.security.session.enabled=true`), `SessionAuthenticationFilter` in the Spring Security filter chain looks up, on every request, the session named by the cookie and, when it exists and hasn't expired, turns it into an `Authentication` with the session's subject as principal.
+The authorization rules then require that `Authentication` for every request except `/actuator/health`, `/actuator/info`, error dispatches and, with login on, `/auth/**` (login, callback, logout).
 A request without a valid session gets HTTP 401 with problem details.
-Setting `mfe-adapter.session.required=false` lets requests without a session through; they are proxied as `anonymous`.
+With sessions off, requests without a session are let through; they are proxied as `anonymous`.
 
 === Inner Token
 
-For each proxied request the MFE Adapter calls the Authorization Service to swap the OIDC user token for a short-lived inner token.
+With token exchange on (`mfe-adapter.security.token-exchange.enabled=true`), the MFE Adapter calls the Authorization Service for each proxied request to swap the OIDC user token for a short-lived inner token.
 The inner token carries RBAC and ABAC claims that the MS uses for fine-grained authorization.
-The inner token is never stored; it is acquired per-request and attached to the outbound MS call as a `Bearer` token.
+The inner token is never stored; it is acquired per-request.
+With token relay on (`mfe-adapter.security.token-relay.enabled=true`), the `TokenRelay` attaches it to the outbound MS call, by default as a `Bearer` token (RFC 6750).
 
-The SecService call is conditional on `mfe-adapter.authorization-service.required` (default `true`).
-Setting it to `false` puts the MFA into pure session-authenticated proxy mode: the SecService token-swap step is skipped and no `Authorization` header is added to the forwarded request.
+With token exchange off, the token-swap step is skipped, and with token relay off no `Authorization` header is added to the forwarded request.
 This is useful during development or when the downstream service does not require inner-token validation.
 
 === mTLS
 
 All TLS-terminated traffic between AG ↔ MFE Adapter and MFE Adapter ↔ MS uses mutual TLS (mTLS).
 The MFE Adapter presents its client certificate to the MS, and the MS verifies it against a trusted CA.
-mTLS is *disabled by default* (`mfe-adapter.mtls.enabled=false`; `server.ssl.client-auth=none`).
-Enable it for production by setting `mfe-adapter.mtls.enabled=true` and supplying the keystore and truststore paths.
+mTLS is *disabled by default* (`mfe-adapter.security.mtls.enabled=false`; `server.ssl.client-auth=none`).
+Enable it for production by setting `mfe-adapter.security.mtls.enabled=true` and supplying the keystore and truststore paths under `mfe-adapter.mtls`.
 
 For a sequence view of the authentication flow, see <<fig-seq-auth>>.
 
@@ -333,7 +348,7 @@ The MFE Adapter requires:
 | Profile | Purpose
 
 | (default)
-| Production-grade defaults: mTLS disabled by default (enable via `mfe-adapter.mtls.enabled=true`), H2 in-memory, server port 8443, SSL on.
+| Production-grade defaults: mTLS disabled by default (enable via `mfe-adapter.security.mtls.enabled=true`), H2 in-memory, server port 8443, SSL on.
 
 | `local`
 | Developer machine: mTLS disabled, plain HTTP port 8080, H2 console enabled.

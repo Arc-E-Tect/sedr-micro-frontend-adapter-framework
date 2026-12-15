@@ -8,27 +8,22 @@ import org.slf4j.LoggerFactory;
 import java.util.Optional;
 
 /**
- * Standard {@link ApiKeyValidator} that enforces the Zero-Trust API-key
- * contract between an API Gateway (AG) and the MFA.
+ * The default {@link GatewayTrustVerifier}: trusts a request that carries the
+ * header the API Gateway (AG) sets after it has validated the API key.
  *
  * <p>The AG validates the API key sent by every MFE request and — when valid —
  * strips the raw key and adds a configurable header asserting successful
- * validation.  This validator reads that header and rejects any request for
+ * validation.  This verifier reads that header and rejects any request for
  * which the AG did not confirm a valid API key.
  *
- * <p>When the validation succeeds, the granted {@link ApiKeyScope} is read
+ * <p>When the verification succeeds, the granted {@link ApiKeyScope} is read
  * from the configurable scope header (default: {@code X-API-Key-Scope}) and
  * returned.  If no scope header is present, {@link ApiKeyScope#READ} is
  * assumed as the safe default.
  *
- * <p>Enable this validator by declaring it as a Spring bean, for example in
- * your application {@code @Configuration} class:
- * <pre>{@code
- * @Bean
- * public ApiKeyValidator apiKeyValidator(MfeAdapterProperties properties) {
- *     return new StandardApiKeyValidator(properties);
- * }
- * }</pre>
+ * <p>The header only proves where the request came from when nothing but the
+ * AG can reach the MFA; #14 (F-08) replaces this default with an authenticated
+ * gateway.
  *
  * <p>The header names and expected value are controlled by:
  * <pre>{@code
@@ -39,16 +34,16 @@ import java.util.Optional;
  *     scope-header:     X-API-Key-Scope        # scope header set by the AG
  * }</pre>
  *
- * @see ApiKeyValidator
+ * @see GatewayTrustVerifier
  * @see MfeAdapterProperties.ApiGateway
  */
-public class StandardApiKeyValidator implements ApiKeyValidator {
+public class HeaderGatewayTrustVerifier implements GatewayTrustVerifier {
 
-    private static final Logger log = LoggerFactory.getLogger(StandardApiKeyValidator.class);
+    private static final Logger log = LoggerFactory.getLogger(HeaderGatewayTrustVerifier.class);
 
     private final MfeAdapterProperties mfeAdapterProperties;
 
-    public StandardApiKeyValidator(MfeAdapterProperties mfeAdapterProperties) {
+    public HeaderGatewayTrustVerifier(MfeAdapterProperties mfeAdapterProperties) {
         this.mfeAdapterProperties = mfeAdapterProperties;
     }
 
@@ -58,7 +53,7 @@ public class StandardApiKeyValidator implements ApiKeyValidator {
      * value.  Returns {@link Optional#empty()} to reject the request.
      */
     @Override
-    public Optional<ApiKeyScope> validate(HttpServletRequest request) {
+    public Optional<ApiKeyScope> verify(HttpServletRequest request) {
         MfeAdapterProperties.ApiGateway ag = mfeAdapterProperties.getApiGateway();
         String headerValue = request.getHeader(ag.getValidatedHeader());
         boolean valid = ag.getValidatedValue().equalsIgnoreCase(headerValue);

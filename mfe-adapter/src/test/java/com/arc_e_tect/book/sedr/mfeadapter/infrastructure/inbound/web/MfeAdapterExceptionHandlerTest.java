@@ -61,7 +61,6 @@ class MfeAdapterExceptionHandlerTest {
         handleRequestUseCase = mock(HandleRequestUseCase.class);
         authenticateUserUseCase = mock(AuthenticateUserUseCase.class);
         props = new MfeAdapterProperties();
-        props.getSession().setRequired(false);
         mockMvc = MockMvcBuilders
                 .standaloneSetup(
                         new MfeAdapterProxyController(handleRequestUseCase, props, Optional.empty()),
@@ -96,9 +95,9 @@ class MfeAdapterExceptionHandlerTest {
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("no session cookie while sessions are required → 401 problem details")
+    @DisplayName("no session cookie while sessions are on → 401 problem details")
     void noSessionCookie_is401Problem() throws Exception {
-        props.getSession().setRequired(true);
+        props.getSecurity().getSession().setEnabled(true);
 
         expectProblem(mockMvc.perform(get("/v1/familyties")),
                 401, "Unauthorized", "No session cookie", "/v1/familyties");

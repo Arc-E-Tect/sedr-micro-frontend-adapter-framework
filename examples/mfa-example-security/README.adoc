@@ -35,14 +35,14 @@ Browser (Angular SPA)
 MFA (:8080, security-mfa profile)
   │  OidcProviderAdapter  ─── OIDC authorization code exchange ──▶ WireMock IdP (:8082)
   │  AuthorizationServiceAdapter ─ token swap ─────────────────▶ WireMock Authz (:8083)
-  │  ApiKeyValidator      ─── validates forwarded gateway headers
+  │  GatewayTrustVerifier ─── validates forwarded gateway headers
   │  RegexRoutingStrategy ─── /v1/dutch/… → /v1/…
   │  DutchToEnglishRequestTransformer / EnglishToDutchResponseTransformer
   ▼
 MS Family Ties (:8081)
 ----
 
-All security beans are activated exclusively by the `security-mfa` Spring profile via `@ConditionalOnProperty`.
+All security capabilities are switched on exclusively by the `security-mfa` Spring profile, under `mfe-adapter.security`.
 No MFA framework code was modified; the beans are injected via the SPI.
 
 === OAuth2 Authorization Code Flow
@@ -233,11 +233,11 @@ The `AuthenticationApplicationService` manages the session lifecycle:
 === 3. Authorization Service Token Swap
 
 The `AuthorizationServiceAdapter` calls `POST /authz/token/swap` with the user token and receives an inner token enriched with RBAC/ABAC claims.
-The inner token is forwarded in the `Authorization` header to the microservice.
+With token relay on, the inner token is forwarded as a Bearer token in the `Authorization` header to the microservice.
 
 === 4. API-Key Validation
 
-The `ApiKeyValidator` SPI implementation (registered via `SecurityMfaConfiguration`) checks for the presence and value of the `X-API-Key-Validated: true` header on every inbound request.
+With gateway trust on (`mfe-adapter.security.gateway-trust.enabled=true`), the framework's default `HeaderGatewayTrustVerifier` checks for the presence and value of the `X-API-Key-Validated: true` header on every inbound request.
 The MFE's `apiKeyInterceptor` adds this header (and `X-API-Key-Scope: READ_WRITE`) to every `HttpClient` request, simulating what an API gateway would inject.
 The login endpoints (`/auth/**`) are exempt, because the browser reaches them through redirects, which carry no such header.
 
@@ -305,7 +305,7 @@ mfa-example-security/
 │       │   ├── EnglishToDutchResponseTransformer.java      # inherited unchanged
 │       │   └── RegexRoutingStrategy.java                   # inherited (uses SecurityMfaProperties)
 │       └── infrastructure/config/
-│           ├── SecurityMfaConfiguration.java           # NEW: registers routing, transformers, API-key validator
+│           ├── SecurityMfaConfiguration.java           # NEW: registers routing and transformers
 │           └── SecurityMfaProperties.java              # NEW: @ConfigurationProperties
 ├── mfe/                                 # Angular SPA
 │   ├── proxy.conf.json                  # dev-server proxy for local run (target: localhost:8080)
@@ -338,15 +338,18 @@ Under `spring.profiles.active=security-mfa`:
 .Activated by the framework's auto-configuration
 [cols="1,2", options="header"]
 |===
-|Bean / Class                       |Condition
-|`OidcProviderAdapter`              |`mfe-adapter.session.required=true`
-|`AuthenticationController`         |`mfe-adapter.session.required=true`
-|`AuthenticationApplicationService` |`mfe-adapter.session.required=true`
-|`AuthorizationServiceAdapter`      |`mfe-adapter.authorization-service.required=true`
+|Bean / Class                       |Switch (`mfe-adapter.security.…`)
+|`SessionStoreAdapter`              |`session.enabled=true`
+|`OidcProviderAdapter`              |`login.enabled=true`
+|`AuthenticationController`         |`login.enabled=true`
+|`AuthenticationApplicationService` |`login.enabled=true`
+|`AuthorizationServiceAdapter`      |`token-exchange.enabled=true`
+|`BearerTokenRelay`                 |`token-relay.enabled=true`
+|`GatewayTrustFilter`, `HeaderGatewayTrustVerifier` |`gateway-trust.enabled=true`
 |===
 
 .Disabled (not on classpath in this example)
-* mTLS (`mfe-adapter.mtls.enabled=false`) — plain HTTP to keep the topology simple
+* mTLS (`mfe-adapter.security.mtls.enabled=false`) — plain HTTP to keep the topology simple
 * Spring Security OAuth2 client auto-configuration — the MFA manages its own OIDC flow
 
 == Further Reading

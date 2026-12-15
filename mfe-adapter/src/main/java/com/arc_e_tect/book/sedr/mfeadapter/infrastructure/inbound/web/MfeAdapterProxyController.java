@@ -6,7 +6,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidationFilter;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionExtractionStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionedPath;
 import jakarta.servlet.http.Cookie;
@@ -76,13 +76,13 @@ public class MfeAdapterProxyController {
     public ResponseEntity<byte[]> proxy(HttpServletRequest httpRequest) throws IOException {
         String sessionId = extractSessionId(httpRequest);
         if (sessionId == null) {
-            if (mfeAdapterProperties.getSession().isRequired()) {
+            if (mfeAdapterProperties.getSecurity().getSession().isEnabled()) {
                 throw new AuthenticationException("No session cookie");
             }
             sessionId = "anonymous";
         }
 
-        ApiKeyScope scope = (ApiKeyScope) httpRequest.getAttribute(ApiKeyValidationFilter.SCOPE_ATTRIBUTE);
+        ApiKeyScope scope = (ApiKeyScope) httpRequest.getAttribute(GatewayTrustFilter.SCOPE_ATTRIBUTE);
 
         String path = httpRequest.getRequestURI();
         String version = null;

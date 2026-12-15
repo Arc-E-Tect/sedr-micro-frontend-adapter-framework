@@ -206,7 +206,7 @@ All changes must go into the newly created directories under `./examples/vanilla
 
 The `mfe-adapter` project contains a configurable framework that is extended via dependency injection.
 When no implementation is injected for a pipeline step, the MFA skips that step automatically.
-The MFA contains no framework classes; vanilla behaviour is achieved by configuration (`mfe-adapter.session.required=false`, `mfe-adapter.authorization-service.required=false`) and, where needed, by beans that replace a framework default, rather than by modifying framework source files.
+The MFA contains no framework classes; vanilla behaviour is achieved by configuration (the security capabilities under `mfe-adapter.security` stay off, their default) and, where needed, by beans that replace a framework default, rather than by modifying framework source files.
 
 ### Health check endpoint
 

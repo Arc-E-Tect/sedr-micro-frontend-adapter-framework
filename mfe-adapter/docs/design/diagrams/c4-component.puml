@@ -14,7 +14,7 @@ ContainerDb(h2, "H2 In-Memory DB")
 Container_Boundary(mfaApp, "MFA Spring Boot App") {
 
     ' ── Infrastructure – Inbound ────────────────────────────────────────
-    Component(filter, "ApiKeyValidationFilter", "Spring Filter", "Rejects requests missing the X-API-Key-Validated header.")
+    Component(filter, "GatewayTrustFilter", "Spring Filter", "With gateway trust on: rejects requests the GatewayTrustVerifier does not trust, by default those missing the X-API-Key-Validated header.")
     Component(proxyCtrl, "MfaProxyController", "Spring MVC Controller", "Receives all proxied API calls from the AG.")
     Component(authCtrl, "AuthenticationController", "Spring MVC Controller", "Handles /auth/login, /auth/callback, /auth/logout.")
 

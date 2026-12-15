@@ -17,8 +17,9 @@ mfe-adapter:
   session:
     secure: false   # Allow plain HTTP cookies in local dev
 
-  mtls:
-    enabled: false  # Disable mTLS; use plain HTTP for local services
+  security:
+    mtls:
+      enabled: false  # Disable mTLS; use plain HTTP for local services
 
   oidc-provider:
     issuer-uri: http://localhost:8090

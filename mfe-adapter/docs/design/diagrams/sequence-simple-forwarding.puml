@@ -8,7 +8,7 @@ title Simple Forwarding Flow — MFA Template (No Customisation)
 actor "End User" as User
 participant "Angular MFE" as MFE
 participant "API Gateway\n(AG)" as AG
-participant "ApiKeyValidationFilter" as Filter
+participant "GatewayTrustFilter" as Filter
 participant "MfaProxyController" as Ctrl
 participant "MfaRequestApplicationService" as Svc
 participant "SessionStoreAdapter\n(H2)" as Session

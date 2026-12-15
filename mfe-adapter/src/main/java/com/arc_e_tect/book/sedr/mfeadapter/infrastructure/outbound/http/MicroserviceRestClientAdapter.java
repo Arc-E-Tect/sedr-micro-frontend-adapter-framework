@@ -7,6 +7,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.PassThroughRoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,11 +25,13 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Adapter that forwards HTTP requests to the associated microservice using a
- * mTLS-enabled {@link WebClient}.
+ * Adapter that forwards HTTP requests to the associated microservice using the
+ * {@code microserviceWebClient}.
  *
- * <p>The inner token is attached as a {@code Bearer} token in the
- * {@code Authorization} header.  The microservice's response, whatever its
+ * <p>The inner token reaches the microservice only through a {@link TokenRelay}
+ * (token-relay capability), which sets its headers after the inbound headers
+ * are copied; without one the microservice receives no token.
+ * The microservice's response, whatever its
  * status, is mapped to a {@link ProxiedResponse} with its status, body and
  * forwardable headers, and returned to the calling application service: an
  * error answer of the microservice, such as {@code 404} or {@code 409}, reaches
@@ -59,13 +62,16 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
     private final WebClient webClient;
     private final MfeAdapterProperties mfeAdapterProperties;
     private final RoutingStrategy routingStrategy;
+    private final TokenRelay tokenRelay;
 
     public MicroserviceRestClientAdapter(@Qualifier("microserviceWebClient") WebClient webClient,
                                           MfeAdapterProperties mfeAdapterProperties,
-                                          Optional<RoutingStrategy> routingStrategy) {
+                                          Optional<RoutingStrategy> routingStrategy,
+                                          Optional<TokenRelay> tokenRelay) {
         this.webClient = webClient;
         this.mfeAdapterProperties = mfeAdapterProperties;
         this.routingStrategy = routingStrategy.orElseGet(PassThroughRoutingStrategy::new);
+        this.tokenRelay = tokenRelay.orElse(null);
         log.info("Routing strategy: {}", this.routingStrategy.getClass().getSimpleName());
     }
 
@@ -81,9 +87,6 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
                 .method(HttpMethod.valueOf(request.getMethod()))
                 .uri(uri)
                 .headers(headers -> {
-                    if (innerToken != null) {
-                        headers.set("Authorization", "Bearer " + innerToken.tokenValue());
-                    }
                     request.getHeaders().forEach(
                             (name, values) -> {
                                 if (isForwardableHeader(name)) {
@@ -92,6 +95,9 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
                             });
                     if (forwardScope) {
                         headers.set(ag.getScopeHeader(), request.getApiKeyScope().name());
+                    }
+                    if (tokenRelay != null && innerToken != null) {
+                        tokenRelay.relay(headers, innerToken);
                     }
                 })
                 .bodyValue(request.getBody())

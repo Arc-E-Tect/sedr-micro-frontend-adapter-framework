@@ -132,6 +132,9 @@ Reference them in `application.yml`:
 [source,yaml]
 ----
 mfe-adapter:
+  security:
+    mtls:
+      enabled: true
   mtls:
     key-store: classpath:ssl/keystore.p12
     trust-store: classpath:ssl/truststore.p12
@@ -275,7 +278,7 @@ H2 is not suitable for production deployments because:
 === Replacing H2 with Redis
 
 Implement `SessionStorePort` using `spring-data-redis`.
-Register the bean as `@Primary` to override the H2-backed adapter provided by the template.
+Declare it as a bean: the H2-backed default of the session capability steps aside for it.
 No changes to the application or domain layers are needed.
 
 === Replacing H2 with a Relational Database

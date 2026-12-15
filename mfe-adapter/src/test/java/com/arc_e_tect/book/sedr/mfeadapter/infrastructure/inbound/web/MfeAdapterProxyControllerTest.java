@@ -39,8 +39,7 @@ class MfeAdapterProxyControllerTest {
     @BeforeEach
     void setUp() {
         props = new MfeAdapterProperties();
-        // session not required (vanilla)
-        props.getSession().setRequired(false);
+        // sessions are off by default (vanilla)
         controller = new MfeAdapterProxyController(handleRequestUseCase, props, Optional.empty());
     }
 
@@ -49,7 +48,7 @@ class MfeAdapterProxyControllerTest {
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("proxy – no session cookie + session.required=false → uses anonymous sessionId")
+    @DisplayName("proxy – no session cookie + sessions off → uses anonymous sessionId")
     void proxy_noSessionCookie_sessionNotRequired_proxiesWithAnonymous() throws Exception {
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v1/persons");
         ProxiedResponse response = ProxiedResponse.builder().statusCode(200)
@@ -63,9 +62,9 @@ class MfeAdapterProxyControllerTest {
     }
 
     @Test
-    @DisplayName("proxy – no session cookie + session.required=true → AuthenticationException, answered as 401")
+    @DisplayName("proxy – no session cookie + sessions on → AuthenticationException, answered as 401")
     void proxy_noSessionCookie_sessionRequired_throwsAuthenticationException() {
-        props.getSession().setRequired(true);
+        props.getSecurity().getSession().setEnabled(true);
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v1/persons");
 
         assertThatThrownBy(() -> controller.proxy(req))
@@ -74,9 +73,9 @@ class MfeAdapterProxyControllerTest {
     }
 
     @Test
-    @DisplayName("proxy – valid session cookie + session.required=true → proxies request")
+    @DisplayName("proxy – valid session cookie + sessions on → proxies request")
     void proxy_validSessionCookie_sessionRequired_proxiesRequest() throws Exception {
-        props.getSession().setRequired(true);
+        props.getSecurity().getSession().setEnabled(true);
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v1/persons");
         req.setCookies(new Cookie("MFESESSION", "sess-abc"));
         req.addHeader("Accept", "application/json");

@@ -1,8 +1,8 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.AuthenticateUserUseCase;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ProblemDetailWriter;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidationFilter;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.SessionAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.ObjectProvider;
@@ -29,43 +29,42 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  *   <li>Error dispatches (to {@code /error}) are always permitted, so an error
  *       reaches the caller with its own status instead of {@code 401}.</li>
  *   <li>{@code /actuator/health} and {@code /actuator/info} are always public.</li>
- *   <li>{@code /auth/**} (login, callback, logout) is public: it is how a user gets a session.</li>
- *   <li>Every other request requires a valid MFA session when
- *       {@code mfe-adapter.session.required=true} (the default), and is
- *       public otherwise.</li>
+ *   <li>{@code /auth/**} (login, callback, logout) is public when login is on
+ *       ({@code mfe-adapter.security.login.enabled=true}): it is how a user gets a
+ *       session. With login off it is an ordinary path to the microservice.</li>
+ *   <li>Every other request requires a valid MFA session when sessions are on
+ *       ({@code mfe-adapter.security.session.enabled=true}), and is public otherwise.</li>
  * </ul>
  * A request that needs a session and has none gets {@code 401 Unauthorized}
  * with RFC 9457 problem details ({@code application/problem+json}).
  *
  * <p>Imported by {@link MfeAdapterAutoConfiguration}.
  * The chain steps aside when the application defines its own
- * {@link SecurityFilterChain}; without sessions
- * ({@code mfe-adapter.session.required=false}) it has no
- * {@link SessionAuthenticationFilter}.
- *
- * <p>mTLS is enforced at the server level via {@code server.ssl.client-auth: need}
- * in {@code application.yml}.  This configuration layer handles API-key
- * header validation and session-cookie-based authentication.
+ * {@link SecurityFilterChain}.
+ * It has a {@link GatewayTrustFilter} only with gateway trust on, and a
+ * {@link SessionAuthenticationFilter} only with sessions on.
  */
 @EnableWebSecurity
 public class SecurityConfiguration {
 
-    private final ApiKeyValidationFilter apiKeyValidationFilter;
-    private final ObjectProvider<AuthenticateUserUseCase> authenticateUserUseCase;
+    private final ObjectProvider<GatewayTrustFilter> gatewayTrustFilter;
+    private final ObjectProvider<SessionStorePort> sessionStore;
     private final MfeAdapterProperties mfeAdapterProperties;
 
-    public SecurityConfiguration(ApiKeyValidationFilter apiKeyValidationFilter,
-                                 ObjectProvider<AuthenticateUserUseCase> authenticateUserUseCase,
+    public SecurityConfiguration(ObjectProvider<GatewayTrustFilter> gatewayTrustFilter,
+                                 ObjectProvider<SessionStorePort> sessionStore,
                                  MfeAdapterProperties mfeAdapterProperties) {
-        this.apiKeyValidationFilter = apiKeyValidationFilter;
-        this.authenticateUserUseCase = authenticateUserUseCase;
+        this.gatewayTrustFilter = gatewayTrustFilter;
+        this.sessionStore = sessionStore;
         this.mfeAdapterProperties = mfeAdapterProperties;
     }
 
     @Bean
     @ConditionalOnMissingBean(SecurityFilterChain.class)
     public SecurityFilterChain mfeAdapterSecurityFilterChain(HttpSecurity http) throws Exception {
-        boolean sessionRequired = mfeAdapterProperties.getSession().isRequired();
+        MfeAdapterProperties.Security security = mfeAdapterProperties.getSecurity();
+        boolean sessionEnabled = security.getSession().isEnabled();
+        boolean loginEnabled = security.getLogin().isEnabled();
 
         http
                 // The MFA uses its own session cookie – no server-side HttpSession needed.
@@ -81,10 +80,12 @@ public class SecurityConfiguration {
                             // Error dispatches report the original failure; securing them turns every error into 401
                             .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                             // Health and info endpoints are always public
-                            .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                            // Login, callback and logout are how a user gets and ends a session
-                            .requestMatchers("/auth/**").permitAll();
-                    if (sessionRequired) {
+                            .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll();
+                    if (loginEnabled) {
+                        // Login, callback and logout are how a user gets and ends a session
+                        auth.requestMatchers("/auth/**").permitAll();
+                    }
+                    if (sessionEnabled) {
                         // Everything else requires a valid MFA session
                         auth.anyRequest().authenticated();
                     } else {
@@ -94,17 +95,20 @@ public class SecurityConfiguration {
 
                 // Without a valid session: 401, not Spring Security's default 403
                 .exceptionHandling(exceptions ->
-                        exceptions.authenticationEntryPoint(unauthorizedEntryPoint()))
+                        exceptions.authenticationEntryPoint(unauthorizedEntryPoint()));
 
-                // Custom filter: reject requests whose API key was not validated by the AG
-                .addFilterBefore(apiKeyValidationFilter,
-                        UsernamePasswordAuthenticationFilter.class);
+        // Gateway trust: reject requests that don't come through the API Gateway
+        GatewayTrustFilter gatewayTrust = gatewayTrustFilter.getIfAvailable();
+        if (gatewayTrust != null) {
+            http.addFilterBefore(gatewayTrust, UsernamePasswordAuthenticationFilter.class);
+        }
 
-        // Turn a valid MFA session into an Authentication
-        AuthenticateUserUseCase useCase = authenticateUserUseCase.getIfAvailable();
-        if (useCase != null) {
-            http.addFilterAfter(new SessionAuthenticationFilter(
-                    useCase, mfeAdapterProperties.getSession().getCookieName()), ApiKeyValidationFilter.class);
+        // Sessions: turn a valid MFA session into an Authentication
+        SessionStorePort store = sessionStore.getIfAvailable();
+        if (store != null) {
+            http.addFilterBefore(new SessionAuthenticationFilter(
+                    store, mfeAdapterProperties.getSession().getCookieName()),
+                    UsernamePasswordAuthenticationFilter.class);
         }
 
         return http.build();

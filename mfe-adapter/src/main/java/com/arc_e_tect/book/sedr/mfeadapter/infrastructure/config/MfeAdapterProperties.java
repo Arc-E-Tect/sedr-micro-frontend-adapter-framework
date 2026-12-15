@@ -23,6 +23,7 @@ public class MfeAdapterProperties {
     private Versioning versioning = new Versioning();
     private Routing routing = new Routing();
     private Mtls mtls = new Mtls();
+    private Security security = new Security();
 
     // -----------------------------------------------------------------
     // Getters / setters
@@ -52,9 +53,56 @@ public class MfeAdapterProperties {
     public Mtls getMtls() { return mtls; }
     public void setMtls(Mtls mtls) { this.mtls = mtls; }
 
+    public Security getSecurity() { return security; }
+    public void setSecurity(Security security) { this.security = security; }
+
     // -----------------------------------------------------------------
     // Nested configuration classes
     // -----------------------------------------------------------------
+
+    /**
+     * The switches of the security capabilities, {@code mfe-adapter.security.*}.
+     * Every capability is off unless switched on; its settings stay in their own
+     * sections ({@code session}, {@code oidc-provider}, {@code authorization-service},
+     * {@code api-gateway}, {@code mtls}).
+     * A capability whose prerequisite is off stops the application at startup.
+     */
+    public static class Security {
+        /** Login through the OIDC Provider and the {@code /auth/**} endpoints; requires {@link #session}. */
+        private Capability login = new Capability();
+        /** Sessions: every proxied request needs a valid session. */
+        private Capability session = new Capability();
+        /** The exchange of the user token for an inner token; requires {@link #session}. */
+        private Capability tokenExchange = new Capability();
+        /** The inner token relayed to the microservice; requires {@link #tokenExchange}. */
+        private Capability tokenRelay = new Capability();
+        /** Proof that a request comes through the API Gateway. */
+        private Capability gatewayTrust = new Capability();
+        /** mTLS on the framework's outbound clients, with the stores under {@code mfe-adapter.mtls}. */
+        private Capability mtls = new Capability();
+
+        public Capability getLogin() { return login; }
+        public void setLogin(Capability login) { this.login = login; }
+        public Capability getSession() { return session; }
+        public void setSession(Capability session) { this.session = session; }
+        public Capability getTokenExchange() { return tokenExchange; }
+        public void setTokenExchange(Capability tokenExchange) { this.tokenExchange = tokenExchange; }
+        public Capability getTokenRelay() { return tokenRelay; }
+        public void setTokenRelay(Capability tokenRelay) { this.tokenRelay = tokenRelay; }
+        public Capability getGatewayTrust() { return gatewayTrust; }
+        public void setGatewayTrust(Capability gatewayTrust) { this.gatewayTrust = gatewayTrust; }
+        public Capability getMtls() { return mtls; }
+        public void setMtls(Capability mtls) { this.mtls = mtls; }
+    }
+
+    /** The switch of one security capability. */
+    public static class Capability {
+        /** Whether the capability is on. Defaults to {@code false}. */
+        private boolean enabled = false;
+
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    }
 
     public static class Session {
         /** Name of the cookie sent to the MFE. */
@@ -67,8 +115,6 @@ public class MfeAdapterProperties {
         private boolean secure = true;
         /** SameSite attribute value for the session cookie. */
         private String sameSite = "Strict";
-        /** Whether a valid session cookie is required for every proxied request. */
-        private boolean required = true;
 
         public String getCookieName() { return cookieName; }
         public void setCookieName(String cookieName) { this.cookieName = cookieName; }
@@ -80,8 +126,6 @@ public class MfeAdapterProperties {
         public void setSecure(boolean secure) { this.secure = secure; }
         public String getSameSite() { return sameSite; }
         public void setSameSite(String sameSite) { this.sameSite = sameSite; }
-        public boolean isRequired() { return required; }
-        public void setRequired(boolean required) { this.required = required; }
     }
 
     public static class ApiGateway {
@@ -131,20 +175,11 @@ public class MfeAdapterProperties {
     public static class AuthorizationService {
         private String baseUrl;
         private String tokenSwapPath = "/token/swap";
-        /**
-         * Whether the Authorization Service (SecService) call is required for every request.
-         * When {@code true} (the default), the SecService token-swap step is performed for
-         * every proxied request.  Set to {@code false} to skip the inner-token
-         * validation and let the MFA act as a pure session-authenticated proxy.
-         */
-        private boolean required = true;
 
         public String getBaseUrl() { return baseUrl; }
         public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
         public String getTokenSwapPath() { return tokenSwapPath; }
         public void setTokenSwapPath(String tokenSwapPath) { this.tokenSwapPath = tokenSwapPath; }
-        public boolean isRequired() { return required; }
-        public void setRequired(boolean required) { this.required = required; }
     }
 
     public static class Microservice {
@@ -191,8 +226,6 @@ public class MfeAdapterProperties {
     }
 
     public static class Mtls {
-        /** Whether mTLS client-certificate authentication is required. Defaults to {@code false}. */
-        private boolean enabled = false;
         private String keyStore;
         private String keyStorePassword;
         private String keyStoreType = "PKCS12";
@@ -200,8 +233,6 @@ public class MfeAdapterProperties {
         private String trustStorePassword;
         private String trustStoreType = "PKCS12";
 
-        public boolean isEnabled() { return enabled; }
-        public void setEnabled(boolean enabled) { this.enabled = enabled; }
         public String getKeyStore() { return keyStore; }
         public void setKeyStore(String keyStore) { this.keyStore = keyStore; }
         public String getKeyStorePassword() { return keyStorePassword; }

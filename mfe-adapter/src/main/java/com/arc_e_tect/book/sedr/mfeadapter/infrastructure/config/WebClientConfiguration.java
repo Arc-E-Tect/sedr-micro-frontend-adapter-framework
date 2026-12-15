@@ -28,10 +28,10 @@ import java.security.KeyStore;
  *       requests to the associated microservice.</li>
  *   <li><b>authorizationServiceWebClient</b> – mTLS-enabled client used to call
  *       the Authorization Service for inner-token exchange; only when
- *       {@code mfe-adapter.authorization-service.required} is {@code true}.</li>
+ *       {@code mfe-adapter.security.token-exchange.enabled} is {@code true}.</li>
  *   <li><b>oidcProviderWebClient</b> – plain TLS client used to talk to the OIDC Provider
  *       (the OIDC Provider typically terminates at the load balancer); only when
- *       {@code mfe-adapter.session.required} is {@code true}.</li>
+ *       {@code mfe-adapter.security.login.enabled} is {@code true}.</li>
  * </ol>
  *
  * <p>Imported by {@link MfeAdapterAutoConfiguration}.
@@ -60,8 +60,8 @@ public class WebClientConfiguration {
 
     @Bean("authorizationServiceWebClient")
     @ConditionalOnMissingBean(name = "authorizationServiceWebClient")
-    @ConditionalOnProperty(prefix = "mfe-adapter.authorization-service", name = "required",
-            havingValue = "true", matchIfMissing = true)
+    @ConditionalOnProperty(prefix = "mfe-adapter.security.token-exchange", name = "enabled",
+            havingValue = "true")
     public WebClient authorizationServiceWebClient() {
         HttpClient httpClient = buildHttpClient();
         return WebClient.builder()
@@ -72,8 +72,8 @@ public class WebClientConfiguration {
 
     @Bean("oidcProviderWebClient")
     @ConditionalOnMissingBean(name = "oidcProviderWebClient")
-    @ConditionalOnProperty(prefix = "mfe-adapter.session", name = "required",
-            havingValue = "true", matchIfMissing = true)
+    @ConditionalOnProperty(prefix = "mfe-adapter.security.login", name = "enabled",
+            havingValue = "true")
     public WebClient oidcProviderWebClient() {
         return WebClient.builder()
                 .baseUrl(mfeAdapterProperties.getOidcProvider().getIssuerUri())
@@ -85,11 +85,11 @@ public class WebClientConfiguration {
     // -----------------------------------------------------------------
 
     private HttpClient buildHttpClient() {
-        MfeAdapterProperties.Mtls mtls = mfeAdapterProperties.getMtls();
-        if (!mtls.isEnabled()) {
+        boolean mtlsEnabled = mfeAdapterProperties.getSecurity().getMtls().isEnabled();
+        if (!mtlsEnabled) {
             log.warn("mTLS is DISABLED – outbound connections will use plain TLS");
         }
-        return mtls.isEnabled() ? buildMtlsHttpClient(mtls) : HttpClient.create();
+        return mtlsEnabled ? buildMtlsHttpClient(mfeAdapterProperties.getMtls()) : HttpClient.create();
     }
 
     @ExcludeFromJacocoGeneratedCodeCoverage(justification = MTLS_JUSTIFICATION)

@@ -1,12 +1,9 @@
 package com.arc_e_tect.examples.mfeadapter.infrastructure.config;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.DutchToEnglishRequestTransformer;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.EnglishToDutchResponseTransformer;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.RegexRoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidator;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.StandardApiKeyValidator;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,8 +18,9 @@ import tools.jackson.databind.ObjectMapper;
  * <ul>
  *   <li>The {@link RegexRoutingStrategy} for path rewriting</li>
  *   <li>Payload-shaping transformers for Dutch ⇔ English field-name translation</li>
- *   <li>The {@link ApiKeyValidator} bean wired to MFA gateway properties</li>
  * </ul>
+ * The security capabilities are switched on in {@code application-security-mfa.yml};
+ * they need no beans of their own.
  */
 @Configuration
 @Profile("security-mfa")
@@ -46,14 +44,5 @@ public class SecurityMfaConfiguration {
     @Bean
     public EnglishToDutchResponseTransformer englishToDutchResponseTransformer(ObjectMapper objectMapper) {
         return new EnglishToDutchResponseTransformer(objectMapper);
-    }
-
-    /**
-     * Standard header-based {@link ApiKeyValidator} that reads the validated-header
-     * and scope-header names from {@link MfeAdapterProperties}.
-     */
-    @Bean
-    public ApiKeyValidator apiKeyValidator(MfeAdapterProperties mfeAdapterProperties) {
-        return new StandardApiKeyValidator(mfeAdapterProperties);
     }
 }
