@@ -1,18 +1,29 @@
 openapi: 3.1.0
 
 info:
-  title: Family Ties MFA (Micro-Frontend Adapter) API — Route Mapping
+  title: Family Ties MFA (Micro-Frontend Adapter) API — Security
   version: 1.0.0
   description: |
-    REST API exposed by the Micro-Frontend Adapter (MFA) to the Angular MFE.
-    The MFA accepts requests on paths prefixed with the language-segment
-    {@code dutch} inserted after the API version (e.g. {@code /v1/dutch/familyties}).
-    The routing strategy strips that segment before forwarding to the Family Ties
-    microservice, which continues to expose plain {@code /v1/familyties} paths.
-    Dutch field names in MFE requests are translated to English before forwarding,
-    and English response field names are translated back to Dutch.
-    No authentication, session management, or TLS is required in this
-    route-mapping configuration.
+    REST API exposed by the Micro-Frontend Adapter (MFA) to the Angular MFE, in the security example.
+    The MFA accepts requests on paths with the language segment `dutch` after the API version, for example `/v1/dutch/familyties`.
+    It strips that segment, translates Dutch field names to English, and forwards the request to the Family Ties microservice; it translates the answer's field names back to Dutch.
+
+    The MFA secures the proxied operations in two layers:
+
+    * **API-key check**: every proxied request carries the headers the API gateway sets after validating the caller's API key, `X-API-Key-Validated: true` and optionally `X-API-Key-Scope`.
+      Without them the MFA answers `403`.
+      In this example no gateway runs, and the MFE's `apiKeyInterceptor` sets the headers itself.
+    * **Session**: every proxied request carries the `mfa-session` cookie of a valid MFA session.
+      Without it the MFA answers `401`.
+      The MFE gets a session by sending the browser to `GET /auth/login`, which starts the OAuth 2.0 authorization-code flow at the OIDC provider; `GET /auth/callback` creates the session and sets the cookie, and `POST /auth/logout` ends it.
+
+    For every proxied request the MFA swaps the session's user token for an inner token at the Authorization Service, and sends the inner token to the microservice.
+
+    The `/auth` endpoints and `/actuator/health` need neither the API-key headers nor a session.
+    Every error is RFC 9457 problem details (`application/problem+json`).
+  license:
+    name: MIT
+    identifier: MIT
   contact:
     name: Arc-E-Tect
     url: https://arc-e-tect.com
@@ -26,9 +37,19 @@ tags:
     description: Manage persons in the family tree (proxied to MS)
   - name: relationships
     description: Manage relationships between persons (proxied to MS)
+  - name: auth
+    description: Log in and out, and get the MFA session cookie
+  - name: system
+    description: Operational endpoints of the MFA
+
+security:
+  - mfaSession: []
 
 paths:
   /v1/dutch/familyties:
+    parameters:
+      - $ref: '#/components/parameters/ApiKeyValidated'
+      - $ref: '#/components/parameters/ApiKeyScope'
     post:
       tags: [persons]
       operationId: addPerson
@@ -63,6 +84,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '403':
+          description: The API-key headers are missing or not `true` (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
         '409':
           description: Person already exists (the microservice's answer, forwarded)
           content:
@@ -89,6 +116,9 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/dutch/familyties/lastnames/{lastName}:
+    parameters:
+      - $ref: '#/components/parameters/ApiKeyValidated'
+      - $ref: '#/components/parameters/ApiKeyScope'
     get:
       tags: [persons]
       operationId: findByLastName
@@ -127,6 +157,12 @@ paths:
                   $ref: './components/mfa/DutchPersonResponse.yaml'
         '401':
           description: No valid session (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '403':
+          description: The API-key headers are missing or not `true` (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -184,6 +220,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '403':
+          description: The API-key headers are missing or not `true` (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
         '404':
           description: Person not found (the microservice's answer, forwarded)
           content:
@@ -210,6 +252,9 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/dutch/familyties/relationships:
+    parameters:
+      - $ref: '#/components/parameters/ApiKeyValidated'
+      - $ref: '#/components/parameters/ApiKeyScope'
     post:
       tags: [relationships]
       operationId: addRelationship
@@ -235,6 +280,12 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
         '401':
           description: No valid session (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '403':
+          description: The API-key headers are missing or not `true` (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -271,6 +322,9 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/dutch/familyties/relationships/{type}/lastnames/{lastName}:
+    parameters:
+      - $ref: '#/components/parameters/ApiKeyValidated'
+      - $ref: '#/components/parameters/ApiKeyScope'
     get:
       tags: [relationships]
       operationId: findRelations
@@ -305,6 +359,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '403':
+          description: The API-key headers are missing or not `true` (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
         '404':
           description: No relations found (the microservice's answer, forwarded)
           content:
@@ -330,11 +390,141 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
 
+  /auth/login:
+    get:
+      tags: [auth]
+      operationId: login
+      summary: Start the login at the OIDC provider
+      description: |
+        Starts the OAuth 2.0 authorization-code flow: redirects the browser to the OIDC provider's authorization endpoint.
+        The OIDC provider sends the browser back to `/auth/callback`.
+      security: []
+      responses:
+        '302':
+          description: Redirect to the OIDC provider's authorization endpoint
+          headers:
+            Location:
+              description: The authorization endpoint, with the client id, the callback URI and a state
+              schema:
+                type: string
+                format: uri
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
+  /auth/callback:
+    get:
+      tags: [auth]
+      operationId: callback
+      summary: Finish the login and create the MFA session
+      description: |
+        The OIDC provider redirects the browser here with an authorization code.
+        The MFA exchanges the code for the user's token, stores it in a new session, sets the `mfa-session` cookie, and redirects the browser to `/`.
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: true
+          description: The authorization code from the OIDC provider
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          description: The state the OIDC provider returns with the code
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Session created; redirect to the MFE
+          headers:
+            Location:
+              description: Always `/`
+              schema:
+                type: string
+            Set-Cookie:
+              description: The `mfa-session` cookie, with path `/` and a lifetime of 60 minutes
+              schema:
+                type: string
+                example: mfa-session=4b0c6c6e-8a8e-4c55-9b0f-2f2f8a6f1c3d; Max-Age=3600; Path=/
+        '400':
+          description: The `code` parameter is missing (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '502':
+          description: The OIDC provider rejected the code or answered with an unusable body (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The OIDC provider cannot be reached (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: End the MFA session
+      description: |
+        Revokes the session's user token at the OIDC provider, deletes the session, and expires the `mfa-session` cookie.
+        Without a cookie, or with an unknown one, only the cookie is expired.
+      security: []
+      parameters:
+        - name: mfa-session
+          in: cookie
+          required: false
+          description: The session to end
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Session ended
+          headers:
+            Set-Cookie:
+              description: The `mfa-session` cookie, expired
+              schema:
+                type: string
+                example: mfa-session=; Max-Age=0; Path=/
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '502':
+          description: The OIDC provider answered the token revocation with an error (answered by the MFA); the session is kept
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The OIDC provider cannot be reached for the token revocation (answered by the MFA); the session is kept
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
   /actuator/health:
     get:
       tags: [system]
       operationId: health
       summary: Health check endpoint
+      security: []
       responses:
         '200':
           description: Service is healthy
@@ -346,3 +536,34 @@ paths:
                   status:
                     type: string
                     example: UP
+
+components:
+  securitySchemes:
+    mfaSession:
+      type: apiKey
+      in: cookie
+      name: mfa-session
+      description: |
+        The MFA session cookie, set by `GET /auth/callback` and expired by `POST /auth/logout`.
+        It is not `HttpOnly` in this example, so the MFE can see whether a session exists.
+  parameters:
+    ApiKeyValidated:
+      name: X-API-Key-Validated
+      in: header
+      required: true
+      description: |
+        Set by the API gateway after it validated the caller's API key; the MFA requires `true`.
+        In this example no gateway runs, and the MFE's `apiKeyInterceptor` sets it.
+      schema:
+        type: string
+        enum: ['true']
+    ApiKeyScope:
+      name: X-API-Key-Scope
+      in: header
+      required: false
+      description: |
+        The scope the API gateway granted to the API key; `READ` when absent or unknown.
+        The MFA passes it on to its request validators and transformers.
+      schema:
+        type: string
+        enum: [READ, WRITE, AUDIT]
