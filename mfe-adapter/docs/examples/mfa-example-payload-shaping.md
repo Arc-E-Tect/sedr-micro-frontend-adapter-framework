@@ -58,7 +58,7 @@ Both beans are declared in `PayloadShapingConfiguration` and receive the auto-co
 
 ### MS is unchanged
 
-The microservice (MS) module is a verbatim copy of the vanilla-mfa MS.
+The microservice (MS) is the Family Ties microservice in `family-ties/`, as in the vanilla-mfa example.
 Because the MFA transformers ensure the MS always receives and returns English field names, no changes to the MS are required.
 
 ### Derivation guide

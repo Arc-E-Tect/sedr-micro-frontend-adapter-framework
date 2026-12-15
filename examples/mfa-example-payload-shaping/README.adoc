@@ -43,12 +43,13 @@ No MFA framework code was modified; the beans are injected via the SPI.
 
 [source,bash]
 ----
-cd ms
+cd ../../family-ties
 export H2_PASSWORD=""
-./gradlew bootRun
+SERVER_PORT=8081 ./gradlew bootRun
 ----
 
-The MS starts on `http://localhost:8081`.
+The MS is the Family Ties microservice in `family-ties/` at the repository root.
+It starts on `http://localhost:8081`.
 
 === 2. Start the MFA (payload-shaper profile)
 
@@ -102,14 +103,10 @@ docker compose down -v
 
 == Running Tests
 
-=== Microservice (100 % JaCoCo line coverage)
+=== Microservice
 
-[source,bash]
-----
-cd ms
-export H2_PASSWORD=""
-./gradlew check
-----
+The MS is the Family Ties microservice, and its tests run in `family-ties/`.
+See `family-ties/README.md`.
 
 === MFA (100 % JaCoCo line coverage)
 
@@ -175,7 +172,6 @@ mfa-example-payload-shaping/
 ├── docker-compose.yml          # orchestrates MFE + MFA + MS
 ├── docs/
 │   └── derivation-guide.adoc  # step-by-step derivation from vanilla-mfa
-├── ms/                         # Family Ties microservice (unchanged copy)
 ├── mfa/                        # Micro-Frontend Adapter (payload-shaper profile)
 │   └── src/main/java/.../
 │       ├── domain/spi/

@@ -99,12 +99,13 @@ WireMock Authz starts on `http://localhost:8083`.
 
 [source,bash]
 ----
-cd ms
+cd ../../family-ties
 export H2_PASSWORD=""
-./gradlew bootRun
+SERVER_PORT=8081 ./gradlew bootRun
 ----
 
-The MS starts on `http://localhost:8081`.
+The MS is the Family Ties microservice in `family-ties/` at the repository root.
+It starts on `http://localhost:8081`.
 
 === 3. Start the MFA (security-mfa profile)
 
@@ -166,14 +167,14 @@ docker compose down -v
 === Running offline (pre-built artifacts)
 
 Use `docker-compose.prebuilt.yml` when Docker cannot reach external registries or package repositories during the build (e.g., behind a corporate firewall).
-Pre-build the `ms` and `mfa` services locally, then Docker copies the jars instead of running Gradle.
+Pre-build the `ms` and `mfa` jars locally, then Docker copies the jars instead of running Gradle.
 
 [source,bash]
 ----
 cd examples/mfa-example-security
 
-# Build ms
-cd ms  && ./gradlew :app:bootJar -x test --no-daemon && cd ..
+# Build ms (Family Ties)
+(cd ../../family-ties && ./gradlew :app:bootJar -x test --no-daemon)
 
 # Build mfa
 cd mfa && ./gradlew bootJar -x test --no-daemon       && cd ..
@@ -187,14 +188,10 @@ Docker will abort immediately with a `COPY` error if a jar is missing — this i
 
 == Running Tests
 
-=== Microservice (100 % JaCoCo line coverage)
+=== Microservice
 
-[source,bash]
-----
-cd ms
-export H2_PASSWORD=""
-./gradlew check
-----
+The MS is the Family Ties microservice, and its tests run in `family-ties/`.
+See `family-ties/README.md`.
 
 === MFA (100 % JaCoCo line coverage)
 
@@ -299,7 +296,6 @@ Field _values_ are not translated; only JSON key names are renamed.
 ----
 mfa-example-security/
 ├── docker-compose.yml                   # orchestrates MFE + MFA + MS + WireMock IdP + WireMock Authz
-├── ms/                                  # Family Ties microservice (unchanged copy)
 ├── mfa/                                 # Micro-Frontend Adapter (security-mfa profile)
 │   ├── settings.gradle                  # includes ../../../mfe-adapter (composite build)
 │   └── src/main/java/.../

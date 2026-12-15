@@ -2,6 +2,29 @@
 
 A repository with examples of software engineered in the right way.
 
+== Repository Layout
+
+The repository holds one copy of each part of the micro-frontend adapter pattern; the examples use these parts instead of copying them.
+
+`mfe-adapter/`::
+The Micro-Frontend Adapter (MFA) framework, a Spring Boot library with auto-configuration.
+`mfe-adapter/reference-app/` runs the framework with nothing added.
+`mfe-adapter/docs/` holds the framework's guides.
+
+`family-ties/`::
+The Family Ties microservice (MS), a Spring Boot application for managing family members and their relationships.
+
+`blue-needle/`::
+The reference micro-frontend (MFE), an Angular client for Family Ties through the reference MFA.
+
+`examples/`::
+Four examples that each derive an MFA from the framework: `vanilla-mfa`, `mfa-example-payload-shaping`, `mfa-example-route-mapping` and `mfa-example-security`.
+Each example holds its own MFA and MFE.
+Its MFA includes `mfe-adapter/` as a Gradle composite build, and its Docker Compose stack builds the MS from `family-ties/`.
+
+`release/`::
+Scripts used by the release process.
+
 == Security & Hardening
 
 === Pre-Commit Hooks

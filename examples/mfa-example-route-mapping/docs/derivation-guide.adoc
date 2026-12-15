@@ -186,7 +186,7 @@ The MS OpenAPI document (`openapi/ms-api.yaml`) is unchanged.
 
 === Unchanged: Microservice
 
-The MS module is an identical copy of the payload-shaping MS.
+The MS is the Family Ties microservice in `family-ties/` at the repository root, as in the payload-shaping example.
 No changes were required; the routing strategy and transformers together
 ensure the MS always receives requests on the plain `/v1/familyties/…` paths
 and always exchanges English field names.

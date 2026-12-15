@@ -6,7 +6,7 @@
 #
 # Pre-build all artifacts locally before starting the stack:
 #
-#   cd ms  && ./gradlew :app:bootJar -x test --no-daemon && cd ..
+#   (cd ../../family-ties && ./gradlew :app:bootJar -x test --no-daemon)
 #   cd mfa && ./gradlew bootJar -x test --no-daemon       && cd ..
 #   cd mfe && npm ci && npm run build                      && cd ..
 #
@@ -20,12 +20,14 @@ services:
   # ── Microservice (Family Ties) ──────────────────────────────────────────────
   ms:
     build:
-      context: ./ms
+      # The Family Ties microservice from the repository, not a copy
+      context: ../../family-ties
       dockerfile: Dockerfile-prebuilt
     image: payload-shaping-mfa/ms:latest
     environment:
       SPRING_PROFILES_ACTIVE: default
       H2_PASSWORD: ""
+      SERVER_PORT: "8081"
     ports:
       - "8081:8081"
     healthcheck:

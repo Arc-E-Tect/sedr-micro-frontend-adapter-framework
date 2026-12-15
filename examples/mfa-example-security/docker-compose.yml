@@ -23,12 +23,14 @@ services:
   # ── Microservice (Family Ties) ──────────────────────────────────────────────
   ms:
     build:
-      context: ./ms
+      # The Family Ties microservice from the repository, not a copy
+      context: ../../family-ties
       dockerfile: Dockerfile
     image: security-mfa/ms:latest
     environment:
       SPRING_PROFILES_ACTIVE: default
       H2_PASSWORD: ""
+      SERVER_PORT: "8081"
     ports:
       - "8081:8081"
     healthcheck:
