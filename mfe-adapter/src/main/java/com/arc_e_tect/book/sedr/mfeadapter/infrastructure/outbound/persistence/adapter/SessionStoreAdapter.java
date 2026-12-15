@@ -6,7 +6,6 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.persistence.entity.SessionEntity;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.persistence.repository.SpringDataSessionRepository;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -22,7 +21,6 @@ import java.util.Optional;
  * <p>A scheduled task purges expired sessions every 5 minutes to prevent
  * unbounded growth of the H2 store.
  */
-@Component
 @Transactional
 public class SessionStoreAdapter implements SessionStorePort {
 

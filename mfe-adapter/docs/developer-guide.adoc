@@ -9,9 +9,10 @@
 
 == Purpose
 
-This guide explains how to use the MFE Adapter to create a new, production-ready MFE Adapter service.
+This guide explains how to use the MFE Adapter framework to create a new, production-ready MFA.
 It is aimed at backend developers who are comfortable with Spring Boot and Gradle.
-No changes to the template source are required for the common use case; customisation is done entirely through configuration and SPI implementations.
+The framework is a library with Spring Boot auto-configuration: an MFA is a Spring Boot application that depends on it.
+No changes to the framework are required; customisation is done entirely through configuration, SPI implementations and, where needed, beans that replace a default.
 
 == Prerequisites
 
@@ -24,13 +25,28 @@ Before working with this template, ensure the following tools are installed:
 
 == Getting Started
 
-=== Clone the Template
+=== Add the Framework to Your MFA
 
-[source,bash]
+An MFA is a Spring Boot application with the framework as a dependency.
+Inside this repository, an MFA consumes the framework's source through a Gradle composite build, so nothing has to be published first.
+
+.settings.gradle of the MFA
+[source,groovy]
 ----
-git clone <this-repo-url> my-mfe-adapter
-cd my-mfe-adapter/mfe-adapter
+includeBuild('../path/to/mfe-adapter')
 ----
+
+.build.gradle of the MFA
+[source,groovy]
+----
+dependencies {
+    implementation 'com.arctect:mfe-adapter:1.0.0-SNAPSHOT'
+}
+----
+
+The MFA needs nothing more than a `@SpringBootApplication` class and its `application.yml`.
+Its application class must not sit in the framework's package (`com.arc_e_tect.book.sedr.mfeadapter`): the framework's beans come from its auto-configuration, not from component scanning.
+The reference MFA in `reference-app` is the smallest example.
 
 === Generate the Gradle Wrapper Binary
 
@@ -49,19 +65,21 @@ gradle wrapper --gradle-version 9.9.4
 ./gradlew test
 ----
 
-All unit tests should pass out of the box.
-The persistence adapter tests use the `test` Spring profile which activates an in-memory H2 database automatically.
+This runs the framework's tests and those of the reference MFA.
+All tests should pass out of the box.
+The reference MFA's tests use the `test` Spring profile, which activates an in-memory H2 database automatically.
 
-=== Start the Application Locally
+=== Start the Reference MFA Locally
 
+The reference MFA in `reference-app` runs the framework with nothing added.
 Start a local OIDC Provider using Docker Compose (see <<deployment-guide.adoc#local-docker-compose,Deployment Guide — Local Docker Compose>>), then run:
 
 [source,bash]
 ----
-./gradlew bootRun --args='--spring.profiles.active=local'
+./gradlew :reference-app:bootRun --args='--spring.profiles.active=local'
 ----
 
-The MFE Adapter starts on port 8080 with mTLS disabled.
+The reference MFA starts on port 8080 with mTLS disabled.
 The H2 console is available at http://localhost:8080/h2-console.
 
 == Project Structure
@@ -69,15 +87,14 @@ The H2 console is available at http://localhost:8080/h2-console.
 [source]
 ----
 mfe-adapter/
-├── build.gradle                      # Gradle build definition
-├── settings.gradle                   # Project name declaration
+├── build.gradle                      # The framework: a java-library
+├── settings.gradle                   # Project name, includes reference-app
 ├── gradlew                           # Unix Gradle wrapper script
 ├── gradle/wrapper/
 │   └── gradle-wrapper.properties     # Wrapper distribution config
 ├── src/
 │   ├── main/
 │   │   ├── java/com/arc_e_tect/book/sedr/mfeadapter/
-│   │   │   ├── MfeAdapterApplication.java
 │   │   │   ├── domain/
 │   │   │   │   ├── model/            # Pure domain records/classes
 │   │   │   │   ├── port/inbound/     # Use-case interfaces
@@ -87,21 +104,31 @@ mfe-adapter/
 │   │   │   │   ├── exception/        # MfeAdapterException hierarchy
 │   │   │   │   └── service/          # Use-case implementations
 │   │   │   └── infrastructure/
-│   │   │       ├── config/           # Spring config beans & properties
+│   │   │       ├── config/           # Auto-configuration & properties
 │   │   │       ├── inbound/
 │   │   │       │   └── web/          # Controllers, filter, DTOs
 │   │   │       └── outbound/
 │   │   │           ├── http/         # WebClient adapters
 │   │   │           └── persistence/  # JPA entities, repos, adapters
-│   │   └── resources/
-│   │       ├── application.yml       # Default (production) config
-│   │       └── application-local.yml # Local dev overrides
+│   │   └── resources/META-INF/spring/
+│   │       └── org.springframework.boot.autoconfigure.AutoConfiguration.imports
 │   └── test/
-│       ├── java/com/arc_e_tect/book/sedr/mfeadapter/
-│       │   ├── application/service/  # Unit tests for services
-│       │   └── infrastructure/       # Filter & persistence adapter tests
-│       └── resources/
-│           └── application-test.yml  # Test profile config
+│       └── java/com/arc_e_tect/book/sedr/mfeadapter/
+│           ├── application/service/  # Unit tests for services
+│           └── infrastructure/       # Auto-configuration, filter & adapter tests
+├── reference-app/                    # The reference MFA: the framework, nothing added
+│   ├── build.gradle                  # Spring Boot application
+│   └── src/
+│       ├── main/
+│       │   ├── java/com/arc_e_tect/book/sedr/referencemfa/
+│       │   │   └── ReferenceMfaApplication.java
+│       │   └── resources/
+│       │       ├── application.yml       # Default (production) config
+│       │       └── application-local.yml # Local dev overrides
+│       └── test/
+│           ├── java/com/arc_e_tect/book/sedr/referencemfa/  # Context & security tests
+│           └── resources/
+│               └── application-test.yml  # Test profile config
 └── docs/
     ├── design/
     │   ├── architecture.adoc         # Architecture Design Document
@@ -303,11 +330,57 @@ mfe-adapter:
       "/api/v2": "/v2/api"
 ----
 
+== Switching Defaults Off and Replacing Them
+
+The framework's auto-configuration, `MfeAdapterAutoConfiguration`, provides every bean the request pipeline needs.
+Two capabilities can be switched off by property; both are on by default:
+
+[cols="2,3"]
+|===
+|Property |Effect when `false`
+
+|`mfe-adapter.session.required`
+|No session store, no login (`/auth/**`), no OIDC Provider client, no `oidcProviderWebClient`.
+Requests are proxied without a session.
+
+|`mfe-adapter.authorization-service.required`
+|No inner-token exchange and no `authorizationServiceWebClient`.
+Requests are forwarded without an `Authorization` header.
+|===
+
+Every default steps aside for a bean the MFA defines itself:
+
+[cols="2,3"]
+|===
+|Default |Replace it with a bean of
+
+|Request pipeline (`MfeAdapterRequestApplicationService`)
+|type `HandleRequestUseCase`
+
+|Microservice client (`MicroserviceRestClientAdapter`)
+|type `MicroserviceClientPort`
+
+|Session store (`SessionStoreAdapter`, H2 through Spring Data JPA)
+|type `SessionStorePort`
+
+|Login (`AuthenticationApplicationService`, `OidcProviderAdapter`)
+|type `AuthenticateUserUseCase`, `IdentityProviderPort`
+
+|Inner-token exchange (`AuthorizationServiceAdapter`)
+|type `InnerTokenServicePort`
+
+|Outbound HTTP clients
+|type `WebClient` named `microserviceWebClient`, `authorizationServiceWebClient` or `oidcProviderWebClient`
+
+|Security filter chain (`SecurityConfiguration`)
+|type `SecurityFilterChain`
+|===
+
 == Customising the MFE Adapter
 
 All customisation is done by implementing one or more SPI interfaces and registering the implementations as Spring beans.
-The template automatically discovers all beans that implement the SPI interfaces via Spring dependency injection.
-No changes to the template code are required.
+The framework discovers all beans that implement the SPI interfaces via Spring dependency injection.
+No changes to the framework code are required.
 
 === Request Flow With SPI Implementations
 
@@ -540,7 +613,7 @@ The following table lists every supported property.
 
 == Running Tests
 
-Run the full test suite:
+Run the full test suite of the framework and the reference MFA:
 
 [source,bash]
 ----
@@ -557,7 +630,9 @@ open build/reports/jacoco/test/html/index.html
 
 == Adding New Unit Tests
 
-New tests live under `src/test/java/com/arc_e_tect/book/sedr/mfeadapter/` and should be annotated with `@ActiveProfiles("test")` when they need Spring context.
+New framework tests live under `src/test/java/com/arc_e_tect/book/sedr/mfeadapter/`.
+Test the auto-configuration with `WebApplicationContextRunner`, as `MfeAdapterAutoConfigurationTest` does.
+Tests that need a whole running application belong to `reference-app` and are annotated with `@ActiveProfiles("test")`.
 Pure Mockito unit tests (no Spring context) run faster and should be preferred for application service and domain logic testing.
 Use plain Mockito unit tests (`@ExtendWith(MockitoExtension.class)`) for persistence adapter tests — mock the Spring Data repository and use `@InjectMocks` for the adapter.
 `@DataJpaTest` is not available in Spring Boot 4.

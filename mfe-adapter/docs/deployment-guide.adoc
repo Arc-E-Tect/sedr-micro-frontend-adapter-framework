@@ -8,7 +8,8 @@
 
 == Overview
 
-This guide explains how to configure and deploy a MFE Adapter instance built from the MFE Adapter.
+This guide explains how to configure and deploy an MFA built on the MFE Adapter framework.
+The examples use the reference MFA in `mfe-adapter/reference-app`; an MFA of your own is configured and deployed the same way.
 It covers local development, containerisation, and Kubernetes deployment.
 All sensitive values (passwords, secrets) must be supplied via environment variables or a secrets manager — never hard-coded in configuration files.
 
@@ -34,12 +35,12 @@ Wait for the stub to become healthy (the health check polls `/actuator/health`):
 docker compose ps
 ----
 
-Then start the MFE Adapter (see <<developer-guide.adoc#,Developer Guide>>):
+Then start the reference MFA (see <<developer-guide.adoc#,Developer Guide>>):
 
 [source,bash]
 ----
 cd mfe-adapter
-./gradlew bootRun --args='--spring.profiles.active=local'
+./gradlew :reference-app:bootRun --args='--spring.profiles.active=local'
 ----
 
 == Environment Variables
@@ -125,7 +126,7 @@ keytool -import -trustcacerts -alias mfe-adapter-ca \
   -storetype PKCS12 -storepass changeit -noprompt
 ----
 
-Place `keystore.p12` and `truststore.p12` under `src/main/resources/ssl/`.
+Place `keystore.p12` and `truststore.p12` under the MFA's `src/main/resources/ssl/`.
 Reference them in `application.yml`:
 
 [source,yaml]
@@ -231,7 +232,7 @@ When the MFE Adapter runs against the OIDC Provider started via Docker Compose, 
 
 [source,yaml]
 ----
-# In mfe-adapter/src/main/resources/application-local.yml
+# In mfe-adapter/reference-app/src/main/resources/application-local.yml
 mfe-adapter:
   oidc-provider:
     issuer-uri: http://localhost:8090
@@ -286,11 +287,13 @@ Update `spring.jpa.hibernate.ddl-auto` to `validate` and apply the DDL schema in
 
 === Dockerfile
 
+Place a `Dockerfile` in the MFA's project folder, here `mfe-adapter/reference-app`:
+
 [source,dockerfile]
 ----
 FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
-COPY build/libs/mfe-adapter-*.jar app.jar
+COPY build/libs/reference-app-*.jar app.jar
 EXPOSE 8443
 ENTRYPOINT ["java", "-jar", "app.jar"]
 ----
@@ -299,8 +302,8 @@ Build the image:
 
 [source,bash]
 ----
-./gradlew bootJar
-docker build -t my-mfe-adapter:latest .
+./gradlew :reference-app:bootJar
+docker build -t my-mfe-adapter:latest reference-app
 ----
 
 === Running the Container

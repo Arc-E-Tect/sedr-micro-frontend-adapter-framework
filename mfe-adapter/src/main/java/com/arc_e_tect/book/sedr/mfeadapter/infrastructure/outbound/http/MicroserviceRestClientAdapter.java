@@ -12,7 +12,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.List;
@@ -36,7 +35,6 @@ import java.util.Optional;
  * forwarded request as the header configured in
  * {@code mfe-adapter.api-gateway.scope-header}.
  */
-@Component
 public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
 
     private static final Logger log = LoggerFactory.getLogger(MicroserviceRestClientAdapter.class);

@@ -32,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -175,6 +176,29 @@ class MfeAdapterRequestApplicationServiceTest {
         ProxiedResponse result = service.handle(request);
 
         assertThat(new String(result.getBody())).isEqualTo("transformed");
+    }
+
+    @Test
+    @DisplayName("sessions not required: forwards without looking up a session or swapping a token")
+    void handle_sessionsNotRequired_forwardsWithoutSessionLookup() {
+        MfeAdapterProperties properties = new MfeAdapterProperties();
+        properties.getSession().setRequired(false);
+        properties.getAuthorizationService().setRequired(false);
+        service = new MfeAdapterRequestApplicationService(
+                sessionStore, innerTokenService, microserviceClient,
+                properties, List.of(), List.of(), List.of());
+        ProxiedRequest request = ProxiedRequest.builder()
+                .method("GET")
+                .path("/api/items")
+                .sessionId("anonymous")
+                .build();
+        ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
+        when(microserviceClient.forward(request, null)).thenReturn(msResponse);
+
+        ProxiedResponse result = service.handle(request);
+
+        assertThat(result).isSameAs(msResponse);
+        verifyNoInteractions(sessionStore, innerTokenService);
     }
 
     // -----------------------------------------------------------------

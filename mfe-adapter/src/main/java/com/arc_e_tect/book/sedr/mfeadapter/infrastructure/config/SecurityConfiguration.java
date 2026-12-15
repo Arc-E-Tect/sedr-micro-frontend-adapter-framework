@@ -5,8 +5,9 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.dto.ErrorR
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidationFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.SessionAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -38,21 +39,26 @@ import tools.jackson.databind.json.JsonMapper;
  * A request that needs a session and has none gets {@code 401 Unauthorized}
  * with an {@link ErrorResponse} body.
  *
+ * <p>Imported by {@link MfeAdapterAutoConfiguration}.
+ * The chain steps aside when the application defines its own
+ * {@link SecurityFilterChain}; without sessions
+ * ({@code mfe-adapter.session.required=false}) it has no
+ * {@link SessionAuthenticationFilter}.
+ *
  * <p>mTLS is enforced at the server level via {@code server.ssl.client-auth: need}
  * in {@code application.yml}.  This configuration layer handles API-key
  * header validation and session-cookie-based authentication.
  */
-@Configuration
 @EnableWebSecurity
 public class SecurityConfiguration {
 
     private final ApiKeyValidationFilter apiKeyValidationFilter;
-    private final AuthenticateUserUseCase authenticateUserUseCase;
+    private final ObjectProvider<AuthenticateUserUseCase> authenticateUserUseCase;
     private final MfeAdapterProperties mfeAdapterProperties;
     private final JsonMapper jsonMapper;
 
     public SecurityConfiguration(ApiKeyValidationFilter apiKeyValidationFilter,
-                                 AuthenticateUserUseCase authenticateUserUseCase,
+                                 ObjectProvider<AuthenticateUserUseCase> authenticateUserUseCase,
                                  MfeAdapterProperties mfeAdapterProperties,
                                  JsonMapper jsonMapper) {
         this.apiKeyValidationFilter = apiKeyValidationFilter;
@@ -62,10 +68,9 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    @ConditionalOnMissingBean(SecurityFilterChain.class)
+    public SecurityFilterChain mfeAdapterSecurityFilterChain(HttpSecurity http) throws Exception {
         boolean sessionRequired = mfeAdapterProperties.getSession().isRequired();
-        SessionAuthenticationFilter sessionAuthenticationFilter = new SessionAuthenticationFilter(
-                authenticateUserUseCase, mfeAdapterProperties.getSession().getCookieName());
 
         http
                 // The MFA uses its own session cookie – no server-side HttpSession needed.
@@ -98,10 +103,14 @@ public class SecurityConfiguration {
 
                 // Custom filter: reject requests whose API key was not validated by the AG
                 .addFilterBefore(apiKeyValidationFilter,
-                        UsernamePasswordAuthenticationFilter.class)
+                        UsernamePasswordAuthenticationFilter.class);
 
-                // Turn a valid MFA session into an Authentication
-                .addFilterAfter(sessionAuthenticationFilter, ApiKeyValidationFilter.class);
+        // Turn a valid MFA session into an Authentication
+        AuthenticateUserUseCase useCase = authenticateUserUseCase.getIfAvailable();
+        if (useCase != null) {
+            http.addFilterAfter(new SessionAuthenticationFilter(
+                    useCase, mfeAdapterProperties.getSession().getCookieName()), ApiKeyValidationFilter.class);
+        }
 
         return http.build();
     }

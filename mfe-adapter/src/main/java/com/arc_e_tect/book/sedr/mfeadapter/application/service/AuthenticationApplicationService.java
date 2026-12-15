@@ -9,7 +9,6 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -18,7 +17,6 @@ import java.util.UUID;
  * Application service handling the authentication lifecycle:
  * OAuth2 callback, session creation, and logout.
  */
-@Service
 public class AuthenticationApplicationService implements AuthenticateUserUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(AuthenticationApplicationService.class);
