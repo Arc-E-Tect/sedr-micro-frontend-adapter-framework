@@ -1,6 +1,7 @@
 package com.arc_e_tect.examples.mfeadapter.domain.spi;
 
-import com.arc_e_tect.examples.mfeadapter.domain.model.ProxiedRequest;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.examples.mfeadapter.infrastructure.config.RouteMappingProperties;
 
 import java.util.regex.Pattern;

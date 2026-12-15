@@ -1,0 +1,8 @@
+# The build context is the repository root (see docker-compose.yml);
+# only the framework and this MFA are sent to the builder.
+*
+!mfe-adapter/
+!examples/mfa-example-payload-shaping/mfa/
+**/build/
+**/.gradle/
+mfe-adapter/docs/

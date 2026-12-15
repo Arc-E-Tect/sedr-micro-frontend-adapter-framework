@@ -26,9 +26,12 @@ In development, `proxy.conf.json` routes all `/actuator/*` and `/v1/*` requests 
 In Docker, nginx handles the proxying via `nginx.conf`.
 
 `mfa/`::
-Spring Boot 4 pass-through adapter — a copy of `mfe-adapter` with the `vanilla` Spring profile applied.
-Under the vanilla profile all OAuth2, SecService, and session infrastructure is disabled.
+Spring Boot 4 pass-through adapter built on the `mfe-adapter` framework, with the `vanilla` Spring profile applied.
+Under the vanilla profile sessions, login and the SecService token exchange are switched off by configuration.
 Every incoming HTTP request is forwarded verbatim to the downstream microservice.
+
+The framework itself is not in this folder: `mfa/settings.gradle` includes `../../../mfe-adapter` as a Gradle composite build, and the MFA depends on it like on any library.
+The MFA holds only its application class, its configuration and its SPI implementations.
 
 `ms/`::
 Spring Boot 4 microservice — a copy of `family-ties`.
@@ -136,15 +139,14 @@ npm install
 npm test
 ----
 
-== Vanilla Profile — What Is Disabled
+== Vanilla Profile — What Is Switched Off
 
-Under `spring.profiles.active=vanilla` the following beans are excluded:
+Under `spring.profiles.active=vanilla` two properties switch parts of the framework off; no code is needed:
 
-* `OidcProviderAdapter` — no OIDC discovery, no JWT validation
-* `AuthorizationServiceAdapter` — no SecService token swap
-* `AuthenticationApplicationService` / `AuthenticationController` — no login/logout endpoints
-* `WebClientConfiguration` — replaced by `VanillaWebClientConfiguration` (plain HTTP `WebClient`)
-* `VanillaSessionStoreAdapter` — session store returns empty; session validation is bypassed by `mfe-adapter.authorization-service.required=false`
+* `mfe-adapter.session.required=false` — no session store, no login/logout endpoints (`AuthenticationController`), no OIDC Provider client (`OidcProviderAdapter`); requests are proxied without a session
+* `mfe-adapter.authorization-service.required=false` — no SecService token swap (`AuthorizationServiceAdapter`)
+
+With `mfe-adapter.mtls.enabled=false` the framework's `WebClient` for the microservice uses plain HTTP.
 
 == Key Configuration (application-vanilla.yml)
 

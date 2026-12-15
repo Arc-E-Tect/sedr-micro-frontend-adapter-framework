@@ -21,25 +21,8 @@ dependencies {
     // BOM – imports Spring Boot and Spring dependency versions
     implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
 
-    // Web
-    implementation 'org.springframework.boot:spring-boot-starter-web'
-
-    // Security & OAuth2 / OIDC (Identity Provider (IdP) integration)
-    implementation 'org.springframework.boot:spring-boot-starter-security'
-    implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
-
-    // Reactive HTTP client (WebClient) used for outbound calls to MS / SecService / Identity Provider (IdP)
-    implementation 'org.springframework.boot:spring-boot-starter-webflux'
-
-    // Persistence – H2 in-memory store for sessions
-    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-    runtimeOnly 'com.h2database:h2'
-
-    // Validation
-    implementation 'org.springframework.boot:spring-boot-starter-validation'
-
-    // Actuator
-    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    // The MFE Adapter framework, from mfe-adapter through the composite build (settings.gradle)
+    implementation 'com.arctect:mfe-adapter:1.0.0-SNAPSHOT'
 
     // Testing
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -62,30 +45,11 @@ jacocoTestReport {
 
 tasks.named('jacocoTestCoverageVerification') {
     dependsOn(tasks.named('test'))
-    // Exclude auth/mTLS infrastructure not active in the vanilla profile,
-    // plus pure infrastructure (entities, config POJOs, domain models, main class)
+    // The example holds only its own configuration and SPI implementations;
+    // the framework's coverage is gated in mfe-adapter. Only the main class is excluded.
     classDirectories.setFrom(
         fileTree(layout.buildDirectory.dir('classes/java/main')) {
-            // Non-vanilla-profile infrastructure
-            exclude '**/OidcProviderAdapter.class'
-            exclude '**/AuthorizationServiceAdapter.class'
-            exclude '**/AuthenticationApplicationService.class'
-            exclude '**/AuthenticationController.class'
-            exclude '**/WebClientConfiguration.class'
-            // Pure infrastructure with no logic to verify
             exclude '**/MfeAdapterApplication.class'
-            exclude '**/AuthenticationException.class'
-            exclude '**/SessionEntity.class'
-            exclude '**/SessionEntity$*.class'
-            exclude '**/MfeAdapterProperties$OidcProvider.class'
-            exclude '**/MfeAdapterProperties$AuthorizationService.class'
-            exclude '**/MfeAdapterProperties$Mtls.class'
-            exclude '**/MfeAdapterProperties$Session.class'
-            exclude '**/MfeAdapterProperties$ApiGateway.class'
-            // Domain model null-branch guards in builders and pure data containers
-            exclude '**/ProxiedRequest$ProxiedRequestBuilder.class'
-            exclude '**/ProxiedResponse$ProxiedResponseBuilder.class'
-            exclude '**/ValidationResult.class'
         }
     )
     sourceDirectories.setFrom(layout.projectDirectory.dir('src/main/java'))
