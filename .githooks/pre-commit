@@ -6,14 +6,14 @@ cd "$repo_root"
 
 changed_manifests=$(git diff --cached --name-only --diff-filter=ACM | grep -E 'package(-lock)?\.json$' || true)
 changed_workflows=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^\.github/workflows/.*\.ya?ml$' || true)
-staged_keystores=$(git diff --cached --name-only --diff-filter=ACM | grep -Ei '\.\(p12|pfx|jks|ks|keystore|truststore\)$' || true)
+staged_keystores=$(git diff --cached --name-only --diff-filter=ACM | grep -Ei '\.(p12|pfx|jks|ks|keystore|truststore)$' || true)
 bom_hex="efbbbf"
 failed=0
 
 if [[ -n "$staged_keystores" ]]; then
-  printf 'Error: keystore files must not be committed. Remove these from the stage:%s' "\n" >&2
+  printf 'Error: keystore files must not be committed. Remove these from the stage:\n' >&2
   printf '%s\n' "$staged_keystores" >&2
-  printf 'Keep keystores outside of Git (see .gitignore) and restage once removed.%s' "\n" >&2
+  printf 'Keep keystores outside of Git (see .gitignore) and restage once removed.\n' >&2
   exit 1
 fi
 
@@ -46,15 +46,15 @@ if [[ -n "$staged_files" ]]; then
     # are not hardcoded secrets.
     matched_secrets=$(git show ":$file" | grep -E "$secret_pattern" | grep -Ev '(System\.getenv|project\.findProperty|System\.getProperty)' || true)
     if [[ -n "$matched_secrets" ]]; then
-      printf 'Error: Potential secret detected in %s%s' "$file" "\n" >&2
-      printf 'Matched lines:%s' "\n" >&2
+      printf 'Error: Potential secret detected in %s\n' "$file" >&2
+      printf 'Matched lines:\n' >&2
       printf '%s\n' "$matched_secrets" | head -5 >&2
-      printf '%s' "\n" >&2
-      printf 'Secrets must not be committed. Use environment variables or .env files instead.%s' "\n" >&2
-      printf 'If this is a false positive (e.g., documentation), use:%s' "\n" >&2
-      printf '  - Placeholders: password=<your-password> or password=${PASSWORD}%s' "\n" >&2
-      printf '  - Comments: password: # Set this via environment variable%s' "\n" >&2
-      printf '  - Example files: .env.example, config.sample, etc.%s' "\n" >&2
+      printf '\n' >&2
+      printf 'Secrets must not be committed. Use environment variables or .env files instead.\n' >&2
+      printf 'If this is a false positive (e.g., documentation), use:\n' >&2
+      printf '  - Placeholders: password=<your-password> or password=${PASSWORD}\n' >&2
+      printf '  - Comments: password: # Set this via environment variable\n' >&2
+      printf '  - Example files: .env.example, config.sample, etc.\n' >&2
       failed=1
     fi
   done <<< "$staged_files"
@@ -62,9 +62,9 @@ fi
 
 if [[ -n "$changed_workflows" ]]; then
   if ! command -v actionlint >/dev/null 2>&1; then
-    printf 'Error: actionlint is not installed but GitHub workflow files are staged.%s' "\n" >&2
-    printf 'See https://github.com/rhysd/actionlint for installation instructions (for example, on macOS: "brew install actionlint").%s' "\n" >&2
-    printf 'Install actionlint to proceed, or temporarily unstage the workflow files with `git restore --staged .github/workflows/`.%s' "\n" >&2
+    printf 'Error: actionlint is not installed but GitHub workflow files are staged.\n' >&2
+    printf 'See https://github.com/rhysd/actionlint for installation instructions (for example, on macOS: "brew install actionlint").\n' >&2
+    printf 'Install actionlint to proceed, or temporarily unstage the workflow files with `git restore --staged .github/workflows/`.\n' >&2
     exit 1
   fi
 
@@ -103,10 +103,10 @@ if [[ -n "$changed_manifests" ]]; then
     fi
 
     if [[ "$first_bytes" == "$bom_hex" ]]; then
-      printf 'Error: %s contains a UTF-8 BOM (\xef\xbb\xbf) and cannot be committed.%s' "$rel_path" "\n" >&2
-      printf 'Fix options:%s' "\n" >&2
-      printf '  - Strip the BOM: python -c "from pathlib import Path; p=Path(\"%s\"); p.write_bytes(p.read_bytes().lstrip(b\"\\xef\\xbb\\xbf\"))"%s' "$rel_path" "\n" >&2
-      printf '  - Or regenerate the lockfile without BOM (e.g., delete it and rerun npm install).%s' "\n" >&2
+      printf 'Error: %s contains a UTF-8 BOM (\xef\xbb\xbf) and cannot be committed.\n' "$rel_path" >&2
+      printf 'Fix options:\n' >&2
+      printf '  - Strip the BOM: python -c "from pathlib import Path; p=Path(\"%s\"); p.write_bytes(p.read_bytes().lstrip(b\"\\xef\\xbb\\xbf\"))"\n' "$rel_path" >&2
+      printf '  - Or regenerate the lockfile without BOM (e.g., delete it and rerun npm install).\n' >&2
       failed=1
     fi
 
