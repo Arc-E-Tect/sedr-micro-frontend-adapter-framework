@@ -1,4 +1,5 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RelationshipsService, PersonResponse } from './relationships.service';
 
@@ -78,7 +79,14 @@ export class RelationshipsComponent implements OnInit {
     this.service
       .findRelations(this.findForm.soort.trim(), this.findForm.achternaam.trim())
       .then(r => { this.findResults.set(r); this.findDone.set(true); })
-      .catch(err => this.findError.set(err?.error?.message ?? err?.message ?? 'No relations found'))
+      .catch(err => {
+        // Family Ties answers 404 when no relations are found: that is an empty result, not a failure.
+        if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.findDone.set(true);
+        } else {
+          this.findError.set(err?.error?.message ?? err?.message ?? 'Failed to find relations');
+        }
+      })
       .finally(() => this.findLoading.set(false));
   }
 }
