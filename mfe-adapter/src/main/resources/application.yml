@@ -21,21 +21,6 @@ spring:
     console:
       enabled: false   # Enable only in the local profile (application-local.yml)
 
-  # ── Security / OAuth2 ─────────────────────────────────────────────────────
-  security:
-    oauth2:
-      client:
-        registration:
-          oidc-provider:
-            client-id: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID}
-            client-secret: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET}
-            authorization-grant-type: authorization_code
-            redirect-uri: "{baseUrl}/auth/callback"
-            scope: openid,profile,email
-        provider:
-          oidc-provider:
-            issuer-uri: ${MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI}
-
 # ── Server / SSL ─────────────────────────────────────────────────────────────
 server:
   port: 8443

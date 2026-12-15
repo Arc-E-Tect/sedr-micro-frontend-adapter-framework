@@ -214,7 +214,7 @@ It adapts the domain ports to concrete technologies.
 
 .Configuration
 * `MfeAdapterProperties` — type-safe `@ConfigurationProperties` aggregating all `mfe-adapter.*` YAML properties.
-* `SecurityConfiguration` — Spring Security filter chain (stateless, API-key filter before authentication).
+* `SecurityConfiguration` — Spring Security filter chain: stateless, the API-key filter, then `SessionAuthenticationFilter`; a session is required for everything except `/auth/**`, health and info, and error dispatches; 401 without one.
 * `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS, Authorization Service, OIDC Provider).
 
 For a detailed component view, see <<fig-c4-component>>.
@@ -249,6 +249,11 @@ A custom `ApiKeyValidator` implementation can replace or extend this behaviour w
 After a successful OAuth2 login, the MFE Adapter creates a `Session` domain object containing the OIDC user token.
 The session is stored in H2 (or a distributed cache in production) and a short, random, opaque session identifier is issued to the MFE as an `HttpOnly`, `Secure`, `SameSite=Strict` cookie.
 The cookie never carries the actual token, which remains server-side only.
+
+On every request, `SessionAuthenticationFilter` in the Spring Security filter chain looks up the session named by the cookie and, when it exists and hasn't expired, turns it into an `Authentication` with the session's subject as principal.
+The authorization rules then require that `Authentication` for every request except `/auth/**` (login, callback, logout), `/actuator/health`, `/actuator/info` and error dispatches.
+A request without a valid session gets HTTP 401 with an `ErrorResponse` body.
+Setting `mfe-adapter.session.required=false` lets requests without a session through; they are proxied as `anonymous`.
 
 === Inner Token
 
