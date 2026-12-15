@@ -15,16 +15,45 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MfeAdapterPropertiesSupplementTest {
 
     // -----------------------------------------------------------------
-    // Session
+    // Security capabilities
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("Session – required flag defaults to true and can be set")
-    void session_requiredFlag() {
-        MfeAdapterProperties.Session session = new MfeAdapterProperties.Session();
-        assertThat(session.isRequired()).isTrue();
-        session.setRequired(false);
-        assertThat(session.isRequired()).isFalse();
+    @DisplayName("Security – every capability is off by default")
+    void security_everyCapabilityOffByDefault() {
+        MfeAdapterProperties.Security security = new MfeAdapterProperties().getSecurity();
+
+        assertThat(security.getLogin().isEnabled()).isFalse();
+        assertThat(security.getSession().isEnabled()).isFalse();
+        assertThat(security.getTokenExchange().isEnabled()).isFalse();
+        assertThat(security.getTokenRelay().isEnabled()).isFalse();
+        assertThat(security.getGatewayTrust().isEnabled()).isFalse();
+        assertThat(security.getMtls().isEnabled()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Security – every capability can be switched on")
+    void security_everyCapabilityCanBeSwitchedOn() {
+        MfeAdapterProperties.Security security = new MfeAdapterProperties.Security();
+        security.setLogin(enabled());
+        security.setSession(enabled());
+        security.setTokenExchange(enabled());
+        security.setTokenRelay(enabled());
+        security.setGatewayTrust(enabled());
+        security.setMtls(enabled());
+
+        assertThat(security.getLogin().isEnabled()).isTrue();
+        assertThat(security.getSession().isEnabled()).isTrue();
+        assertThat(security.getTokenExchange().isEnabled()).isTrue();
+        assertThat(security.getTokenRelay().isEnabled()).isTrue();
+        assertThat(security.getGatewayTrust().isEnabled()).isTrue();
+        assertThat(security.getMtls().isEnabled()).isTrue();
+    }
+
+    private static MfeAdapterProperties.Capability enabled() {
+        MfeAdapterProperties.Capability capability = new MfeAdapterProperties.Capability();
+        capability.setEnabled(true);
+        return capability;
     }
 
     @Test
@@ -71,15 +100,12 @@ class MfeAdapterPropertiesSupplementTest {
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("AuthorizationService – required flag can be set to false")
-    void authorizationService_requiredFlag() {
+    @DisplayName("AuthorizationService – all fields can be set and retrieved")
+    void authorizationService_settersGetters() {
         MfeAdapterProperties.AuthorizationService auth = new MfeAdapterProperties.AuthorizationService();
-        assertThat(auth.isRequired()).isTrue();
-        auth.setRequired(false);
         auth.setBaseUrl("http://secservice.example.com");
         auth.setTokenSwapPath("/swap");
 
-        assertThat(auth.isRequired()).isFalse();
         assertThat(auth.getBaseUrl()).isEqualTo("http://secservice.example.com");
         assertThat(auth.getTokenSwapPath()).isEqualTo("/swap");
     }
@@ -136,7 +162,6 @@ class MfeAdapterPropertiesSupplementTest {
     @DisplayName("Mtls – all fields can be set and retrieved")
     void mtls_settersGetters() {
         MfeAdapterProperties.Mtls mtls = new MfeAdapterProperties.Mtls();
-        mtls.setEnabled(true);
         mtls.setKeyStore("classpath:ssl/ks.p12");
         mtls.setKeyStorePassword("ks-pass");
         mtls.setKeyStoreType("JKS");
@@ -144,7 +169,6 @@ class MfeAdapterPropertiesSupplementTest {
         mtls.setTrustStorePassword("ts-pass");
         mtls.setTrustStoreType("JKS");
 
-        assertThat(mtls.isEnabled()).isTrue();
         assertThat(mtls.getKeyStore()).isEqualTo("classpath:ssl/ks.p12");
         assertThat(mtls.getKeyStorePassword()).isEqualTo("ks-pass");
         assertThat(mtls.getKeyStoreType()).isEqualTo("JKS");
@@ -169,6 +193,7 @@ class MfeAdapterPropertiesSupplementTest {
         p.setVersioning(new MfeAdapterProperties.Versioning());
         p.setRouting(new MfeAdapterProperties.Routing());
         p.setMtls(new MfeAdapterProperties.Mtls());
+        p.setSecurity(new MfeAdapterProperties.Security());
 
         assertThat(p.getSession()).isNotNull();
         assertThat(p.getApiGateway()).isNotNull();
@@ -178,5 +203,6 @@ class MfeAdapterPropertiesSupplementTest {
         assertThat(p.getVersioning()).isNotNull();
         assertThat(p.getRouting()).isNotNull();
         assertThat(p.getMtls()).isNotNull();
+        assertThat(p.getSecurity()).isNotNull();
     }
 }

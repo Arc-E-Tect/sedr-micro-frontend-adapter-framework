@@ -28,11 +28,7 @@ spring:
 
 mfe-adapter:
   session:
-    required: false
     secure: false
-
-  authorization-service:
-    required: false
 
   microservice:
     base-url: http://localhost:8081
@@ -44,5 +40,6 @@ route-mapping:
     path-pattern: "^(/v\\d+)/dutch(/.+)$"
     path-replacement: "$1$2"
 
-  mtls:
-    enabled: false
+  security:
+    mtls:
+      enabled: false

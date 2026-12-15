@@ -13,10 +13,11 @@
 #   3. Authorization Service token swap (user token → inner token with RBAC/ABAC claims)
 #   4. API-key validation via forwarded gateway headers (X-API-Key-Validated, X-API-Key-Scope)
 #
-# Differences from route-mapping profile:
-#   - session.required: true  (creates a real session, activates OidcProviderAdapter and AuthenticationController)
-#   - authorization-service.required: true  (activates AuthorizationServiceAdapter)
-#   - mTLS disabled (plain HTTP to keep topology simple)
+# Differences from route-mapping profile, in mfe-adapter.security:
+#   - login and session on (OidcProviderAdapter, AuthenticationController and the session store)
+#   - token-exchange and token-relay on (AuthorizationServiceAdapter; the inner token reaches the microservice)
+#   - gateway-trust on (the gateway headers are checked)
+#   - mTLS off (plain HTTP to keep topology simple)
 
 server:
   port: 8080
@@ -44,8 +45,21 @@ spring:
           issuer-uri: ~
 
 mfe-adapter:
+  security:
+    login:
+      enabled: true
+    session:
+      enabled: true
+    token-exchange:
+      enabled: true
+    token-relay:
+      enabled: true
+    gateway-trust:
+      enabled: true
+    mtls:
+      enabled: false
+
   session:
-    required: true
     cookie-name: mfa-session
     ttl-minutes: 60
     http-only: false   # Deliberate: Angular reads document.cookie to check session presence
@@ -53,7 +67,6 @@ mfe-adapter:
     same-site: Lax
 
   authorization-service:
-    required: true
     base-url: http://wiremock-authz:8080
     token-swap-path: /authz/token/swap
 
@@ -72,9 +85,6 @@ mfe-adapter:
     validated-header: X-API-Key-Validated
     validated-value: "true"
     scope-header: X-API-Key-Scope
-
-  mtls:
-    enabled: false
 
 security-mfa:
   routing:

@@ -157,51 +157,42 @@ plantuml::design/diagrams/sequence-simple-forwarding.puml[format=svg,opts=inline
 
 When a request arrives from the MFE the following steps occur in order:
 
-. *API key check* — `ApiKeyValidationFilter` delegates to an injected `ApiKeyValidator` bean.
-If no `ApiKeyValidator` bean is declared the filter is a no-op and all requests pass through.
-When `StandardApiKeyValidator` is configured it rejects any request that does not carry the `X-API-Key-Validated: true` header (or whichever header and value are configured under `mfe-adapter.api-gateway.*`), returning HTTP 403 with problem details; see <<_error_handling>>.
-`/actuator/health`, `/actuator/info` and the login endpoints (`/auth/**`) are exempt: the browser reaches the login endpoints through redirects, which carry no API-key header.
-See <<_api_key_validation>> for how to enable this layer.
-. *Session authentication* — `SessionAuthenticationFilter`, in the Spring Security filter chain, reads the session cookie, looks up the session record in H2, and turns a valid session into an `Authentication`.
-  When `mfe-adapter.session.required=true` (the default) and the cookie is missing, unknown or expired, the security chain answers HTTP 401 with problem details before the request reaches the proxy.
-  With `mfe-adapter.session.required=false` a request without a session is proxied as `anonymous`.
-  `/auth/**`, `/actuator/health` and `/actuator/info` never need a session.
+. *Gateway trust* — With `mfe-adapter.security.gateway-trust.enabled=true`, `GatewayTrustFilter` asks the `GatewayTrustVerifier` whether the request comes through the API Gateway.
+  The default, `HeaderGatewayTrustVerifier`, rejects any request that does not carry the `X-API-Key-Validated: true` header (or whichever header and value are configured under `mfe-adapter.api-gateway.*`), returning HTTP 403 with problem details; see <<_error_handling>>.
+  `/actuator/health` and `/actuator/info` are exempt, and so are the login endpoints (`/auth/**`) when login is on: the browser reaches them through redirects, which carry no proof of the gateway.
+  See <<_api_key_validation>>.
+. *Session authentication* — With `mfe-adapter.security.session.enabled=true`, `SessionAuthenticationFilter`, in the Spring Security filter chain, reads the session cookie, looks up the session in the session store, and turns a valid session into an `Authentication`.
+  When the cookie is missing, unknown or expired, the security chain answers HTTP 401 with problem details before the request reaches the proxy.
+  With sessions off, a request without a session is proxied as `anonymous`.
+  `/actuator/health` and `/actuator/info` never need a session, and neither does `/auth/**` when login is on.
 . *Session resolution* — The stored user token of the session is retrieved for the token exchange.
-. *Inner token exchange* — When `mfe-adapter.authorization-service.required=true` (the default), the user token is sent to the Authorization Service at `mfe-adapter.authorization-service.base-url` + `mfe-adapter.authorization-service.token-swap-path`.
+. *Inner token exchange* — With `mfe-adapter.security.token-exchange.enabled=true`, the user token is sent to the Authorization Service at `mfe-adapter.authorization-service.base-url` + `mfe-adapter.authorization-service.token-swap-path`.
   The Authorization Service returns a short-lived inner token scoped to the target microservice.
-  Set `mfe-adapter.authorization-service.required=false` to skip this step and run in pure session-authenticated proxy mode.
-. *Forwarding* — The original request headers, query string, and body are forwarded to the microservice at `mfe-adapter.microservice.base-url`, with the `Authorization` header replaced by the inner token.
+. *Forwarding* — The original request headers, query string, and body are forwarded to the microservice at `mfe-adapter.microservice.base-url`; the inbound `Authorization` header is not.
+  With `mfe-adapter.security.token-relay.enabled=true`, the inner token is added as a Bearer token.
   The microservice response (status, headers, body) is returned to the MFE as-is, whatever its status: a `404` or `409` of the microservice reaches the MFE as `404` or `409`, with the microservice's body.
   See <<_error_handling>> for the answers the MFA gives itself.
 
+Each security step runs only when its capability is switched on; see <<_security_capabilities>>.
 Because no `RequestValidator`, `RequestTransformer`, or `ResponseTransformer` beans are registered, the pipeline performs no additional validation or rewriting.
 
 === Required Configuration
 
-Set the following properties (via environment variables in production, or `application-local.yml` for local development):
+Set the following property (via an environment variable in production, or `application-local.yml` for local development):
 
 [source,yaml]
 ----
 mfe-adapter:
-  oidc-provider:
-    issuer-uri: ${MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI}
-    realm: ${MFE_ADAPTER_OIDC_PROVIDER_REALM}
-    client-id: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID}
-    client-secret: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET}
-
-  authorization-service:
-    base-url: ${MFE_ADAPTER_AUTHZ_BASE_URL}
-    # token-swap-path defaults to /token/swap
-
   microservice:
     base-url: ${MFE_ADAPTER_MS_BASE_URL}
     # context-path defaults to /api
 ----
 
 No SPI beans need to be defined.
-The default behaviour of `MfeAdapterRequestApplicationService` is to forward the request unchanged once the token exchange completes.
+The default behaviour of `MfeAdapterRequestApplicationService` is to forward the request unchanged.
 
-NOTE: The six properties above (OIDC Provider, Authorization Service, and microservice coordinates) are the *only* changes needed to put the MFE Adapter into production in simple-forwarding mode.
+The security capabilities are off until you switch them on, each with the settings it needs; see <<_security_capabilities>>.
+A production MFA switches on at least gateway trust, sessions and login, and mTLS.
 There is no application code to write.
 
 === Verifying the Setup
@@ -216,37 +207,32 @@ curl -v \
   http://localhost:8080/api/your-endpoint
 ----
 
-A successful response from the microservice confirms that all three steps (API key check, session resolution, inner token exchange) completed successfully.
+A successful response from the microservice confirms that the steps of the capabilities you switched on (gateway trust, session resolution, inner token exchange) completed successfully.
 
 [[_api_key_validation]]
-=== Enabling API-Key Validation
+=== Enabling Gateway Trust
 
-By default `ApiKeyValidationFilter` is a no-op: no `ApiKeyValidator` bean is registered and all requests pass through without inspection.
-To activate the standard AG header check, declare `StandardApiKeyValidator` as a Spring bean in your application configuration:
-
-[source,java]
-----
-@Bean
-public ApiKeyValidator apiKeyValidator(MfeAdapterProperties properties) {
-    return new StandardApiKeyValidator(properties);
-}
-----
-
-The two properties that control which header and value the `StandardApiKeyValidator` inspects are:
+Gateway trust is off by default: every request passes without proof that it came through the API Gateway (AG).
+Switch it on, and the `GatewayTrustFilter` rejects every request that the `GatewayTrustVerifier` does not trust:
 
 [source,yaml]
 ----
 mfe-adapter:
+  security:
+    gateway-trust:
+      enabled: true
   api-gateway:
     validated-header: X-API-Key-Validated   # header set by the AG
     validated-value:  "true"                 # expected value
 ----
 
-You can supply a completely custom implementation by declaring any bean that implements `ApiKeyValidator`.
+The default verifier, `HeaderGatewayTrustVerifier`, checks the header that the AG sets after it has validated the API key.
+That header proves where a request came from only when nothing but the AG can reach the MFA.
+To use another proof, declare a bean that implements `GatewayTrustVerifier`; see <<_plugging_in_an_alternative>>.
 
 === Enabling API-Key Scope Forwarding
 
-When `StandardApiKeyValidator` (or any custom `ApiKeyValidator`) is active and returns a scope, the MFA can forward the resolved scope to the microservice.
+When gateway trust is on, the `GatewayTrustVerifier` returns the granted scope, and the MFA can forward it to the microservice.
 Scope forwarding is enabled by default (`mfe-adapter.api-gateway.forward-scope=true`).
 
 [source,yaml]
@@ -343,24 +329,135 @@ A strategy can therefore never send a request to a host other than the microserv
 
 The MFA doesn't forward the inbound `Host` and `Content-Length` headers: the outbound request sets its own.
 
-== Switching Defaults Off and Replacing Them
+[[_security_capabilities]]
+== Security Capabilities
+
+The framework's security is built in, opt-in and pluggable.
+Each capability has one switch under `mfe-adapter.security`, is off unless switched on, and, except mTLS, has an auto-configuration of its own.
+Its defaults step aside for a bean of the same type that the MFA declares.
+
+[cols="2,3,2,3"]
+|===
+|Switch (`mfe-adapter.security.…`) |What it provides |Requires |Plug point
+
+|`login.enabled`
+|The OIDC Provider client (`OidcProviderAdapter`, `oidcProviderWebClient`), the login use case and the `/auth/**` endpoints (login, callback, logout).
+`/auth/**` is public.
+|`session`
+|`IdentityProviderPort`, `AuthenticateUserUseCase`
+
+|`session.enabled`
+|The session store (`SessionStoreAdapter`, H2 through Spring Data JPA).
+Every proxied request needs a valid session, or gets `401`.
+|—
+|`SessionStorePort`
+
+|`token-exchange.enabled`
+|The exchange of the session's user token for an inner token at the Authorization Service (`AuthorizationServiceAdapter`, `authorizationServiceWebClient`).
+|`session`
+|`InnerTokenServicePort`
+
+|`token-relay.enabled`
+|The inner token sent to the microservice as a Bearer token (`BearerTokenRelay`, RFC 6750).
+Without it the microservice receives no token.
+|`token-exchange`
+|`TokenRelay`
+
+|`gateway-trust.enabled`
+|The `GatewayTrustFilter` with the header check (`HeaderGatewayTrustVerifier`); see <<_api_key_validation>>.
+|—
+|`GatewayTrustVerifier`
+
+|`mtls.enabled`
+|mTLS on the framework's outbound clients, with the stores under `mfe-adapter.mtls`.
+|—
+|The `WebClient` beans, by name
+|===
+
+=== Switching a Capability On
+
+Switch on the capabilities the MFA needs, and give each the settings it uses:
+
+[source,yaml]
+----
+mfe-adapter:
+  security:
+    login:
+      enabled: true
+    session:
+      enabled: true
+    token-exchange:
+      enabled: true
+    token-relay:
+      enabled: true
+    gateway-trust:
+      enabled: true
+    mtls:
+      enabled: true
+----
+
+A capability whose prerequisite is off stops the MFA at startup, with a message that names the missing switch, for example:
+
+----
+Property mfe-adapter.security.login.enabled with value 'true' is invalid: it requires mfe-adapter.security.session.enabled=true
+----
+
+With login off, `/auth/**` is an ordinary path to the microservice: it needs a session when sessions are on, and gateway trust when that is on.
+
+[[_plugging_in_an_alternative]]
+=== Plugging In an Alternative
+
+Declare a bean of the plug point's type, and the capability uses it instead of its default.
+The switch still decides whether the capability is on.
+
+An MFA behind a gateway that signs its requests, for example, replaces the header check:
+
+[source,java]
+----
+@Bean
+GatewayTrustVerifier signedGatewayTrustVerifier(SignatureChecker signatures) {
+    return request -> signatures.isSignedByGateway(request)
+            ? Optional.of(ApiKeyScope.READ)
+            : Optional.empty();
+}
+----
+
+A microservice that expects the inner token in a header of its own replaces the Bearer token:
+
+[source,java]
+----
+@Bean
+TokenRelay innerTokenHeaderRelay() {
+    return (headers, innerToken) -> headers.set("X-Inner-Token", innerToken.tokenValue());
+}
+----
+
+The framework's ports are kept where Spring has no plug point of its own.
+Where Spring has one, the capability is moving to it, and that becomes the plug point:
+
+* login: Spring Security's OAuth 2.0 client (`ClientRegistrationRepository`, `OAuth2UserService`) instead of `IdentityProviderPort`;
+* session: Spring Session's `SessionRepository` instead of `SessionStorePort`;
+* mTLS: Spring Boot SSL bundles.
+
+`InnerTokenServicePort`, `TokenRelay` and `GatewayTrustVerifier` stay.
+
+=== Leaving Out a Capability's Auto-Configuration
+
+Each capability's auto-configuration can be excluded on its own, for an MFA that configures the capability entirely itself:
+
+[source,yaml]
+----
+spring:
+  autoconfigure:
+    exclude:
+      - com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.LoginAutoConfiguration
+----
+
+The auto-configurations are `LoginAutoConfiguration`, `SessionAutoConfiguration`, `TokenExchangeAutoConfiguration`, `TokenRelayAutoConfiguration` and `GatewayTrustAutoConfiguration`, in `com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security`.
+
+== Replacing Other Defaults
 
 The framework's auto-configuration, `MfeAdapterAutoConfiguration`, provides every bean the request pipeline needs.
-Two capabilities can be switched off by property; both are on by default:
-
-[cols="2,3"]
-|===
-|Property |Effect when `false`
-
-|`mfe-adapter.session.required`
-|No session store, no login (`/auth/**`), no OIDC Provider client, no `oidcProviderWebClient`.
-Requests are proxied without a session.
-
-|`mfe-adapter.authorization-service.required`
-|No inner-token exchange and no `authorizationServiceWebClient`.
-Requests are forwarded without an `Authorization` header.
-|===
-
 Every default steps aside for a bean the MFA defines itself:
 
 [cols="2,3"]
@@ -373,21 +470,14 @@ Every default steps aside for a bean the MFA defines itself:
 |Microservice client (`MicroserviceRestClientAdapter`)
 |type `MicroserviceClientPort`
 
-|Session store (`SessionStoreAdapter`, H2 through Spring Data JPA)
-|type `SessionStorePort`
-
-|Login (`AuthenticationApplicationService`, `OidcProviderAdapter`)
-|type `AuthenticateUserUseCase`, `IdentityProviderPort`
-
-|Inner-token exchange (`AuthorizationServiceAdapter`)
-|type `InnerTokenServicePort`
-
 |Outbound HTTP clients
 |type `WebClient` named `microserviceWebClient`, `authorizationServiceWebClient` or `oidcProviderWebClient`
 
 |Security filter chain (`SecurityConfiguration`)
 |type `SecurityFilterChain`
 |===
+
+The defaults of the security capabilities are listed in <<_security_capabilities>>.
 
 == Customising the MFE Adapter
 
@@ -548,11 +638,11 @@ The microservices in this repository answer their errors in the same format, so 
 
 |`401`
 |`A valid session is required`, or the reason the session is not valid
-|The request has no valid session, while `mfe-adapter.session.required=true`.
+|The request has no valid session, while sessions are on (`mfe-adapter.security.session.enabled=true`).
 
 |`403`
 |`API key validation required`
-|The API key check rejected the request; see <<_api_key_validation>>.
+|Gateway trust is on and the `GatewayTrustVerifier` did not trust the request; see <<_api_key_validation>>.
 
 |`422`
 |`The request is not valid`; `errors` holds a `detail` per validation error
@@ -661,11 +751,6 @@ The following table lists every supported property.
 | `/token/swap`
 | Path of the token-swap endpoint relative to `mfe-adapter.authorization-service.base-url`.
 
-| `mfe-adapter.authorization-service.required`
-| `true`
-| When `true` (the default), the SecService token-swap step is performed for every proxied request.
-  Set to `false` to skip inner-token acquisition and run in pure session-authenticated proxy mode.
-
 | `mfe-adapter.microservice.base-url`
 | —
 | Base URL of the target microservice.
@@ -686,9 +771,30 @@ The following table lists every supported property.
 | _(empty)_
 | Ordered map of source-prefix → target-prefix entries used by `PathMappingRoutingStrategy`.
 
-| `mfe-adapter.mtls.enabled`
+| `mfe-adapter.security.login.enabled`
 | `false`
-| Enable mTLS for outbound `WebClient` connections.
+| Login through the OIDC Provider and the `/auth/**` endpoints; requires `session`.
+  See <<_security_capabilities>>.
+
+| `mfe-adapter.security.session.enabled`
+| `false`
+| Sessions: every proxied request needs a valid session.
+
+| `mfe-adapter.security.token-exchange.enabled`
+| `false`
+| The exchange of the user token for an inner token at the Authorization Service; requires `session`.
+
+| `mfe-adapter.security.token-relay.enabled`
+| `false`
+| The inner token sent to the microservice as a Bearer token; requires `token-exchange`.
+
+| `mfe-adapter.security.gateway-trust.enabled`
+| `false`
+| Every request must prove that it comes through the API Gateway, or it gets `403`.
+
+| `mfe-adapter.security.mtls.enabled`
+| `false`
+| mTLS for outbound `WebClient` connections.
   Set to `true` in production and supply keystore/truststore paths.
 
 | `mfe-adapter.mtls.key-store`

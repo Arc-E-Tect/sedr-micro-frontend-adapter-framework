@@ -82,7 +82,7 @@ docker compose -f ../family-ties/docker-compose.yml up -d --build app postgres
 
 # 3. Start the reference MFA on http://localhost:8091, without login or token exchange
 ../mfe-adapter/gradlew -p ../mfe-adapter :reference-app:bootRun \
-  --args='--spring.profiles.active=local --server.port=8091 --mfe-adapter.microservice.base-url=http://localhost:8080 --mfe-adapter.session.required=false --mfe-adapter.authorization-service.required=false'
+  --args='--spring.profiles.active=local --server.port=8091 --mfe-adapter.microservice.base-url=http://localhost:8080 --mfe-adapter.security.login.enabled=false --mfe-adapter.security.session.enabled=false --mfe-adapter.security.token-exchange.enabled=false --mfe-adapter.security.token-relay.enabled=false'
 
 # 4. Start the Angular dev server against the MFA
 npm run start:real

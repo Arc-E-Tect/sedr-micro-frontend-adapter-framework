@@ -18,8 +18,9 @@ mfe-adapter:
   session:
     secure: false   # Allow plain HTTP cookies in local dev
 
-  mtls:
-    enabled: false
+  security:
+    mtls:
+      enabled: false
 
   oidc-provider:
     issuer-uri: http://localhost:8082/realms/mfa

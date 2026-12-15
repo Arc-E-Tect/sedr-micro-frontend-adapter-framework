@@ -18,59 +18,21 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-@DisplayName("ApiKeyValidationFilter")
-class ApiKeyValidationFilterTest {
+@DisplayName("GatewayTrustFilter")
+class GatewayTrustFilterTest {
 
     // -----------------------------------------------------------------
-    // Filter with no validator configured (default / no-op)
-    // -----------------------------------------------------------------
-
-    @Nested
-    @DisplayName("when no ApiKeyValidator is configured")
-    class NoValidator {
-
-        private final ApiKeyValidationFilter filter =
-                new ApiKeyValidationFilter(Optional.empty());
-
-        @Test
-        @DisplayName("any request passes through without inspection")
-        void doFilter_noValidator_alwaysPassesThrough() throws Exception {
-            FilterChain chain = mock(FilterChain.class);
-            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
-            // deliberately no validation header
-            MockHttpServletResponse response = new MockHttpServletResponse();
-
-            filter.doFilterInternal(request, response, chain);
-
-            verify(chain).doFilter(request, response);
-            assertThat(response.getStatus()).isEqualTo(200);
-        }
-
-        @Test
-        @DisplayName("no scope attribute is set when validator is absent")
-        void doFilter_noValidator_noScopeAttribute() throws Exception {
-            FilterChain chain = mock(FilterChain.class);
-            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
-            MockHttpServletResponse response = new MockHttpServletResponse();
-
-            filter.doFilterInternal(request, response, chain);
-
-            assertThat(request.getAttribute(ApiKeyValidationFilter.SCOPE_ATTRIBUTE)).isNull();
-        }
-    }
-
-    // -----------------------------------------------------------------
-    // Filter with StandardApiKeyValidator configured
+    // The default verifier: the header check
     // -----------------------------------------------------------------
 
     @Nested
-    @DisplayName("when StandardApiKeyValidator is configured")
-    class WithStandardValidator {
+    @DisplayName("with the default HeaderGatewayTrustVerifier")
+    class WithHeaderVerifier {
 
         private final MfeAdapterProperties properties = new MfeAdapterProperties();
         // Defaults: header = "X-API-Key-Validated", value = "true"
-        private final ApiKeyValidationFilter filter =
-                new ApiKeyValidationFilter(Optional.of(new StandardApiKeyValidator(properties)));
+        private final GatewayTrustFilter filter =
+                new GatewayTrustFilter(new HeaderGatewayTrustVerifier(properties), false);
 
         @Test
         @DisplayName("request with valid header → passes through filter chain")
@@ -97,7 +59,7 @@ class ApiKeyValidationFilterTest {
 
             filter.doFilterInternal(request, response, chain);
 
-            assertThat(request.getAttribute(ApiKeyValidationFilter.SCOPE_ATTRIBUTE))
+            assertThat(request.getAttribute(GatewayTrustFilter.SCOPE_ATTRIBUTE))
                     .isEqualTo(ApiKeyScope.READ);
         }
 
@@ -112,7 +74,7 @@ class ApiKeyValidationFilterTest {
 
             filter.doFilterInternal(request, response, chain);
 
-            assertThat(request.getAttribute(ApiKeyValidationFilter.SCOPE_ATTRIBUTE))
+            assertThat(request.getAttribute(GatewayTrustFilter.SCOPE_ATTRIBUTE))
                     .isEqualTo(ApiKeyScope.WRITE);
         }
 
@@ -158,50 +120,123 @@ class ApiKeyValidationFilterTest {
     }
 
     // -----------------------------------------------------------------
-    // Actuator exemptions (independent of validator)
+    // An alternative verifier plugged in
     // -----------------------------------------------------------------
 
     @Nested
-    @DisplayName("shouldNotFilter exemptions")
-    class Exemptions {
+    @DisplayName("with an alternative GatewayTrustVerifier")
+    class WithAlternativeVerifier {
 
-        private final ApiKeyValidationFilter filter =
-                new ApiKeyValidationFilter(Optional.of(
-                        new StandardApiKeyValidator(new MfeAdapterProperties())));
+        // Trusts only requests that carry the alternative's own proof
+        private final GatewayTrustVerifier alternative = request ->
+                "proof".equals(request.getHeader("X-Own-Proof"))
+                        ? Optional.of(ApiKeyScope.AUDIT)
+                        : Optional.empty();
+        private final GatewayTrustFilter filter = new GatewayTrustFilter(alternative, false);
 
         @Test
-        @DisplayName("actuator health endpoint is exempt from validation")
+        @DisplayName("the alternative's verdict decides: trusted → passes with the alternative's scope")
+        void doFilter_trustedByAlternative_passesThrough() throws Exception {
+            FilterChain chain = mock(FilterChain.class);
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
+            request.addHeader("X-Own-Proof", "proof");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            filter.doFilterInternal(request, response, chain);
+
+            verify(chain).doFilter(request, response);
+            assertThat(request.getAttribute(GatewayTrustFilter.SCOPE_ATTRIBUTE))
+                    .isEqualTo(ApiKeyScope.AUDIT);
+        }
+
+        @Test
+        @DisplayName("the alternative's verdict decides: the default header alone → 403")
+        void doFilter_onlyDefaultHeader_returns403() throws Exception {
+            FilterChain chain = mock(FilterChain.class);
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
+            request.addHeader("X-API-Key-Validated", "true");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            filter.doFilterInternal(request, response, chain);
+
+            assertForbiddenProblem(response);
+            verifyNoInteractions(chain);
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Exemptions
+    // -----------------------------------------------------------------
+
+    @Nested
+    @DisplayName("shouldNotFilter exemptions, with login on")
+    class ExemptionsWithLogin {
+
+        private final GatewayTrustFilter filter = new GatewayTrustFilter(
+                new HeaderGatewayTrustVerifier(new MfeAdapterProperties()), true);
+
+        @Test
+        @DisplayName("actuator health endpoint is exempt from verification")
         void shouldNotFilter_actuatorHealth_returnsTrue() {
             MockHttpServletRequest healthRequest = new MockHttpServletRequest("GET", "/actuator/health");
             assertThat(filter.shouldNotFilter(healthRequest)).isTrue();
         }
 
         @Test
-        @DisplayName("/auth/login is exempt – browser redirect carries no API-key header")
+        @DisplayName("actuator info endpoint is exempt from verification")
+        void shouldNotFilter_actuatorInfo_returnsTrue() {
+            MockHttpServletRequest infoRequest = new MockHttpServletRequest("GET", "/actuator/info");
+            assertThat(filter.shouldNotFilter(infoRequest)).isTrue();
+        }
+
+        @Test
+        @DisplayName("/auth/login is exempt – browser redirect carries no gateway proof")
         void shouldNotFilter_authLogin_returnsTrue() {
             MockHttpServletRequest request = new MockHttpServletRequest("GET", "/auth/login");
             assertThat(filter.shouldNotFilter(request)).isTrue();
         }
 
         @Test
-        @DisplayName("/auth/callback is exempt – IdP redirect carries no API-key header")
+        @DisplayName("/auth/callback is exempt – IdP redirect carries no gateway proof")
         void shouldNotFilter_authCallback_returnsTrue() {
             MockHttpServletRequest request = new MockHttpServletRequest("GET", "/auth/callback");
             assertThat(filter.shouldNotFilter(request)).isTrue();
         }
 
         @Test
-        @DisplayName("/auth/logout is exempt – browser navigation carries no API-key header")
+        @DisplayName("/auth/logout is exempt – browser navigation carries no gateway proof")
         void shouldNotFilter_authLogout_returnsTrue() {
             MockHttpServletRequest request = new MockHttpServletRequest("GET", "/auth/logout");
             assertThat(filter.shouldNotFilter(request)).isTrue();
         }
 
         @Test
-        @DisplayName("API endpoint is NOT exempt from validation")
+        @DisplayName("API endpoint is NOT exempt from verification")
         void shouldNotFilter_apiEndpoint_returnsFalse() {
             MockHttpServletRequest apiRequest = new MockHttpServletRequest("GET", "/api/customers");
             assertThat(filter.shouldNotFilter(apiRequest)).isFalse();
+        }
+    }
+
+    @Nested
+    @DisplayName("shouldNotFilter exemptions, with login off")
+    class ExemptionsWithoutLogin {
+
+        private final GatewayTrustFilter filter = new GatewayTrustFilter(
+                new HeaderGatewayTrustVerifier(new MfeAdapterProperties()), false);
+
+        @Test
+        @DisplayName("actuator health endpoint is still exempt from verification")
+        void shouldNotFilter_actuatorHealth_returnsTrue() {
+            MockHttpServletRequest healthRequest = new MockHttpServletRequest("GET", "/actuator/health");
+            assertThat(filter.shouldNotFilter(healthRequest)).isTrue();
+        }
+
+        @Test
+        @DisplayName("/auth/login is NOT exempt – without login it is an ordinary path to the microservice")
+        void shouldNotFilter_authLogin_returnsFalse() {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/auth/login");
+            assertThat(filter.shouldNotFilter(request)).isFalse();
         }
     }
 

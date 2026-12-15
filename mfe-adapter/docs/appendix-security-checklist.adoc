@@ -77,6 +77,15 @@ The checklist is organized by architectural layer.
 - [ ] MS rejects any request not authenticated via mTLS.
 - [ ] Certificates are rotated and stored securely.
 
+=== 2.6 Security Capabilities of the MFE Adapter Framework
+The framework's security capabilities are off until switched on under `mfe-adapter.security`.
+
+- [ ] Gateway trust is on (`gateway-trust.enabled`), so the MFA rejects requests that don't come through the AG.
+- [ ] Sessions and login are on (`session.enabled`, `login.enabled`) for MFEs with signed-in users.
+- [ ] Token exchange and token relay are on (`token-exchange.enabled`, `token-relay.enabled`) when the MS expects an inner token.
+- [ ] mTLS is on for outbound connections (`mtls.enabled`).
+- [ ] Every default replaced by a bean of the MFA (a `GatewayTrustVerifier`, `TokenRelay`, `SessionStorePort`, …) is reviewed with the same care as the default it replaces.
+
 [[security-ms]]
 == 3. Microservice (MS) Security Controls
 

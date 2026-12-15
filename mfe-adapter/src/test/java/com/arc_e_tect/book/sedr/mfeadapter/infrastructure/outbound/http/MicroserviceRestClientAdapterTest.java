@@ -4,7 +4,9 @@ import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavail
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -72,9 +74,14 @@ class MicroserviceRestClientAdapterTest {
     }
 
     private MicroserviceRestClientAdapter adapterFor(String baseUrl, Optional<RoutingStrategy> routingStrategy) {
+        return adapterFor(baseUrl, routingStrategy, Optional.empty());
+    }
+
+    private MicroserviceRestClientAdapter adapterFor(String baseUrl, Optional<RoutingStrategy> routingStrategy,
+                                                     Optional<TokenRelay> tokenRelay) {
         props.getMicroservice().setBaseUrl(baseUrl);
         return new MicroserviceRestClientAdapter(
-                WebClient.builder().baseUrl(baseUrl).build(), props, routingStrategy);
+                WebClient.builder().baseUrl(baseUrl).build(), props, routingStrategy, tokenRelay);
     }
 
     private static ProxiedRequest get(String path) {
@@ -139,20 +146,54 @@ class MicroserviceRestClientAdapterTest {
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("forward – with an inner token → sent as a Bearer token")
-    void forward_withInnerToken_sendsBearerToken() {
+    @DisplayName("forward – with an inner token and the Bearer token relay → sent as a Bearer token")
+    void forward_withInnerTokenAndBearerRelay_sendsBearerToken() {
+        MicroserviceRestClientAdapter relaying = adapterFor(microservice.baseUrl(), Optional.empty(),
+                Optional.of(new BearerTokenRelay()));
         InnerToken token = new InnerToken("tok-xyz", Map.of(), Instant.now().plusSeconds(300));
 
-        adapter.forward(get("/v1/familyties"), token);
+        relaying.forward(get("/v1/familyties"), token);
 
         microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
                 .withHeader("Authorization", equalTo("Bearer tok-xyz")));
     }
 
     @Test
-    @DisplayName("forward – without an inner token → no Authorization header")
+    @DisplayName("forward – with an inner token and an alternative token relay → the alternative decides the headers")
+    void forward_withInnerTokenAndAlternativeRelay_sendsWhatTheRelaySets() {
+        TokenRelay alternative = (headers, innerToken) -> headers.set("X-Inner-Token", innerToken.tokenValue());
+        MicroserviceRestClientAdapter relaying = adapterFor(microservice.baseUrl(), Optional.empty(),
+                Optional.of(alternative));
+        InnerToken token = new InnerToken("tok-xyz", Map.of(), Instant.now().plusSeconds(300));
+
+        relaying.forward(get("/v1/familyties"), token);
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
+                .withHeader("X-Inner-Token", equalTo("tok-xyz"))
+                .withHeader("Authorization", absent()));
+    }
+
+    @Test
+    @DisplayName("forward – with an inner token but no token relay → no Authorization header")
+    void forward_withInnerTokenWithoutRelay_sendsNoAuthorization() {
+        InnerToken token = new InnerToken("tok-xyz", Map.of(), Instant.now().plusSeconds(300));
+
+        adapter.forward(get("/v1/familyties"), token);
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
+                .withHeader("Authorization", absent()));
+    }
+
+    @Test
+    @DisplayName("forward – without an inner token → the relay is not asked and no Authorization header is sent")
     void forward_withoutInnerToken_sendsNoAuthorization() {
-        adapter.forward(get("/v1/familyties"), null);
+        TokenRelay mustNotBeAsked = (headers, innerToken) -> {
+            throw new AssertionError("relay() must not be called without an inner token");
+        };
+        MicroserviceRestClientAdapter relaying = adapterFor(microservice.baseUrl(), Optional.empty(),
+                Optional.of(mustNotBeAsked));
+
+        relaying.forward(get("/v1/familyties"), null);
 
         microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
                 .withHeader("Authorization", absent()));

@@ -84,8 +84,11 @@ mfe-adapter:
     base-url: ${MFE_ADAPTER_MS_BASE_URL:http://localhost:8081}
     context-path: /api
 
+  security:
+    mtls:
+      enabled: true
+
   mtls:
-    enabled: true
     key-store: classpath:ssl/keystore.p12
     key-store-password: ${MFE_ADAPTER_KEYSTORE_PASSWORD}
     key-store-type: PKCS12

@@ -154,9 +154,41 @@ class SecurityConfigurationTest {
     }
 
     @Nested
-    @TestPropertySource(properties = "mfe-adapter.session.required=false")
-    @DisplayName("when a session is not required")
-    class SessionNotRequired {
+    @TestPropertySource(properties = {
+            "mfe-adapter.security.login.enabled=false",
+            "mfe-adapter.security.token-exchange.enabled=false",
+            "mfe-adapter.security.token-relay.enabled=false"})
+    @DisplayName("when sessions are on and login is off")
+    class SessionsWithoutLogin {
+
+        @Test
+        @DisplayName("lets a request with a valid session reach the proxy")
+        void proxiesRequestWithValidSession() throws Exception {
+            mockMvc.perform(get("/v1/familyties/lastnames/Smith")
+                            .cookie(new Cookie(COOKIE_NAME, VALID_SESSION_ID)))
+                    .andExpect(status().isOk());
+
+            then(handleRequestUseCase).should().handle(any());
+        }
+
+        @Test
+        @DisplayName("answers 401 to /auth/login without a session: without login it is an ordinary proxied path")
+        void authPathRequiresSession() throws Exception {
+            mockMvc.perform(get("/auth/login"))
+                    .andExpect(status().isUnauthorized());
+
+            then(handleRequestUseCase).shouldHaveNoInteractions();
+        }
+    }
+
+    @Nested
+    @TestPropertySource(properties = {
+            "mfe-adapter.security.login.enabled=false",
+            "mfe-adapter.security.session.enabled=false",
+            "mfe-adapter.security.token-exchange.enabled=false",
+            "mfe-adapter.security.token-relay.enabled=false"})
+    @DisplayName("when sessions are off")
+    class SessionsOff {
 
         @Test
         @DisplayName("lets a request without a session reach the proxy")

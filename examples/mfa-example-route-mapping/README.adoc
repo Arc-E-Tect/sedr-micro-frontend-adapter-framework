@@ -205,12 +205,13 @@ mfa-example-route-mapping/
 
 == route-mapping Profile — What Is Switched Off
 
-Under `spring.profiles.active=route-mapping` two properties switch parts of the `mfe-adapter` framework off, as in the vanilla profile; no code is needed:
+Under `spring.profiles.active=route-mapping` the security capabilities of the `mfe-adapter` framework stay off, their default, as in the vanilla profile; no code is needed:
 
-* `mfe-adapter.session.required=false` — no session store, no login/logout endpoints (`AuthenticationController`), no OIDC Provider client (`OidcProviderAdapter`); requests are proxied without a session
-* `mfe-adapter.authorization-service.required=false` — no SecService token swap (`AuthorizationServiceAdapter`)
+* login and session off — no session store, no login/logout endpoints (`AuthenticationController`), no OIDC Provider client (`OidcProviderAdapter`); requests are proxied without a session
+* token exchange and token relay off — no SecService token swap (`AuthorizationServiceAdapter`), and no token sent to the microservice
+* gateway trust off — no check of gateway headers
 
-With `mfe-adapter.mtls.enabled=false` the framework's `WebClient` for the microservice uses plain HTTP.
+With `mfe-adapter.security.mtls.enabled=false` the framework's `WebClient` for the microservice uses plain HTTP.
 The framework is not in this folder: `mfa/settings.gradle` includes `../../../mfe-adapter` as a Gradle composite build.
 
 == Further Reading

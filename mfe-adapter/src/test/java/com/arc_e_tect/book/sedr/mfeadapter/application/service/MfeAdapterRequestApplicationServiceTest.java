@@ -14,7 +14,6 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,7 +31,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -61,7 +59,7 @@ class MfeAdapterRequestApplicationServiceTest {
         // No SPI implementations registered – framework no-ops
         service = new MfeAdapterRequestApplicationService(
                 sessionStore, innerTokenService, microserviceClient,
-                new MfeAdapterProperties(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of());
     }
 
     @Test
@@ -117,7 +115,7 @@ class MfeAdapterRequestApplicationServiceTest {
 
         service = new MfeAdapterRequestApplicationService(
                 sessionStore, innerTokenService, microserviceClient,
-                new MfeAdapterProperties(), List.of(rejectingValidator), List.of(), List.of());
+                List.of(rejectingValidator), List.of(), List.of());
 
         when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
@@ -141,7 +139,7 @@ class MfeAdapterRequestApplicationServiceTest {
 
         service = new MfeAdapterRequestApplicationService(
                 sessionStore, innerTokenService, microserviceClient,
-                new MfeAdapterProperties(), List.of(), List.of(transformer), List.of());
+                List.of(), List.of(transformer), List.of());
 
         when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
@@ -167,7 +165,7 @@ class MfeAdapterRequestApplicationServiceTest {
 
         service = new MfeAdapterRequestApplicationService(
                 sessionStore, innerTokenService, microserviceClient,
-                new MfeAdapterProperties(), List.of(), List.of(), List.of(transformer));
+                List.of(), List.of(), List.of(transformer));
 
         when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
@@ -179,14 +177,10 @@ class MfeAdapterRequestApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("sessions not required: forwards without looking up a session or swapping a token")
-    void handle_sessionsNotRequired_forwardsWithoutSessionLookup() {
-        MfeAdapterProperties properties = new MfeAdapterProperties();
-        properties.getSession().setRequired(false);
-        properties.getAuthorizationService().setRequired(false);
+    @DisplayName("sessions and token exchange off (no session store, no token service): forwards without a token")
+    void handle_sessionsAndTokenExchangeOff_forwardsWithoutToken() {
         service = new MfeAdapterRequestApplicationService(
-                sessionStore, innerTokenService, microserviceClient,
-                properties, List.of(), List.of(), List.of());
+                null, null, microserviceClient, List.of(), List.of(), List.of());
         ProxiedRequest request = ProxiedRequest.builder()
                 .method("GET")
                 .path("/api/items")
@@ -198,7 +192,6 @@ class MfeAdapterRequestApplicationServiceTest {
         ProxiedResponse result = service.handle(request);
 
         assertThat(result).isSameAs(msResponse);
-        verifyNoInteractions(sessionStore, innerTokenService);
     }
 
     @Test
@@ -215,7 +208,7 @@ class MfeAdapterRequestApplicationServiceTest {
 
         service = new MfeAdapterRequestApplicationService(
                 sessionStore, innerTokenService, microserviceClient,
-                new MfeAdapterProperties(), List.of(nonApplicableValidator), List.of(), List.of());
+                List.of(nonApplicableValidator), List.of(), List.of());
 
         ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
         when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
@@ -228,22 +221,19 @@ class MfeAdapterRequestApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("authorization-service.required=false → SecService call skipped, request still forwarded")
-    void handle_secServiceNotRequired_skipsInnerTokenSwap() {
-        MfeAdapterProperties props = new MfeAdapterProperties();
-        props.getAuthorizationService().setRequired(false);
-
+    @DisplayName("token exchange off (no token service) → session checked, request forwarded without an inner token")
+    void handle_tokenExchangeOff_forwardsWithoutInnerToken() {
         service = new MfeAdapterRequestApplicationService(
-                sessionStore, innerTokenService, microserviceClient,
-                props, List.of(), List.of(), List.of());
+                sessionStore, null, microserviceClient, List.of(), List.of(), List.of());
 
+        ProxiedRequest request = buildRequest();
         ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
         when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
-        when(microserviceClient.forward(any(), any())).thenReturn(msResponse);
+        when(microserviceClient.forward(request, null)).thenReturn(msResponse);
 
-        ProxiedResponse result = service.handle(buildRequest());
+        ProxiedResponse result = service.handle(request);
 
-        assertThat(result.getStatusCode()).isEqualTo(200);
+        assertThat(result).isSameAs(msResponse);
     }
 
     @Test
@@ -270,11 +260,8 @@ class MfeAdapterRequestApplicationServiceTest {
                 throw new AssertionError("transform() must not be called when supports()=false");
             }
         };
-        MfeAdapterProperties props = new MfeAdapterProperties();
-        props.getSession().setRequired(false);
-        props.getAuthorizationService().setRequired(false);
         service = new MfeAdapterRequestApplicationService(
-                null, null, microserviceClient, props, List.of(), List.of(), List.of(successOnly, errorsOnly));
+                null, null, microserviceClient, List.of(), List.of(), List.of(successOnly, errorsOnly));
         when(microserviceClient.forward(any(), any())).thenReturn(ProxiedResponse.builder()
                 .statusCode(404).body("{\"message\":\"Not found\"}".getBytes()).build());
 

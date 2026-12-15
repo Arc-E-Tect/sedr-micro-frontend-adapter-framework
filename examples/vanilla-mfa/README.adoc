@@ -138,12 +138,13 @@ npm test
 
 == Vanilla Profile — What Is Switched Off
 
-Under `spring.profiles.active=vanilla` two properties switch parts of the framework off; no code is needed:
+Under `spring.profiles.active=vanilla` the security capabilities of the framework stay off, their default; no code is needed:
 
-* `mfe-adapter.session.required=false` — no session store, no login/logout endpoints (`AuthenticationController`), no OIDC Provider client (`OidcProviderAdapter`); requests are proxied without a session
-* `mfe-adapter.authorization-service.required=false` — no SecService token swap (`AuthorizationServiceAdapter`)
+* login and session off — no session store, no login/logout endpoints (`AuthenticationController`), no OIDC Provider client (`OidcProviderAdapter`); requests are proxied without a session
+* token exchange and token relay off — no SecService token swap (`AuthorizationServiceAdapter`), and no token sent to the microservice
+* gateway trust off — no check of gateway headers
 
-With `mfe-adapter.mtls.enabled=false` the framework's `WebClient` for the microservice uses plain HTTP.
+With `mfe-adapter.security.mtls.enabled=false` the framework's `WebClient` for the microservice uses plain HTTP.
 
 == Key Configuration (application-vanilla.yml)
 
@@ -156,15 +157,13 @@ server:
 
 mfe-adapter:
   session:
-    required: false
     secure: false
-  authorization-service:
-    required: false
   microservice:
     base-url: http://localhost:8081   # override with MFE_ADAPTER_MICROSERVICE_BASE_URL in Docker
     context-path: ""
-  mtls:
-    enabled: false
+  security:
+    mtls:
+      enabled: false
 ----
 
 == Environment Variable Override (Docker)
