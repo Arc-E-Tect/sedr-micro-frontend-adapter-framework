@@ -22,7 +22,7 @@ spring:
       ddl-auto: update
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.H2Dialect
+        # No dialect: Hibernate detects it from the connection, H2 here and PostgreSQL in the containers
         format_sql: false
     show-sql: false
 
