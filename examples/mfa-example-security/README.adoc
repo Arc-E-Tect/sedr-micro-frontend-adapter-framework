@@ -20,6 +20,7 @@ The additions are:
 . A `SecurityMfaProperties` `@ConfigurationProperties` class that carries the routing pattern, OIDC provider coordinates, and session settings from YAML configuration.
 . An Angular `authGuard` (functional `CanActivateFn`) that checks for the `mfa-session` cookie before allowing route activation.
 . An Angular `apiKeyInterceptor` (functional `HttpInterceptorFn`) that attaches gateway API-key headers to every outbound request.
+. An OpenAPI contract, `openapi/mfa-api.yaml`, that documents the `mfa-session` cookie as a security scheme, the `/auth` endpoints, and the API-key headers with the `403` without them.
 
 == Architecture
 
@@ -320,7 +321,10 @@ mfa-example-security/
 │   │   └── revoke-endpoint.json        # POST /realms/mfa/protocol/openid-connect/revoke
 │   └── authz/mappings/
 │       └── token-swap.json             # NEW: POST /authz/token/swap
-└── openapi/                            # Dutch-named MFA API schemas (inherited)
+└── openapi/
+    ├── mfa-api.yaml                    # updated: session cookie, /auth endpoints, API-key headers
+    ├── ms-api.yaml                     # the microservice's API
+    └── components/                     # Dutch-named and shared schemas
 ----
 
 == security-mfa Profile — What Is Activated / Disabled
