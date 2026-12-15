@@ -203,7 +203,7 @@ It adapts the domain ports to concrete technologies.
 
 .Inbound adapters
 * Spring MVC controllers (`MfeAdapterProxyController`, `AuthenticationController`) translate HTTP to domain use-case calls.
-* `MfeAdapterExceptionHandler` answers the failures of those controllers with an `ErrorResponse`; see <<_error_propagation>>.
+* `MfeAdapterExceptionHandler` answers the failures of those controllers with RFC 9457 problem details; see <<_error_propagation>>.
 * `ApiKeyValidationFilter` delegates to an optional `ApiKeyValidator` bean; if no bean is declared the filter is a no-op.
 `StandardApiKeyValidator` is a ready-made implementation that enforces the AG API-key handshake.
 
@@ -256,7 +256,7 @@ The cookie never carries the actual token, which remains server-side only.
 
 On every request, `SessionAuthenticationFilter` in the Spring Security filter chain looks up the session named by the cookie and, when it exists and hasn't expired, turns it into an `Authentication` with the session's subject as principal.
 The authorization rules then require that `Authentication` for every request except `/auth/**` (login, callback, logout), `/actuator/health`, `/actuator/info` and error dispatches.
-A request without a valid session gets HTTP 401 with an `ErrorResponse` body.
+A request without a valid session gets HTTP 401 with problem details.
 Setting `mfe-adapter.session.required=false` lets requests without a session through; they are proxied as `anonymous`.
 
 === Inner Token
@@ -306,7 +306,7 @@ The MFE contract keeps the microservice's error semantics: an answer of the micr
 `MicroserviceRestClientAdapter` maps every answer to a `ProxiedResponse`, the `ResponseTransformer` beans that support it shape it, and the proxy controller returns it with the microservice's status.
 The MFE can therefore tell "not found" from "invalid input" from "already exists".
 
-Only failures are answered by the MFA itself, by `MfeAdapterExceptionHandler`, with an `ErrorResponse`:
+Only failures are answered by the MFA itself, by `MfeAdapterExceptionHandler`, with RFC 9457 problem details (`application/problem+json`), the format the microservices answer their errors in too:
 
 * a service behind the MFA that cannot be reached at all is `503 Service Unavailable`: the outbound adapters raise `UpstreamUnavailableException`;
 * the Authorization Service or the OIDC Provider answering with an error status or an unusable body is `502 Bad Gateway`: the adapters raise `BadUpstreamResponseException`;

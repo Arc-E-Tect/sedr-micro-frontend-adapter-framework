@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.familyties.adapters.inbound.web;
 
+import com.arc_e_tect.book.sedr.familyties.application.common.NotFoundException;
 import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.request.PersonRequest;
 import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.response.PersonResponse;
 import com.arc_e_tect.book.sedr.familyties.application.port.inbound.FamilyQueryUseCase;
@@ -46,7 +47,7 @@ public class FamilyController {
                                                                 @RequestParam(value = "size", defaultValue = "10") @Min(1) @Max(50) int size) {
         List<PersonResult> persons = familyQueryUseCase.getFamilyMembers(new FindFamilyMembersQuery(lastName, page, size));
         if (persons.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw new NotFoundException("No persons with last name: " + lastName);
         }
         return ResponseEntity.ok(persons.stream().map(this::toResponse).collect(Collectors.toList()));
     }

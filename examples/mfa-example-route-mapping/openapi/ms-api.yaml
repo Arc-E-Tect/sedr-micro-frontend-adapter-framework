@@ -47,15 +47,15 @@ paths:
         '400':
           description: Invalid request payload
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '409':
           description: Person already exists
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/familyties/lastnames/{lastName}:
     get:
@@ -97,9 +97,9 @@ paths:
         '404':
           description: No persons found with the given last name
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
 
     delete:
       tags: [persons]
@@ -126,9 +126,9 @@ paths:
         '404':
           description: Person not found
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/familyties/relationships:
     post:
@@ -151,21 +151,21 @@ paths:
         '400':
           description: Invalid request payload
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '404':
           description: One or more persons not found
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '409':
           description: Relationship already exists
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/familyties/relationships/{type}/lastnames/{lastName}:
     get:
@@ -199,9 +199,9 @@ paths:
         '404':
           description: No relations found
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /actuator/health:
     get:

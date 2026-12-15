@@ -16,6 +16,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -117,7 +119,7 @@ class ContractHttpTest {
             String.class
         ));
 
-        assertThat(response.getStatusCode().value()).isEqualTo(409);
+        assertProblem(response, 409);
     }
 
     @Test
@@ -150,7 +152,7 @@ class ContractHttpTest {
             String.class
         ));
 
-        assertThat(response.getStatusCode().value()).isEqualTo(404);
+        assertProblem(response, 404);
     }
 
     @Test
@@ -182,7 +184,7 @@ class ContractHttpTest {
             String.class
         ));
 
-        assertThat(response.getStatusCode().value()).isEqualTo(404);
+        assertProblem(response, 404);
     }
 
     @Test
@@ -350,6 +352,27 @@ class ContractHttpTest {
         }
     }
 
+    // Every error answer is RFC 9457 problem details
+    private JsonNode assertProblem(ResponseEntity<String> response, int expectedStatus) {
+        assertThat(response.getStatusCode().value()).isEqualTo(expectedStatus);
+        MediaType contentType = response.getHeaders().getContentType();
+        assertThat(contentType).isNotNull();
+        assertThat(contentType.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue();
+        JsonNode problem = jsonMapper.readTree(response.getBody());
+        assertThat(problem.has("type")).isFalse(); // about:blank (RFC 9457 §3.1.1)
+        assertThat(problem.path("title").asString())
+                .isEqualTo(HttpStatus.valueOf(expectedStatus).getReasonPhrase());
+        assertThat(problem.path("status").asInt()).isEqualTo(expectedStatus);
+        assertThat(problem.path("detail").asString()).isNotBlank();
+        return problem;
+    }
+
+    // A validation problem has an error pointing at the rejected field of the request body
+    private void assertFieldError(JsonNode problem, String pointer) {
+        assertThat(problem.path("errors").valueStream().map(error -> error.path("pointer").asString()))
+                .contains(pointer);
+    }
+
     @Test
     void addPerson_sqlInjectionInFirstName_returnsBadRequest() throws Exception {
         String payload = jsonMapper.writeValueAsString(Map.of(
@@ -364,7 +387,7 @@ class ContractHttpTest {
             String.class
         ));
 
-        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertFieldError(assertProblem(response, 400), "#/firstName");
     }
 
     @Test
@@ -381,7 +404,7 @@ class ContractHttpTest {
             String.class
         ));
 
-        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertFieldError(assertProblem(response, 400), "#/lastName");
     }
 
     @Test
@@ -393,7 +416,7 @@ class ContractHttpTest {
             String.class
         ));
 
-        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertProblem(response, 400);
     }
 
     @Test
@@ -413,6 +436,6 @@ class ContractHttpTest {
             String.class
         ));
 
-        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertFieldError(assertProblem(response, 400), "#/type");
     }
 }

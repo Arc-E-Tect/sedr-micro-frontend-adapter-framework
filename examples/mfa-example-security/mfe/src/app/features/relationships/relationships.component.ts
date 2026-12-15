@@ -66,7 +66,7 @@ export class RelationshipsComponent implements OnInit {
         soort: r.soort,
         naar: `${request.naarVoornaam} ${request.naarAchternaam}`
       }))
-      .catch(err => this.addError.set(err?.error?.message ?? err?.message ?? 'Failed to add relationship'))
+      .catch(err => this.addError.set(err?.error?.detail ?? err?.message ?? 'Failed to add relationship'))
       .finally(() => this.addLoading.set(false));
   }
 
@@ -84,7 +84,7 @@ export class RelationshipsComponent implements OnInit {
         if (err instanceof HttpErrorResponse && err.status === 404) {
           this.findDone.set(true);
         } else {
-          this.findError.set(err?.error?.message ?? err?.message ?? 'Failed to find relations');
+          this.findError.set(err?.error?.detail ?? err?.message ?? 'Failed to find relations');
         }
       })
       .finally(() => this.findLoading.set(false));

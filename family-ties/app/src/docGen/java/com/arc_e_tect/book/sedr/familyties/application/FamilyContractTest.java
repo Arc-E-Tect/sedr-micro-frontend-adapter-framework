@@ -20,6 +20,7 @@ import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.restdocs.RestDocumentationContextProvider;
 import org.springframework.restdocs.RestDocumentationExtension;
 import org.springframework.restdocs.payload.FieldDescriptor;
+import org.springframework.restdocs.payload.JsonFieldType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
@@ -78,7 +79,8 @@ class FamilyContractTest {
             new FamilyController(personCommandUseCase, familyQueryUseCase),
             new RelationshipController(relationshipCommandUseCase, relationshipQueryUseCase))
         .setControllerAdvice(new RestExceptionHandler())
-        .setMessageConverters(new JacksonJsonHttpMessageConverter(jsonMapper))
+        // The default converter serialises problem details as Spring MVC does in the application
+        .setMessageConverters(new JacksonJsonHttpMessageConverter())
         .apply(documentationConfiguration(restDocumentation))
         .build();
     }
@@ -119,7 +121,7 @@ class FamilyContractTest {
             .contentType(APPLICATION_JSON)
             .content(json(personRequest("Jane", "Doe"))))
         .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.message").value("Person already exists"))
+        .andExpect(jsonPath("$.detail").value("Person already exists"))
         .andDo(document("familyties-add-person-conflict",
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint()),
@@ -127,7 +129,7 @@ class FamilyContractTest {
                 fieldWithPath("firstName").description("First name of the person"),
                 fieldWithPath("lastName").description("Last name of the person")
             ),
-            responseFields(errorResponseFields())));
+            responseFields(problemDetailFields())));
     }
 
     @Test
@@ -170,7 +172,8 @@ class FamilyContractTest {
             queryParameters(
                 parameterWithName("page").description("Zero-based page index").optional(),
                 parameterWithName("size").description("Page size (1-50)").optional()
-            )));
+            ),
+            responseFields(problemDetailFields())));
     }
 
     @Test
@@ -193,13 +196,13 @@ class FamilyContractTest {
         mockMvc.perform(delete("/v1/familyties/lastnames/{lastName}", "Doe")
             .queryParam("firstname", "Jake"))
         .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.message").value("Person not found"))
+        .andExpect(jsonPath("$.detail").value("Person not found"))
         .andDo(document("familyties-delete-person-not-found",
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint()),
                         pathParameters(parameterWithName("lastName").description("Last name of the person")),
                         queryParameters(parameterWithName("firstname").description("First name of the person")),
-            responseFields(errorResponseFields())));
+            responseFields(problemDetailFields())));
     }
 
     @Test
@@ -241,7 +244,7 @@ class FamilyContractTest {
             .contentType(APPLICATION_JSON)
             .content(json(relationshipRequest("John", "Doe", "Jane", "Doe", "spouse"))))
         .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.message").value("Relationship violates constraints"))
+        .andExpect(jsonPath("$.detail").value("Relationship violates constraints"))
         .andDo(document("relationships-add-conflict",
             preprocessRequest(prettyPrint()),
             preprocessResponse(prettyPrint()),
@@ -252,7 +255,7 @@ class FamilyContractTest {
                 fieldWithPath("toLastName").description("Last name of the related person"),
                 fieldWithPath("type").description("Relationship type")
             ),
-            responseFields(errorResponseFields())));
+            responseFields(problemDetailFields())));
     }
 
     @Test
@@ -289,7 +292,8 @@ class FamilyContractTest {
             pathParameters(
                 parameterWithName("type").description("Relationship type to query"),
                 parameterWithName("lastName").description("Last name for the related family")
-            )));
+            ),
+            responseFields(problemDetailFields())));
     }
 
     @Test
@@ -305,7 +309,7 @@ class FamilyContractTest {
                 fieldWithPath("firstName").description("First name with SQL injection attempt"),
                 fieldWithPath("lastName").description("Last name of the person")
             ),
-            responseFields(errorResponseFields())));
+            responseFields(problemDetailFields())));
     }
 
     @Test
@@ -321,7 +325,7 @@ class FamilyContractTest {
                 fieldWithPath("firstName").description("First name of the person"),
                 fieldWithPath("lastName").description("Last name with SQL injection attempt")
             ),
-            responseFields(errorResponseFields())));
+            responseFields(problemDetailFields())));
     }
 
     @Test
@@ -340,7 +344,7 @@ class FamilyContractTest {
                 fieldWithPath("toLastName").description("Last name of the target person"),
                 fieldWithPath("type").description("Relationship type with SQL injection attempt")
             ),
-            responseFields(errorResponseFields())));
+            responseFields(problemDetailFields())));
     }
 
     private PersonRequest personRequest(String firstName, String lastName) {
@@ -360,11 +364,16 @@ class FamilyContractTest {
     return request;
     }
 
-    private FieldDescriptor[] errorResponseFields() {
+    // RFC 9457 problem details; no type member means about:blank
+    private FieldDescriptor[] problemDetailFields() {
     return new FieldDescriptor[]{
-        fieldWithPath("timestamp").description("Time when the error was created"),
-        fieldWithPath("message").description("Description of the error"),
-        fieldWithPath("path").description("Request path")
+        fieldWithPath("title").description("Phrase of the HTTP status"),
+        fieldWithPath("status").description("HTTP status code"),
+        fieldWithPath("detail").description("What went wrong with this request"),
+        fieldWithPath("instance").description("Path of the request"),
+        fieldWithPath("errors").type(JsonFieldType.ARRAY).description("Validation errors, one per error").optional(),
+        fieldWithPath("errors[].detail").type(JsonFieldType.STRING).description("What is wrong").optional(),
+        fieldWithPath("errors[].pointer").type(JsonFieldType.STRING).description("JSON pointer to the rejected field of the request body").optional()
     };
     }
 

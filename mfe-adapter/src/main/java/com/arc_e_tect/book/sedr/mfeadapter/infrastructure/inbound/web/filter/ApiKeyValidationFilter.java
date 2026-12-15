@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter;
 
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ProblemDetailWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -78,10 +79,7 @@ public class ApiKeyValidationFilter extends OncePerRequestFilter {
         if (validator != null) {
             Optional<ApiKeyScope> scopeOpt = validator.validate(request);
             if (scopeOpt.isEmpty()) {
-                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                response.getWriter().write(
-                        "{\"error\":\"forbidden\",\"message\":\"API key validation required\"}");
+                ProblemDetailWriter.write(request, response, HttpStatus.FORBIDDEN, "API key validation required");
                 return;
             }
             request.setAttribute(SCOPE_ATTRIBUTE, scopeOpt.get());

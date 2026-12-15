@@ -51,27 +51,27 @@ paths:
         '400':
           description: Invalid request payload (the microservice's answer, forwarded)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '409':
           description: Person already exists (the microservice's answer, forwarded)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '500':
           description: An unexpected failure inside the MFA (answered by the MFA)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/mfa/MfaErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The microservice cannot be reached (answered by the MFA)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/mfa/MfaErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/familyties/lastnames/{lastName}:
     get:
@@ -113,21 +113,21 @@ paths:
         '404':
           description: No persons found (the microservice's answer, forwarded)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '500':
           description: An unexpected failure inside the MFA (answered by the MFA)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/mfa/MfaErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The microservice cannot be reached (answered by the MFA)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/mfa/MfaErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
 
     delete:
       tags: [persons]
@@ -154,21 +154,21 @@ paths:
         '404':
           description: Person not found (the microservice's answer, forwarded)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '500':
           description: An unexpected failure inside the MFA (answered by the MFA)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/mfa/MfaErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The microservice cannot be reached (answered by the MFA)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/mfa/MfaErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/familyties/relationships:
     post:
@@ -191,33 +191,33 @@ paths:
         '400':
           description: Invalid request payload (the microservice's answer, forwarded)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '404':
           description: One or more persons not found (the microservice's answer, forwarded)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '409':
           description: Relationship already exists (the microservice's answer, forwarded)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '500':
           description: An unexpected failure inside the MFA (answered by the MFA)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/mfa/MfaErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The microservice cannot be reached (answered by the MFA)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/mfa/MfaErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/familyties/relationships/{type}/lastnames/{lastName}:
     get:
@@ -251,21 +251,21 @@ paths:
         '404':
           description: No relations found (the microservice's answer, forwarded)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/shared/ErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '500':
           description: An unexpected failure inside the MFA (answered by the MFA)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/mfa/MfaErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The microservice cannot be reached (answered by the MFA)
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: './components/mfa/MfaErrorResponse.yaml'
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /actuator/health:
     get:

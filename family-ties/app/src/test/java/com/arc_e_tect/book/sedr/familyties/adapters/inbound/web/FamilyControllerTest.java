@@ -1,6 +1,8 @@
 package com.arc_e_tect.book.sedr.familyties.adapters.inbound.web;
 
+import com.arc_e_tect.book.sedr.familyties.application.common.NotFoundException;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -55,13 +57,13 @@ class FamilyControllerTest {
     }
 
     @Test
-    @DisplayName("returns not found when no family members exist")
-    void returnsNotFoundWhenNoFamilyMembers() {
+    @DisplayName("reports not found when no family members exist")
+    void reportsNotFoundWhenNoFamilyMembers() {
         when(familyQuery.getFamilyMembers(new FindFamilyMembersQuery("Smith", 0, 10))).thenReturn(Collections.emptyList());
 
-        ResponseEntity<List<PersonResponse>> response = controller.findByLastName("Smith", 0, 10);
-
-        assertThat(response.getStatusCode().is4xxClientError()).isTrue();
+        assertThatThrownBy(() -> controller.findByLastName("Smith", 0, 10))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("No persons with last name: Smith");
     }
 
     @Test

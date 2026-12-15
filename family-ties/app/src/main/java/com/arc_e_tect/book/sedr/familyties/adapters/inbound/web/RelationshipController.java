@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.familyties.adapters.inbound.web;
 
+import com.arc_e_tect.book.sedr.familyties.application.common.NotFoundException;
 import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.request.RelationshipRequest;
 import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.response.PersonResponse;
 import com.arc_e_tect.book.sedr.familyties.adapters.inbound.web.response.RelationshipResponse;
@@ -50,7 +51,7 @@ public class RelationshipController {
                                                               @PathVariable("lastName") @Pattern(regexp = "^[a-zA-Z0-9\\s'-]+$") String lastName) {
         List<PersonResult> related = queryUseCase.findRelations(new FindRelationsQuery(lastName, type));
         if (related.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw new NotFoundException("No " + type + " relations for last name: " + lastName);
         }
         return ResponseEntity.ok(related.stream().map(this::toResponse).collect(Collectors.toList()));
     }

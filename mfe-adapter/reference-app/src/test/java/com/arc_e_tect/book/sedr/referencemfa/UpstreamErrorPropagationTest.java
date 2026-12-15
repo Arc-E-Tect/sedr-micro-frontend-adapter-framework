@@ -16,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -50,6 +51,16 @@ class UpstreamErrorPropagationTest {
 
     private static final WireMockServer microservice = new WireMockServer(wireMockConfig().dynamicPort());
 
+    private static final String NOT_FOUND_PROBLEM = """
+            {"title":"Not Found","status":404,
+             "detail":"No person with last name Ghost","instance":"/v1/familyties/lastnames/Ghost"}""";
+    private static final String CONFLICT_PROBLEM = """
+            {"title":"Conflict","status":409,
+             "detail":"Person Ada Lovelace already exists","instance":"/v1/familyties"}""";
+    private static final String SERVER_ERROR_PROBLEM = """
+            {"title":"Internal Server Error","status":500,
+             "detail":"An unexpected error occurred","instance":"/v1/familyties"}""";
+
     @DynamicPropertySource
     static void microserviceBaseUrl(DynamicPropertyRegistry registry) {
         // Started here, because the application context reads the base URL before any test method runs
@@ -78,14 +89,15 @@ class UpstreamErrorPropagationTest {
     void notFound_isForwarded() throws Exception {
         microservice.stubFor(get(urlEqualTo("/v1/familyties/lastnames/Ghost")).willReturn(aResponse()
                 .withStatus(404)
-                .withHeader("Content-Type", "application/json")
+                .withHeader("Content-Type", "application/problem+json")
                 .withHeader("X-Custom-Header", "keep-me")
-                .withBody("{\"message\":\"No person with last name Ghost\"}")));
+                .withBody(NOT_FOUND_PROBLEM)));
 
         mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties/lastnames/Ghost"))
                 .andExpect(status().isNotFound())
                 .andExpect(header().string("X-Custom-Header", "keep-me"))
-                .andExpect(content().json("{\"message\":\"No person with last name Ghost\"}"));
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(content().json(NOT_FOUND_PROBLEM, JsonCompareMode.STRICT));
     }
 
     @Test
@@ -93,14 +105,15 @@ class UpstreamErrorPropagationTest {
     void conflict_isForwarded() throws Exception {
         microservice.stubFor(post(urlEqualTo("/v1/familyties")).willReturn(aResponse()
                 .withStatus(409)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{\"message\":\"Person already exists\"}")));
+                .withHeader("Content-Type", "application/problem+json")
+                .withBody(CONFLICT_PROBLEM)));
 
         mockMvc.perform(MockMvcRequestBuilders.post("/v1/familyties")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(content().json("{\"message\":\"Person already exists\"}"));
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(content().json(CONFLICT_PROBLEM, JsonCompareMode.STRICT));
     }
 
     @Test
@@ -108,23 +121,28 @@ class UpstreamErrorPropagationTest {
     void serverError_isForwarded() throws Exception {
         microservice.stubFor(get(urlEqualTo("/v1/familyties")).willReturn(aResponse()
                 .withStatus(500)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{\"message\":\"Database down\"}")));
+                .withHeader("Content-Type", "application/problem+json")
+                .withBody(SERVER_ERROR_PROBLEM)));
 
         mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(content().json("{\"message\":\"Database down\"}"));
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(content().json(SERVER_ERROR_PROBLEM, JsonCompareMode.STRICT));
     }
 
     @Test
-    @DisplayName("a failure inside the MFA reaches the MFE as 500 ErrorResponse, without internal details")
-    void mfaFailure_is500ErrorResponse() throws Exception {
+    @DisplayName("a failure inside the MFA reaches the MFE as 500 problem details, without internal details")
+    void mfaFailure_is500Problem() throws Exception {
         microservice.stubFor(get(urlEqualTo("/v1/boom")).willReturn(aResponse().withStatus(200).withBody("{}")));
 
         mockMvc.perform(MockMvcRequestBuilders.get("/v1/boom"))
                 .andExpect(status().isInternalServerError())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").doesNotExist())
+                .andExpect(jsonPath("$.title").value("Internal Server Error"))
                 .andExpect(jsonPath("$.status").value(500))
-                .andExpect(jsonPath("$.error").value("internal_server_error"))
+                .andExpect(jsonPath("$.detail").value("An unexpected error occurred"))
+                .andExpect(jsonPath("$.instance").value("/v1/boom"))
                 .andExpect(content().string(not(containsString("transformer bug"))));
     }
 

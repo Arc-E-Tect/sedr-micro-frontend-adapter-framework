@@ -5,14 +5,21 @@
     "method": "POST",
     "urlPath": "/v1/familyties",
     "bodyPatterns": [
-      { "matchesJsonPath": "$[?(@.firstName == 'Jane' && (@.lastName == 'Conflict' || @.lastName == 'Doe'))]" }
+      {
+        "matchesJsonPath": "$[?(@.firstName == 'Jane' && (@.lastName == 'Conflict' || @.lastName == 'Doe'))]"
+      }
     ]
   },
   "response": {
     "status": 409,
-    "headers": { "Content-Type": "application/json" },
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
     "jsonBody": {
-      "message": "Person already exists"
+      "title": "Conflict",
+      "status": 409,
+      "detail": "Person already exists: Jane Conflict",
+      "instance": "/v1/familyties"
     }
   }
 }

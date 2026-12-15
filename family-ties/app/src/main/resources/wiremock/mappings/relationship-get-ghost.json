@@ -5,6 +5,18 @@
     "urlPathPattern": "/v1/familyties/relationships/.*/lastnames/Ghost"
   },
   "response": {
-    "status": 404
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "jsonBody": {
+      "title": "Not Found",
+      "status": 404,
+      "detail": "No {{request.pathSegments.[3]}} relations for last name: Ghost",
+      "instance": "{{request.path}}"
+    },
+    "transformers": [
+      "response-template"
+    ]
   }
 }

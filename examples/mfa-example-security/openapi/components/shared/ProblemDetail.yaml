@@ -1,0 +1,45 @@
+type: object
+description: >-
+  An error, as RFC 9457 problem details, with media type application/problem+json.
+  The microservice and the MFA answer every error in this format, and the MFA forwards the microservice's problems unchanged.
+  Without a type member the type is about:blank: the status says what kind of error it is.
+properties:
+  type:
+    type: string
+    format: uri-reference
+    default: about:blank
+    description: The kind of problem; absent means about:blank.
+  title:
+    type: string
+    description: A short summary of the kind of problem; for about:blank, the phrase of the HTTP status.
+    example: Not Found
+  status:
+    type: integer
+    description: The HTTP status code.
+    example: 404
+  detail:
+    type: string
+    description: What went wrong with this request; the text an MFE shows.
+    example: 'No persons with last name: Smith'
+  instance:
+    type: string
+    format: uri-reference
+    description: The path of the request.
+    example: /v1/familyties/lastnames/Smith
+  errors:
+    type: array
+    description: The validation errors of a 400 or a 422, one entry per error.
+    items:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+          example: First name contains invalid characters
+        pointer:
+          type: string
+          description: >-
+            A JSON pointer to the rejected field of the request body the microservice received;
+            absent for a request parameter and for an error without a field.
+          example: '#/firstName'
+required: [title, status, detail]

@@ -31,6 +31,9 @@ import java.sql.Statement;
 import java.time.Duration;
 import java.util.*;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class E2EStepDefinitions {
@@ -132,6 +135,19 @@ public class E2EStepDefinitions {
                     .headers(e.getResponseHeaders())
                     .body((T) e.getResponseBodyAsString());
         }
+    }
+
+    // Every error answer is RFC 9457 problem details
+    private void assertProblem(HttpStatus expectedStatus) {
+        assertThat(response.getStatusCode()).isEqualTo(expectedStatus);
+        MediaType contentType = response.getHeaders().getContentType();
+        assertThat(contentType).isNotNull();
+        assertThat(contentType.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue();
+        JsonNode problem = JsonMapper.shared().readTree(response.getBody());
+        assertThat(problem.has("type")).isFalse(); // about:blank (RFC 9457 §3.1.1)
+        assertThat(problem.path("title").asString()).isEqualTo(expectedStatus.getReasonPhrase());
+        assertThat(problem.path("status").asInt()).isEqualTo(expectedStatus.value());
+        assertThat(problem.path("detail").asString()).isNotBlank();
     }
 
     private <T> ResponseEntity<T> timedExecute(java.util.function.Supplier<ResponseEntity<T>> httpCall) {
@@ -364,7 +380,7 @@ public class E2EStepDefinitions {
 
     @Then("I am told the person already exists")
     public void iAmToldPersonAlreadyExists() {
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertProblem(HttpStatus.CONFLICT);
         assertThat(response.getBody()).isNotEmpty();
     }
 
@@ -577,35 +593,35 @@ public class E2EStepDefinitions {
 
     @Then("I am told a person can have at most two parents")
     public void iAmToldAtMostTwoParents() {
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertProblem(HttpStatus.CONFLICT);
         assertThat(response.getBody()).contains("at most two parents");
     }
 
     @Then("I am told a person can have at most four grandparents")
     public void iAmToldAtMostFourGrandparents() {
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertProblem(HttpStatus.CONFLICT);
         assertThat(response.getBody()).contains("at most four grandparents");
     }
 
     @Then("I am told a person can only have one spouse")
     public void iAmToldOnlyOneSpouse() {
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertProblem(HttpStatus.CONFLICT);
         assertThat(response.getBody()).contains("only have one spouse");
     }
 
     @Then("I am told the person does not exist")
     public void iAmToldPersonDoesNotExist() {
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertProblem(HttpStatus.NOT_FOUND);
     }
 
     @Then("I am told no family members are known with lastname {string}")
     public void iAmToldNoFamilyMembersKnown(String lastName) {
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertProblem(HttpStatus.NOT_FOUND);
     }
 
     @Then("I am told no people are known with lastname {string}")
     public void iAmToldNoPeopleKnown(String lastName) {
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertProblem(HttpStatus.NOT_FOUND);
     }
 
     // ===== SQL Injection Prevention Step Definitions =====
@@ -642,6 +658,6 @@ public class E2EStepDefinitions {
 
     @Then("the request is rejected with bad request")
     public void theRequestIsRejectedWithBadRequest() {
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertProblem(HttpStatus.BAD_REQUEST);
     }
 }

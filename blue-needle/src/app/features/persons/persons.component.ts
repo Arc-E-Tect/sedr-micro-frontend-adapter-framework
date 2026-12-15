@@ -40,7 +40,7 @@ export class PersonsComponent {
     this.service
       .addPerson({ firstName: this.addForm.firstName.trim(), lastName: this.addForm.lastName.trim() })
       .then(r => this.addResult.set(r))
-      .catch(err => this.addError.set(err?.error?.message ?? err?.message ?? 'Failed to add person'))
+      .catch(err => this.addError.set(err?.error?.detail ?? err?.message ?? 'Failed to add person'))
       .finally(() => this.addLoading.set(false));
   }
 
@@ -58,7 +58,7 @@ export class PersonsComponent {
         if (err instanceof HttpErrorResponse && err.status === 404) {
           this.searchDone.set(true);
         } else {
-          this.searchError.set(err?.error?.message ?? err?.message ?? 'Failed to find persons');
+          this.searchError.set(err?.error?.detail ?? err?.message ?? 'Failed to find persons');
         }
       })
       .finally(() => this.searchLoading.set(false));
@@ -72,7 +72,7 @@ export class PersonsComponent {
     this.service
       .deletePerson(this.deleteForm.lastName.trim(), this.deleteForm.firstName.trim())
       .then(() => this.deleteSuccess.set(true))
-      .catch(err => this.deleteError.set(err?.error?.message ?? err?.message ?? 'Failed to delete person'))
+      .catch(err => this.deleteError.set(err?.error?.detail ?? err?.message ?? 'Failed to delete person'))
       .finally(() => this.deleteLoading.set(false));
   }
 }

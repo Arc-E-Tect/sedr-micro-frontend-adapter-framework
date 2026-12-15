@@ -5,6 +5,15 @@
     "urlPath": "/v1/familyties/lastnames/Ghost"
   },
   "response": {
-    "status": 404
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/problem+json"
+    },
+    "jsonBody": {
+      "title": "Not Found",
+      "status": 404,
+      "detail": "No persons with last name: Ghost",
+      "instance": "/v1/familyties/lastnames/Ghost"
+    }
   }
 }
