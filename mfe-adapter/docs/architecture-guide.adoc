@@ -239,6 +239,7 @@ Validation is activated by declaring an `ApiKeyValidator` bean in the applicatio
 
 The provided `StandardApiKeyValidator` implements the AG handshake: the AG validates the API key at the edge and signals its outcome via a configurable request header (`X-API-Key-Validated: true` by default).
 The validator rejects any request that arrives without this header, returning HTTP 403, preventing MFE Adapter endpoints from being called directly by any actor other than the AG.
+The health and info endpoints and the login endpoints (`/auth/**`) are exempt; the browser reaches the login endpoints through redirects, which carry no API-key header.
 
 When validation succeeds, `StandardApiKeyValidator` also reads an optional scope header (`X-API-Key-Scope` by default) and maps it to an `ApiKeyScope` enum value (`READ`, `WRITE`, or `AUDIT`).
 The resolved scope is stored as request attribute `mfa.api-key-scope` and carried in `ProxiedRequest.getApiKeyScope()`.

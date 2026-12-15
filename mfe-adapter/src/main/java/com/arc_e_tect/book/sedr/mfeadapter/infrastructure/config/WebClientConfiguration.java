@@ -5,11 +5,13 @@ import io.netty.handler.ssl.SslContextBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
+import com.arc_e_tect.sedr.utils.jacoco.marker.ExcludeFromJacocoGeneratedCodeCoverage;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
+import reactor.netty.tcp.SslProvider;
 
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.TrustManagerFactory;
@@ -37,6 +39,8 @@ import java.security.KeyStore;
 public class WebClientConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(WebClientConfiguration.class);
+    private static final String MTLS_JUSTIFICATION =
+            "mTLS keystore loading needs keystores; it is tested with issue #22 (F-15, mTLS)";
 
     private final MfeAdapterProperties mfeAdapterProperties;
 
@@ -47,7 +51,7 @@ public class WebClientConfiguration {
     @Bean("microserviceWebClient")
     @ConditionalOnMissingBean(name = "microserviceWebClient")
     public WebClient microserviceWebClient() {
-        HttpClient httpClient = buildMtlsHttpClient();
+        HttpClient httpClient = buildHttpClient();
         return WebClient.builder()
                 .baseUrl(mfeAdapterProperties.getMicroservice().getBaseUrl())
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
@@ -59,7 +63,7 @@ public class WebClientConfiguration {
     @ConditionalOnProperty(prefix = "mfe-adapter.authorization-service", name = "required",
             havingValue = "true", matchIfMissing = true)
     public WebClient authorizationServiceWebClient() {
-        HttpClient httpClient = buildMtlsHttpClient();
+        HttpClient httpClient = buildHttpClient();
         return WebClient.builder()
                 .baseUrl(mfeAdapterProperties.getAuthorizationService().getBaseUrl())
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
@@ -80,12 +84,16 @@ public class WebClientConfiguration {
     // Helpers
     // -----------------------------------------------------------------
 
-    private HttpClient buildMtlsHttpClient() {
+    private HttpClient buildHttpClient() {
         MfeAdapterProperties.Mtls mtls = mfeAdapterProperties.getMtls();
         if (!mtls.isEnabled()) {
             log.warn("mTLS is DISABLED – outbound connections will use plain TLS");
-            return HttpClient.create();
         }
+        return mtls.isEnabled() ? buildMtlsHttpClient(mtls) : HttpClient.create();
+    }
+
+    @ExcludeFromJacocoGeneratedCodeCoverage(justification = MTLS_JUSTIFICATION)
+    private HttpClient buildMtlsHttpClient(MfeAdapterProperties.Mtls mtls) {
         try {
             KeyManagerFactory kmf = loadKeyManagerFactory(mtls);
             TrustManagerFactory tmf = loadTrustManagerFactory(mtls);
@@ -94,12 +102,13 @@ public class WebClientConfiguration {
                     .trustManager(tmf)
                     .build();
             return HttpClient.create()
-                    .secure(spec -> spec.sslContext(sslContext));
+                    .secure(SslProvider.builder().sslContext(sslContext).build());
         } catch (Exception e) {
             throw new IllegalStateException("Failed to configure mTLS for outbound WebClient", e);
         }
     }
 
+    @ExcludeFromJacocoGeneratedCodeCoverage(justification = MTLS_JUSTIFICATION)
     private KeyManagerFactory loadKeyManagerFactory(MfeAdapterProperties.Mtls mtls) throws Exception {
         KeyStore ks = KeyStore.getInstance(mtls.getKeyStoreType());
         try (InputStream is = getClass().getClassLoader()
@@ -112,6 +121,7 @@ public class WebClientConfiguration {
         return kmf;
     }
 
+    @ExcludeFromJacocoGeneratedCodeCoverage(justification = MTLS_JUSTIFICATION)
     private TrustManagerFactory loadTrustManagerFactory(MfeAdapterProperties.Mtls mtls) throws Exception {
         KeyStore ts = KeyStore.getInstance(mtls.getTrustStoreType());
         try (InputStream is = getClass().getClassLoader()
@@ -124,6 +134,7 @@ public class WebClientConfiguration {
         return tmf;
     }
 
+    @ExcludeFromJacocoGeneratedCodeCoverage(justification = MTLS_JUSTIFICATION)
     private String stripClasspath(String location) {
         return location != null && location.startsWith("classpath:")
                 ? location.substring("classpath:".length())

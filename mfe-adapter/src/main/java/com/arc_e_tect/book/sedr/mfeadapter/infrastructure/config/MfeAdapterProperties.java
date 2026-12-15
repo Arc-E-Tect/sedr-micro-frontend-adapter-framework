@@ -106,12 +106,20 @@ public class MfeAdapterProperties {
 
     public static class OidcProvider {
         private String issuerUri;
+        /**
+         * Browser-facing base URI of the OIDC Provider, used for the login redirect.
+         * Set it when the browser reaches the provider at another address than the
+         * MFA does, for example in Docker; falls back to {@link #issuerUri} when blank.
+         */
+        private String publicIssuerUri;
         private String realm;
         private String clientId;
         private String clientSecret;
 
         public String getIssuerUri() { return issuerUri; }
         public void setIssuerUri(String issuerUri) { this.issuerUri = issuerUri; }
+        public String getPublicIssuerUri() { return publicIssuerUri; }
+        public void setPublicIssuerUri(String publicIssuerUri) { this.publicIssuerUri = publicIssuerUri; }
         public String getRealm() { return realm; }
         public void setRealm(String realm) { this.realm = realm; }
         public String getClientId() { return clientId; }

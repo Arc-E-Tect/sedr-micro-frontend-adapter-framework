@@ -201,6 +201,51 @@ class MfeAdapterRequestApplicationServiceTest {
         verifyNoInteractions(sessionStore, innerTokenService);
     }
 
+    @Test
+    @DisplayName("validator.supports() returns false → validator.validate() is never called")
+    void handle_validatorSupportsReturnsFalse_validatorSkipped() {
+        RequestValidator nonApplicableValidator = new RequestValidator() {
+            @Override
+            public boolean supports(ProxiedRequest request) { return false; }
+            @Override
+            public ValidationResult validate(ProxiedRequest request) {
+                throw new AssertionError("validate() must not be called when supports()=false");
+            }
+        };
+
+        service = new MfeAdapterRequestApplicationService(
+                sessionStore, innerTokenService, microserviceClient,
+                new MfeAdapterProperties(), List.of(nonApplicableValidator), List.of(), List.of());
+
+        ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
+        when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
+        when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
+        when(microserviceClient.forward(any(), any())).thenReturn(msResponse);
+
+        ProxiedResponse result = service.handle(buildRequest());
+
+        assertThat(result.getStatusCode()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("authorization-service.required=false → SecService call skipped, request still forwarded")
+    void handle_secServiceNotRequired_skipsInnerTokenSwap() {
+        MfeAdapterProperties props = new MfeAdapterProperties();
+        props.getAuthorizationService().setRequired(false);
+
+        service = new MfeAdapterRequestApplicationService(
+                sessionStore, innerTokenService, microserviceClient,
+                props, List.of(), List.of(), List.of());
+
+        ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
+        when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
+        when(microserviceClient.forward(any(), any())).thenReturn(msResponse);
+
+        ProxiedResponse result = service.handle(buildRequest());
+
+        assertThat(result.getStatusCode()).isEqualTo(200);
+    }
+
     // -----------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------

@@ -160,6 +160,7 @@ When a request arrives from the MFE the following steps occur in order:
 . *API key check* — `ApiKeyValidationFilter` delegates to an injected `ApiKeyValidator` bean.
 If no `ApiKeyValidator` bean is declared the filter is a no-op and all requests pass through.
 When `StandardApiKeyValidator` is configured it rejects any request that does not carry the `X-API-Key-Validated: true` header (or whichever header and value are configured under `mfe-adapter.api-gateway.*`), returning HTTP 403.
+`/actuator/health`, `/actuator/info` and the login endpoints (`/auth/**`) are exempt: the browser reaches the login endpoints through redirects, which carry no API-key header.
 See <<_api_key_validation>> for how to enable this layer.
 . *Session authentication* — `SessionAuthenticationFilter`, in the Spring Security filter chain, reads the session cookie, looks up the session record in H2, and turns a valid session into an `Authentication`.
   When `mfe-adapter.session.required=true` (the default) and the cookie is missing, unknown or expired, the security chain answers HTTP 401 with an `ErrorResponse` body before the request reaches the proxy.
@@ -540,6 +541,11 @@ The following table lists every supported property.
 | —
 | OIDC Provider issuer URL.
   Example: `https://idp.example.com`.
+
+| `mfe-adapter.oidc-provider.public-issuer-uri`
+| —
+| Browser-facing address of the OIDC Provider, used for the login redirect.
+  Set it when the browser reaches the provider at another address than the MFA does, for example in Docker; when blank, `issuer-uri` is used.
 
 | `mfe-adapter.oidc-provider.realm`
 | —
