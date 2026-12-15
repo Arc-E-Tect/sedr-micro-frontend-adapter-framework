@@ -119,7 +119,7 @@ Spring Boot).
 Four Dutch-named schema files were added under `openapi/components/mfa/`:
 
 * `DutchPersonRequest.yaml` — `voornaam`, `achternaam`
-* `DutchPersonResponse.yaml` — `voornaam`, `achternaam`
+* `DutchPersonResponse.yaml` — `id`, `voornaam`, `achternaam`
 * `DutchRelationshipRequest.yaml` — `vanVoornaam`, `vanAchternaam`,
   `naarVoornaam`, `naarAchternaam`, `soort`
 * `DutchRelationshipResponse.yaml` — `id`, `vanPersoonId`, `naarPersoonId`, `soort`

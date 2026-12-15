@@ -1,11 +1,10 @@
 type: object
+description: Error returned by the microservice.
 properties:
-  status:
-    type: integer
-    example: 404
-  error:
+  timestamp:
     type: string
-    example: Not Found
+    format: date-time
+    example: '2026-12-15T10:15:30Z'
   message:
     type: string
     example: No persons found with lastName Smith

@@ -189,7 +189,8 @@ mfa-example-payload-shaping/
         ├── DutchPersonRequest.yaml
         ├── DutchPersonResponse.yaml
         ├── DutchRelationshipRequest.yaml
-        └── DutchRelationshipResponse.yaml
+        ├── DutchRelationshipResponse.yaml
+        └── MfaErrorResponse.yaml
 ----
 
 == payload-shaper Profile — What Is Disabled

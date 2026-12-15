@@ -1,5 +1,9 @@
 type: object
 properties:
+  id:
+    type: string
+    format: uuid
+    example: 11111111-1111-1111-1111-111111111111
   voornaam:
     type: string
     example: Jan
