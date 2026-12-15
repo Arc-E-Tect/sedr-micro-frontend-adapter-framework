@@ -4,11 +4,11 @@ import com.arc_e_tect.examples.mfeadapter.domain.spi.DutchToEnglishRequestTransf
 import com.arc_e_tect.examples.mfeadapter.domain.spi.EnglishToDutchResponseTransformer;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.RegexRoutingStrategy;
 import com.arc_e_tect.examples.mfeadapter.domain.spi.RoutingStrategy;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Spring configuration that registers the route-mapping beans.
@@ -23,21 +23,9 @@ import org.springframework.context.annotation.Profile;
 @EnableConfigurationProperties(RouteMappingProperties.class)
 public class RouteMappingConfiguration {
 
-    /**
-     * Explicit Jackson 2 {@link ObjectMapper} bean.
-     *
-     * <p>Spring Boot 4 auto-configures a Jackson 3 ({@code tools.jackson}) mapper,
-     * which is a different class. The payload transformers depend on the Jackson 2
-     * API ({@code com.fasterxml.jackson}), so we register the mapper explicitly.
-     */
     @Bean
     public RoutingStrategy routingStrategy(RouteMappingProperties routeMappingProperties) {
         return new RegexRoutingStrategy(routeMappingProperties);
-    }
-
-    @Bean
-    public ObjectMapper objectMapper() {
-        return new ObjectMapper();
     }
 
     @Bean

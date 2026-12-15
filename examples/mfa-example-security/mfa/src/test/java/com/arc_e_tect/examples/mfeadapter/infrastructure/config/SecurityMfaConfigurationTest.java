@@ -2,10 +2,10 @@ package com.arc_e_tect.examples.mfeadapter.infrastructure.config;
 
 import com.arc_e_tect.examples.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.examples.mfeadapter.infrastructure.inbound.web.filter.ApiKeyValidator;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,23 +38,16 @@ class SecurityMfaConfigurationTest {
     }
 
     @Test
-    @DisplayName("objectMapper – creates a non-null ObjectMapper")
-    void objectMapper_createsBean() {
-        ObjectMapper mapper = config.objectMapper();
-        assertThat(mapper).isNotNull();
-    }
-
-    @Test
     @DisplayName("dutchToEnglishRequestTransformer – creates transformer bean")
     void dutchToEnglishRequestTransformer_createsBean() {
-        ObjectMapper mapper = config.objectMapper();
+        ObjectMapper mapper = new ObjectMapper();
         assertThat(config.dutchToEnglishRequestTransformer(mapper)).isNotNull();
     }
 
     @Test
     @DisplayName("englishToDutchResponseTransformer – creates transformer bean")
     void englishToDutchResponseTransformer_createsBean() {
-        ObjectMapper mapper = config.objectMapper();
+        ObjectMapper mapper = new ObjectMapper();
         assertThat(config.englishToDutchResponseTransformer(mapper)).isNotNull();
     }
 

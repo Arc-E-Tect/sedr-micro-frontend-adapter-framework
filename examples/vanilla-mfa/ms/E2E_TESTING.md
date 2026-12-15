@@ -135,7 +135,7 @@ export H2_PASSWORD='your-strong-h2-password'
 Minimum prerequisites:
 
 - Docker + Docker Compose
-- Java 21
+- Java 25
 - Gradle wrapper (`./gradlew`)
 
 Required shell environment for E2E:

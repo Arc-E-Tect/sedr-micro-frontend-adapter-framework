@@ -2,7 +2,7 @@
 # Requires: app/build/libs/familyTies-*.jar must exist on the host before building.
 # Build locally first: ./gradlew :app:bootJar -x test --no-daemon  (run inside ms/)
 # Then run: docker compose -f docker-compose.prebuilt.yml up --build  (from example root)
-FROM eclipse-temurin:21-jre AS runtime
+FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
 # Install curl for health checks

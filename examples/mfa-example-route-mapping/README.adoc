@@ -46,8 +46,8 @@ No MFA framework code was modified; the beans are injected via the SPI.
 
 == Prerequisites
 
-* Java 21
-* Node.js 22 / npm 11
+* Java 25
+* Node.js 26 / npm 11
 * Docker & Docker Compose (for the containerised run)
 
 == Running Locally (without Docker)

@@ -11,20 +11,18 @@ import com.arc_e_tect.examples.familyties.application.port.inbound.FamilyQueryUs
 import com.arc_e_tect.examples.familyties.application.port.inbound.PersonCommandUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.RelationshipCommandUseCase;
 import com.arc_e_tect.examples.familyties.application.port.inbound.RelationshipQueryUseCase;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.restdocs.RestDocumentationContextProvider;
 import org.springframework.restdocs.RestDocumentationExtension;
 import org.springframework.restdocs.payload.FieldDescriptor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Collections;
 import java.util.List;
@@ -70,17 +68,17 @@ class FamilyContractTest {
     private RelationshipQueryUseCase relationshipQueryUseCase;
 
     private MockMvc mockMvc;
-    private ObjectMapper objectMapper;
+    private JsonMapper jsonMapper;
 
     @BeforeEach
     void setup(RestDocumentationContextProvider restDocumentation) {
-    objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    jsonMapper = new JsonMapper();
 
     mockMvc = MockMvcBuilders.standaloneSetup(
             new FamilyController(personCommandUseCase, familyQueryUseCase),
             new RelationshipController(relationshipCommandUseCase, relationshipQueryUseCase))
         .setControllerAdvice(new RestExceptionHandler())
-        .setMessageConverters(new MappingJackson2HttpMessageConverter(objectMapper))
+        .setMessageConverters(new JacksonJsonHttpMessageConverter(jsonMapper))
         .apply(documentationConfiguration(restDocumentation))
         .build();
     }
@@ -370,7 +368,7 @@ class FamilyContractTest {
     };
     }
 
-    private String json(Object value) throws JsonProcessingException {
-    return objectMapper.writeValueAsString(value);
+    private String json(Object value) {
+    return jsonMapper.writeValueAsString(value);
     }
 }

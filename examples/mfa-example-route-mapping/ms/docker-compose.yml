@@ -13,7 +13,7 @@ services:
     ports:
       - "8081:8081"
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_DB: familyties
       POSTGRES_USER: familyties
@@ -21,7 +21,7 @@ services:
     ports:
       - "5432:5432"
   wiremock:
-    image: wiremock/wiremock:3.13.2-3
+    image: wiremock/wiremock:4.0.0-beta.44-1
     command: "--verbose --global-response-templating"
     volumes:
       - ./app/src/main/resources/wiremock:/home/wiremock

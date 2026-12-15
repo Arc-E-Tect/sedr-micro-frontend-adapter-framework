@@ -34,7 +34,7 @@ services:
 
   # ── WireMock OIDC Identity Provider (Keycloak-style) ────────────────────────
   wiremock-idp:
-    image: wiremock/wiremock:latest
+    image: wiremock/wiremock:4.0.0-beta.44-1
     command:
       - "--port=8080"
       - "--local-response-templating"
@@ -51,7 +51,7 @@ services:
 
   # ── WireMock Authorization Service (token swap) ──────────────────────────────
   wiremock-authz:
-    image: wiremock/wiremock:latest
+    image: wiremock/wiremock:4.0.0-beta.44-1
     command:
       - "--port=8080"
     volumes:
@@ -98,7 +98,7 @@ services:
 
   # ── Micro-Frontend (Angular dev server) ──────────────────────────────────────
   mfe:
-    image: node:22-alpine
+    image: node:26-alpine
     working_dir: /app
     volumes:
       - ./mfe:/app

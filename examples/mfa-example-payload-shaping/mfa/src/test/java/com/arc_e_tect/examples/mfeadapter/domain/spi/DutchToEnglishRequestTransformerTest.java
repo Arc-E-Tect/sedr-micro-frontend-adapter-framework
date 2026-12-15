@@ -1,10 +1,10 @@
 package com.arc_e_tect.examples.mfeadapter.domain.spi;
 
 import com.arc_e_tect.examples.mfeadapter.domain.model.ProxiedRequest;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 

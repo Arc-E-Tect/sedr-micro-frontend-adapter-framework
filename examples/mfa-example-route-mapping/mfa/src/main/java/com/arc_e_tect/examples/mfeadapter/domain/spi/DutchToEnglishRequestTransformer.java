@@ -1,10 +1,10 @@
 package com.arc_e_tect.examples.mfeadapter.domain.spi;
 
 import com.arc_e_tect.examples.mfeadapter.domain.model.ProxiedRequest;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -68,7 +68,7 @@ public class DutchToEnglishRequestTransformer implements RequestTransformer {
                     .apiKeyScope(request.getApiKeyScope())
                     .version(request.getVersion())
                     .build();
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             // Body is not JSON — return the request unchanged
             return request;
         }

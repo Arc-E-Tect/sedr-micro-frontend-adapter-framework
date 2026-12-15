@@ -20,7 +20,7 @@ Browser
 === Components
 
 `mfe/`::
-Angular 21 single-page application.
+Angular 22 single-page application.
 Renders two feature panels (Relationship, Social Network) that call the MFA proxy.
 In development, `proxy.conf.json` routes all `/actuator/*` and `/v1/*` requests to `http://localhost:8080`.
 In Docker, nginx handles the proxying via `nginx.conf`.
@@ -40,8 +40,8 @@ OpenAPI 3 specification files describing the MS REST contract.
 
 == Prerequisites
 
-* Java 21
-* Node.js 22 / npm 11
+* Java 25
+* Node.js 26 / npm 11
 * Docker & Docker Compose (for the containerised run)
 
 == Running Locally (without Docker)

@@ -77,8 +77,8 @@ In a production deployment `http-only: true` would be used and the session check
 
 == Prerequisites
 
-* Java 21
-* Node.js 22 / npm 11
+* Java 25
+* Node.js 26 / npm 11
 * Docker & Docker Compose (for the containerised run)
 
 == Running Locally (without Docker)

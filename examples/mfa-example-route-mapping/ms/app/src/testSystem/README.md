@@ -15,7 +15,7 @@ export POSTGRES_PASSWORD='your-password'
 
 ## Architecture
 
-- **Database**: PostgreSQL 17.4-alpine via Testcontainers (automatically managed)
+- **Database**: PostgreSQL 19-alpine via Testcontainers (automatically managed)
 - **Transport**: HTTPS with self-signed SSL certificate
 - **Application**: Embedded Spring Boot on random port
 - **External Services**: WireMock stubs (via Testcontainers, when needed)
@@ -72,7 +72,7 @@ Key configuration:
 ```yaml
 spring:
   datasource:
-    url: jdbc:tc:postgresql:17.4-alpine:///familyties?TC_DAEMON=true
+    url: jdbc:tc:postgresql:19-alpine:///familyties?TC_DAEMON=true
     driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
 server:
   ssl:
