@@ -21,9 +21,6 @@ RUN chmod +x ./gradlew && ./gradlew :app:dependencies --no-daemon > /dev/null 2>
 # Now copy the source code (changes frequently)
 COPY app/src ./app/src/
 
-# For E2E testing: Replace main keystore with testE2E keystore that uses SSL_KEYSTORE_PASSWORD
-COPY app/src/testE2E/resources/ssl/keystore.p12 ./app/src/main/resources/keystore.p12
-
 # Build the application (skip tests as they'll run separately)
 # Dependencies are already cached from previous step
 RUN ./gradlew :app:clean :app:bootJar -x test --no-daemon
@@ -50,9 +47,9 @@ USER familyties
 # Expose port
 EXPOSE 8080 8443
 
-# Health check
+# Health check: plain HTTP on the server port; a stack that turns on TLS sets its own health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
-  CMD curl -f -k https://localhost:8443/actuator/health || exit 1
+  CMD curl -f http://localhost:${SERVER_PORT:-8080}/actuator/health || exit 1
 
 # Run the application
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
