@@ -339,15 +339,47 @@ Declare a `VersionExtractionStrategy` bean to extract the API version from inbou
 
 Two ready-made implementations are provided:
 
-`PathVersionExtractionStrategy` — parses the version from a `/v{n}/` path prefix (optionally followed by a channel segment):
+`PathVersionExtractionStrategy` — parses the version from a `/v{n}/` path prefix, optionally followed by the name of a frontend channel:
 
 [source,java]
 ----
 @Bean
-public VersionExtractionStrategy versionExtractionStrategy() {
-    return new PathVersionExtractionStrategy();
+public VersionExtractionStrategy versionExtractionStrategy(MfeAdapterProperties props) {
+    return new PathVersionExtractionStrategy(props);
 }
 ----
+
+[source,yaml]
+----
+mfe-adapter:
+  versioning:
+    channels: [web, mobile, agentic]   # none by default
+----
+
+Only a name in `channels` is a channel, only directly after the version, and only in exactly the same upper and lower case.
+Every other segment belongs to the resource and stays in the path:
+
+[cols="2,1,1,2"]
+|===
+|Request path |Version |Channel |Forwarded path
+
+|`/v1/customers`
+|`1`
+|—
+|`/customers`
+
+|`/v2/web/customers/42`
+|`2`
+|`web`
+|`/customers/42`
+
+|`/v2/customers/web`
+|`2`
+|—
+|`/customers/web`
+|===
+
+Don't name a channel after a resource: with a channel `customers`, the path `/v1/customers/42` is forwarded as `/42`.
 
 `HeaderVersionExtractionStrategy` — reads the version from a configurable header:
 
@@ -366,8 +398,9 @@ mfe-adapter:
     version-header: X-API-Version   # header carrying the version
 ----
 
-The extracted version is stored in `ProxiedRequest.getVersion()` and is available to SPI implementations.
-The path prefix is stripped before forwarding when using `PathVersionExtractionStrategy`.
+The extracted version is available to SPI implementations in `ProxiedRequest.getVersion()`, and the channel in `ProxiedRequest.getChannel()`.
+Both are `null` when the request has none, and the framework doesn't send them to the microservice.
+`PathVersionExtractionStrategy` strips them from the path before the request is forwarded; `HeaderVersionExtractionStrategy` leaves the path as it is.
 
 === Enabling Custom Routing
 
@@ -918,10 +951,16 @@ public class VersionPrefixTransformer implements RequestTransformer {
                 .queryString(request.getQueryString())
                 .headers(request.getHeaders())
                 .body(request.getBody())
+                .apiKeyScope(request.getApiKeyScope())
+                .version(request.getVersion())
+                .channel(request.getChannel())
                 .build();
     }
 }
 ----
+
+Copy everything that the transformer doesn't change: what it leaves out is lost for the rest of the pipeline.
+Without `apiKeyScope`, for example, the microservice doesn't get the scope header.
 
 Multiple `RequestTransformer` beans are applied in Spring bean order.
 Each transformer receives the output of the previous one.
@@ -1113,6 +1152,10 @@ The following table lists every supported property.
 | `mfe-adapter.versioning.version-header`
 | `X-API-Version`
 | Header read by `HeaderVersionExtractionStrategy` when extracting the API version.
+
+| `mfe-adapter.versioning.channels`
+| _(empty)_
+| Names of the frontend channels that `PathVersionExtractionStrategy` recognises after the version in the path.
 
 | `mfe-adapter.routing.strip-prefix`
 | `false`

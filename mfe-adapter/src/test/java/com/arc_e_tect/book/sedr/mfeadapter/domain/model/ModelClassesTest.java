@@ -53,15 +53,17 @@ class ModelClassesTest {
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("ProxiedRequest.Builder – apiKeyScope and version are set")
-    void proxiedRequest_apiKeyScopeAndVersion() {
+    @DisplayName("ProxiedRequest.Builder – apiKeyScope, version and channel are set")
+    void proxiedRequest_apiKeyScopeVersionAndChannel() {
         ProxiedRequest req = ProxiedRequest.builder()
                 .method("POST").path("/v2/persons")
                 .version("2")
+                .channel("web")
                 .apiKeyScope(ApiKeyScope.WRITE)
                 .build();
 
         assertThat(req.getVersion()).isEqualTo("2");
+        assertThat(req.getChannel()).isEqualTo("web");
         assertThat(req.getApiKeyScope()).isEqualTo(ApiKeyScope.WRITE);
     }
 

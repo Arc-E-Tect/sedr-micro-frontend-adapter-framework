@@ -24,6 +24,7 @@ public final class ProxiedRequest {
     private final byte[] body;
     private final ApiKeyScope apiKeyScope;
     private final String version;
+    private final String channel;
 
     private ProxiedRequest(Builder builder) {
         this.method = builder.method;
@@ -33,6 +34,7 @@ public final class ProxiedRequest {
         this.body = builder.body != null ? builder.body.clone() : new byte[0];
         this.apiKeyScope = builder.apiKeyScope;
         this.version = builder.version;
+        this.channel = builder.channel;
     }
 
     public String getMethod() {
@@ -65,6 +67,11 @@ public final class ProxiedRequest {
         return version;
     }
 
+    /** The frontend channel extracted from the request path, such as {@code web}, or {@code null} if none. */
+    public String getChannel() {
+        return channel;
+    }
+
     // -----------------------------------------------------------------
     // Builder
     // -----------------------------------------------------------------
@@ -82,6 +89,7 @@ public final class ProxiedRequest {
         private byte[] body;
         private ApiKeyScope apiKeyScope;
         private String version;
+        private String channel;
 
         public Builder method(String method) {
             this.method = method;
@@ -115,6 +123,11 @@ public final class ProxiedRequest {
 
         public Builder version(String version) {
             this.version = version;
+            return this;
+        }
+
+        public Builder channel(String channel) {
+            this.channel = channel;
             return this;
         }
 

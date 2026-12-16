@@ -4,7 +4,9 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.HeaderVersionExtractionStrategy;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.PathVersionExtractionStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionedPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -120,6 +122,24 @@ class MfeAdapterProxyControllerTest {
         ResponseEntity<byte[]> result = controller.proxy(req);
 
         assertThat(result.getStatusCode().value()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("proxy – passes the version, the channel and the stripped path to the pipeline")
+    void proxy_versionAndChannel_arePassedOn() throws Exception {
+        MfeAdapterProperties props = new MfeAdapterProperties();
+        props.getVersioning().setChannels(List.of("web"));
+        controller = new MfeAdapterProxyController(handleRequestUseCase,
+                Optional.of(new PathVersionExtractionStrategy(props)));
+        ArgumentCaptor<ProxiedRequest> request = ArgumentCaptor.captor();
+        when(handleRequestUseCase.handle(request.capture(), isNull()))
+                .thenReturn(ProxiedResponse.builder().statusCode(200).build());
+
+        controller.proxy(new MockHttpServletRequest("GET", "/v2/web/persons/42"));
+
+        assertThat(request.getValue().getVersion()).isEqualTo("2");
+        assertThat(request.getValue().getChannel()).isEqualTo("web");
+        assertThat(request.getValue().getPath()).isEqualTo("/persons/42");
     }
 
     @Test

@@ -1,12 +1,15 @@
 package com.arc_e_tect.examples.mfeadapter.domain.spi;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -166,6 +169,25 @@ class DutchToEnglishRequestTransformerTest {
                 .containsEntry("lastName", "Smit")
                 .doesNotContainKey("voornaam")
                 .doesNotContainKey("achternaam");
+    }
+
+    @Test
+    @DisplayName("transform() changes only the body")
+    void transform_keepsTheRestOfTheRequest() {
+        ProxiedRequest request = ProxiedRequest.builder()
+                .method("POST")
+                .path("/v1/familyties/persons")
+                .queryString("a=b")
+                .headers(Map.of("Accept", List.of("application/json")))
+                .body("{\"voornaam\":\"Jan\"}".getBytes(StandardCharsets.UTF_8))
+                .apiKeyScope(ApiKeyScope.WRITE)
+                .version("2")
+                .channel("web")
+                .build();
+
+        ProxiedRequest result = transformer.transform(request);
+
+        assertThat(result).usingRecursiveComparison().ignoringFields("body").isEqualTo(request);
     }
 
     // -------------------------------------------------------------------------
