@@ -220,13 +220,20 @@ cd gateway
 ./gradlew check
 ----
 
-=== Trust chain (end to end)
+=== Whole example (end to end)
 
-`smoke-test.sh` starts the example with Docker Compose, checks that only the gateway reaches the MFA, and stops it again.
+`smoke-test.sh` starts the example with Docker Compose, checks that only the gateway reaches the MFA and that a user can log in through the MFE, and stops it again.
 
 [source,bash]
 ----
 ./smoke-test.sh
+----
+
+To test the pre-built variant, build the jars first (see <<_running_offline_pre_built_artifacts>>) and name its Compose file:
+
+[source,bash]
+----
+./smoke-test.sh docker-compose.prebuilt.yml
 ----
 
 === MFE (Angular unit tests)
@@ -340,7 +347,7 @@ Field _values_ are not translated; only JSON key names are renamed.
 ----
 mfa-example-security/
 ├── docker-compose.yml                   # orchestrates MFE + gateway + MFA + MS + WireMock IdP + WireMock Authz
-├── smoke-test.sh                        # end-to-end check of the trust chain
+├── smoke-test.sh                        # end-to-end check of the trust chain and the login
 ├── certs/
 │   └── create-certs.sh                  # creates the certificates for mutual TLS
 ├── gateway/                             # API gateway (Spring Cloud Gateway)
