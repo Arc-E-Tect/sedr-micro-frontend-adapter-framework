@@ -17,16 +17,22 @@ spring:
       enabled: true
       path: /h2-console
 
+  security:
+    oauth2:
+      client:
+        registration:
+          oidc:
+            client-id: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID:mfe-adapter-local}
+            client-secret: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET:}
+            redirect-uri: http://localhost:8080/auth/callback
+        provider:
+          oidc:
+            issuer-uri: ${MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI:http://localhost:8090/realms/local-dev}
+
 mfe-adapter:
   security:
     mtls:
       enabled: false  # Disable mTLS; use plain HTTP for local services
-
-  oidc-provider:
-    issuer-uri: http://localhost:8090
-    realm: local-dev
-    client-id: mfe-adapter-local
-    client-secret: local-secret
 
   authorization-service:
     base-url: http://localhost:8181

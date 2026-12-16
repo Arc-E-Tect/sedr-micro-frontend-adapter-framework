@@ -29,8 +29,8 @@ import java.security.KeyStore;
  *   <li><b>authorizationServiceWebClient</b> – mTLS-enabled client used to call
  *       the Authorization Service for inner-token exchange; only when
  *       {@code mfe-adapter.security.token-exchange.enabled} is {@code true}.</li>
- *   <li><b>oidcProviderWebClient</b> – plain TLS client used to talk to the OIDC Provider
- *       (the OIDC Provider typically terminates at the load balancer); only when
+ *   <li><b>oidcProviderWebClient</b> – plain TLS client used to revoke a user token
+ *       at the OIDC Provider; only when
  *       {@code mfe-adapter.security.login.enabled} is {@code true}.</li>
  * </ol>
  *
@@ -75,9 +75,7 @@ public class WebClientConfiguration {
     @ConditionalOnProperty(prefix = "mfe-adapter.security.login", name = "enabled",
             havingValue = "true")
     public WebClient oidcProviderWebClient() {
-        return WebClient.builder()
-                .baseUrl(mfeAdapterProperties.getOidcProvider().getIssuerUri())
-                .build();
+        return WebClient.create();
     }
 
     // -----------------------------------------------------------------

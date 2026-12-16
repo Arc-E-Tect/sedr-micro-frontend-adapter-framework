@@ -3,39 +3,49 @@ skinparam sequenceArrowThickness 1.5
 skinparam roundcorner 8
 skinparam backgroundColor white
 
-title OAuth2 Authentication Flow — MFA Template
+title Login with OpenID Connect — MFA Template
 
 actor "End User" as User
-participant "Angular MFE" as MFE
+participant "Browser (MFE)" as MFE
 participant "API Gateway" as AG
 participant "MFA" as MFA
 participant "Identity Provider (IdP)" as IdP
 
 == Login initiation ==
 
-User -> MFE : clicks "Login"
-MFE -> AG : GET /auth/login
-AG -> MFA : GET /auth/login
-MFA -> MFA : IdPAdapter.buildAuthorizationUrl()\n(state = random UUID)
-MFA --> AG : 302 Location: {idp}/auth?response_type=code\n&client_id=...&state=...
-AG --> MFE : 302 redirect
-MFE --> IdP : GET /auth\n[browser redirect]
+User -> MFE : opens a page that needs a login
+MFE -> AG : GET /auth/login?redirect_uri=/persons/1
+AG -> MFA : GET /auth/login?redirect_uri=/persons/1
+MFA -> MFA : is the page on the allow-list?\n(no: 400)
+opt first login since the MFA started
+  MFA -> IdP : GET /.well-known/openid-configuration
+  IdP --> MFA : addresses and issuer
+end
+MFA -> MFA : new state, nonce and PKCE verifier,\nkept with the page in a session\nthat isn't logged in
+MFA --> MFE : 302 Location: {authorization_endpoint}\n?response_type=code&client_id&redirect_uri&scope=openid\n&state&nonce&code_challenge&code_challenge_method=S256\nSet-Cookie: __Host-MFESESSION
+MFE -> IdP : GET {authorization_endpoint}\n[browser redirect]
 
-== Identity Provider (IdP) authentication ==
+== Authentication at the Identity Provider (IdP) ==
 
-IdP -> User : Login form
+IdP -> User : login form
 User --> IdP : credentials
-IdP --> MFE : 302 Location: /auth/callback?code=...&state=...
+IdP --> MFE : 302 Location: {redirect_uri}?code&state
 
-== Authorization Code exchange ==
+== Authorization code exchange ==
 
-MFE -> AG : GET /auth/callback?code=...&state=...
-AG -> MFA : GET /auth/callback?code=...&state=...
-MFA -> IdP : POST /token\n[grant_type=authorization_code, code=...,\nclient_id, client_secret]
-IdP --> MFA : { access_token, expires_in, ... }
-MFA -> MFA : AuthenticationApplicationService.authenticate()
-MFA -> MFA : UserSession.start(userToken)\nDelete the existing session, if any,\nand start a new one in Spring Session
-MFA --> AG : 302 Location: /\nSet-Cookie: __Host-MFESESSION=<session id>;\nPath=/; Secure; HttpOnly; SameSite=Lax
-AG --> MFE : 302 + Set-Cookie forwarded
+MFE -> AG : GET /auth/callback?code&state
+AG -> MFA : GET /auth/callback?code&state
+MFA -> MFA : does the state belong to this\nbrowser's login? (no: 401)
+MFA -> IdP : POST {token_endpoint}\n[grant_type=authorization_code, code,\nredirect_uri, code_verifier, client credentials]
+IdP --> MFA : { access_token, id_token, expires_in }
+MFA -> IdP : GET {jwks_uri}
+IdP --> MFA : signing keys
+MFA -> MFA : validate the ID token: signature, issuer,\naudience, expiry, nonce (not valid: 401)
+opt the IdP has a user-info endpoint
+  MFA -> IdP : GET {userinfo_endpoint}
+  IdP --> MFA : the user's claims
+end
+MFA -> MFA : UserSession.start(userToken)\nDelete the login's session and\nstart a new one in Spring Session
+MFA --> MFE : 302 Location: /persons/1\nSet-Cookie: __Host-MFESESSION=<new session id>;\nPath=/; Secure; HttpOnly; SameSite=Lax
 MFE -> User : logged in
 @enduml

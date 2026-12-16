@@ -91,24 +91,21 @@ class MfeAdapterPropertiesSupplementTest {
     }
 
     // -----------------------------------------------------------------
-    // OidcProvider
+    // Login
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("OidcProvider – setters and getters round-trip")
-    void oidcProvider_settersGetters() {
-        MfeAdapterProperties.OidcProvider oidc = new MfeAdapterProperties.OidcProvider();
-        oidc.setIssuerUri("http://idp.example.com");
-        oidc.setPublicIssuerUri("http://localhost:8082/realms/mfa");
-        oidc.setRealm("mfa-realm");
-        oidc.setClientId("client-id");
-        oidc.setClientSecret("secret");
+    @DisplayName("Login – the user goes to / after the login by default, and no other page is allowed; both can be set")
+    void login_redirectUris() {
+        MfeAdapterProperties.Login login = new MfeAdapterProperties.Login();
+        assertThat(login.getDefaultRedirectUri()).isEqualTo("/");
+        assertThat(login.getAllowedRedirectUris()).isEmpty();
 
-        assertThat(oidc.getIssuerUri()).isEqualTo("http://idp.example.com");
-        assertThat(oidc.getPublicIssuerUri()).isEqualTo("http://localhost:8082/realms/mfa");
-        assertThat(oidc.getRealm()).isEqualTo("mfa-realm");
-        assertThat(oidc.getClientId()).isEqualTo("client-id");
-        assertThat(oidc.getClientSecret()).isEqualTo("secret");
+        login.setDefaultRedirectUri("/persons");
+        login.setAllowedRedirectUris(java.util.List.of("/persons/**"));
+
+        assertThat(login.getDefaultRedirectUri()).isEqualTo("/persons");
+        assertThat(login.getAllowedRedirectUris()).containsExactly("/persons/**");
     }
 
     // -----------------------------------------------------------------
@@ -203,7 +200,7 @@ class MfeAdapterPropertiesSupplementTest {
         MfeAdapterProperties p = new MfeAdapterProperties();
         p.setSession(new MfeAdapterProperties.Session());
         p.setApiGateway(new MfeAdapterProperties.ApiGateway());
-        p.setOidcProvider(new MfeAdapterProperties.OidcProvider());
+        p.setLogin(new MfeAdapterProperties.Login());
         p.setAuthorizationService(new MfeAdapterProperties.AuthorizationService());
         p.setMicroservice(new MfeAdapterProperties.Microservice());
         p.setVersioning(new MfeAdapterProperties.Versioning());
@@ -213,7 +210,7 @@ class MfeAdapterPropertiesSupplementTest {
 
         assertThat(p.getSession()).isNotNull();
         assertThat(p.getApiGateway()).isNotNull();
-        assertThat(p.getOidcProvider()).isNotNull();
+        assertThat(p.getLogin()).isNotNull();
         assertThat(p.getAuthorizationService()).isNotNull();
         assertThat(p.getMicroservice()).isNotNull();
         assertThat(p.getVersioning()).isNotNull();

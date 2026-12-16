@@ -7,7 +7,7 @@
 #   (cd mfa && ./gradlew bootJar -x test --no-daemon)
 #   (cd gateway && ./gradlew bootJar -x test --no-daemon)
 #
-# Then start the stack:
+# Then set SECURITY_MFA_CLIENT_SECRET and SECURITY_MFA_USER_PASSWORD and start the stack:
 #
 #   docker compose -f docker-compose.prebuilt.yml up --build
 #
@@ -35,21 +35,29 @@ services:
       start_period: 45s
       retries: 3
 
-  # ── WireMock OIDC Identity Provider (Keycloak-style) ────────────────────────
-  wiremock-idp:
-    image: wiremock/wiremock:4.0.0-beta.44-1
-    command:
-      - "--port=8080"
-      - "--local-response-templating"
+  # ── Identity provider (Keycloak) with the realm in keycloak/mfa-realm.json ───
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HTTP_PORT: "8082"
+      # The browser and the MFA use the same address, because it is the issuer of the ID tokens;
+      # keycloak-forward makes it work for the MFA
+      KC_HOSTNAME: http://localhost:8082
+      KC_HEALTH_ENABLED: "true"
+      # The realm file refers to these
+      SECURITY_MFA_CLIENT_SECRET: ${SECURITY_MFA_CLIENT_SECRET:?set SECURITY_MFA_CLIENT_SECRET to a client secret of your own}
+      SECURITY_MFA_USER_PASSWORD: ${SECURITY_MFA_USER_PASSWORD:?set SECURITY_MFA_USER_PASSWORD to a password for the demo user jan}
     volumes:
-      - ./wiremock/idp:/home/wiremock
+      - ./keycloak/mfa-realm.json:/opt/keycloak/data/import/mfa-realm.json:ro
     ports:
-      - "8082:8080"
+      - "8082:8082"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/__admin/health"]
-      interval: 15s
+      # The image has no curl
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
       timeout: 5s
-      start_period: 20s
+      start_period: 90s
       retries: 3
 
   # ── WireMock Authorization Service (token swap) ──────────────────────────────
@@ -86,11 +94,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: security-mfa,mtls
       MFE_ADAPTER_MICROSERVICE_BASE_URL: http://ms:8081
-      MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI: http://wiremock-idp:8080/realms/mfa
-      # Public URL used in the browser redirect to the IdP (port 8082 is the published port for wiremock-idp)
-      MFE_ADAPTER_OIDC_PROVIDER_PUBLIC_ISSUER_URI: http://localhost:8082/realms/mfa
-      MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID: security-mfa-client
-      MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET: security-mfa-secret
+      SECURITY_MFA_CLIENT_SECRET: ${SECURITY_MFA_CLIENT_SECRET:?set SECURITY_MFA_CLIENT_SECRET to a client secret of your own}
       MFE_ADAPTER_AUTHZ_BASE_URL: http://wiremock-authz:8080
     volumes:
       - mfa-certs:/certs:ro
@@ -100,7 +104,7 @@ services:
         condition: service_completed_successfully
       ms:
         condition: service_healthy
-      wiremock-idp:
+      keycloak:
         condition: service_healthy
       wiremock-authz:
         condition: service_healthy
@@ -111,6 +115,12 @@ services:
       timeout: 5s
       start_period: 45s
       retries: 3
+
+  # ── Keycloak at the MFA's own localhost:8082, the address the browser uses too ─
+  keycloak-forward:
+    image: alpine/socat:1.8.0.3
+    command: ["TCP-LISTEN:8082,fork,reuseaddr,bind=127.0.0.1", "TCP:keycloak:8082"]
+    network_mode: service:mfa
 
   # ── API gateway (Spring Cloud Gateway): the only way in to the MFA ───────────
   gateway:
@@ -149,6 +159,8 @@ services:
     depends_on:
       gateway:
         condition: service_healthy
+      keycloak-forward:
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4200/"]
       interval: 5s

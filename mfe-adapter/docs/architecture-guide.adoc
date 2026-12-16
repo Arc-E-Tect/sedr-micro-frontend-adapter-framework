@@ -103,7 +103,7 @@ The MFE Adapter is never exposed to the public internet; only the AG can reach i
 
 | OIDC Provider
 | Identity Provider (IdP).
-  Issues OIDC `access_token` after the OAuth2 Authorization Code flow.
+  Authenticates the user with OpenID Connect, and issues an ID token and an `access_token`.
 
 | Authorization Service
 | Swaps an OIDC user token for a short-lived inner token enriched with RBAC and ABAC claims.
@@ -157,11 +157,11 @@ The domain layer must not depend on any infrastructure framework.
 
 .Inbound ports (use cases)
 * `HandleRequestUseCase` — entry point for every proxied API call from the MFE.
-* `AuthenticateUserUseCase` — exchanges the authorization code for the user token, and revokes the token at logout.
+* `LogoutUserUseCase` — revokes the user token at logout.
 
 .Outbound ports
 * `InnerTokenServicePort` — delegate inner-token acquisition to the Authorization Service.
-* `IdentityProviderPort` — delegate OAuth2 operations to the OIDC Provider.
+* `TokenRevocationPort` — revoke a user token at the OIDC Provider.
 * `MicroserviceClientPort` — forward HTTP requests to the target MS.
 
 ==== SPI (Extension Points)
@@ -192,7 +192,7 @@ It contains no domain model logic and no framework code.
 
 .Application services
 * `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: inner-token swap → SPI validation → SPI request transformation → MS forwarding → SPI response transformation.
-* `AuthenticationApplicationService` — handles the OAuth2 code exchange, and the token revocation at logout.
+* `LogoutApplicationService` — revokes the user token at logout.
 
 ==== Infrastructure Layer
 
@@ -200,7 +200,8 @@ The infrastructure layer contains all framework-specific code.
 It adapts the domain ports to concrete technologies.
 
 .Inbound adapters
-* Spring MVC controllers (`MfeAdapterProxyController`, `AuthenticationController`) translate HTTP to domain use-case calls.
+* Spring MVC controllers (`MfeAdapterProxyController`, and `AuthenticationController` for the logout) translate HTTP to domain use-case calls.
+* `OidcLogin` adds the login to the security filter chain: Spring Security's OAuth 2.0 client at `/auth/login` and `/auth/callback`, the check of the page after the login, and the start of the user's session; see <<_login>>.
 * `SessionController` answers `GET /auth/session`, with which the MFE checks whether the user has a valid session.
 * `UserSession` starts, reads and ends the user's session, an `HttpSession` that Spring Session keeps in its store.
 * `MfeAdapterExceptionHandler` answers the failures of those controllers with RFC 9457 problem details; see <<_error_propagation>>.
@@ -208,7 +209,7 @@ It adapts the domain ports to concrete technologies.
 
 .Outbound adapters
 * `MicroserviceRestClientAdapter` implements `MicroserviceClientPort` using a mTLS-capable `WebClient`; a `TokenRelay` adds the inner token to the forwarded request.
-* `OidcProviderAdapter` implements `IdentityProviderPort` using the OIDC Provider's endpoints.
+* `OidcTokenRevocationAdapter` implements `TokenRevocationPort` with the revocation endpoint of the OIDC Provider's discovery document.
 * `AuthorizationServiceAdapter` implements `InnerTokenServicePort` by calling the Authorization Service token-swap endpoint.
 
 .Configuration
@@ -216,7 +217,7 @@ It adapts the domain ports to concrete technologies.
 Every default steps aside for a bean the MFA defines itself.
 * `LoginAutoConfiguration`, `SessionAutoConfiguration`, `TokenExchangeAutoConfiguration`, `TokenRelayAutoConfiguration` and `GatewayTrustAutoConfiguration` — one auto-configuration per security capability, each active only when its switch under `mfe-adapter.security` is on; see <<_security_capabilities>>.
 * `MfeAdapterProperties` — type-safe `@ConfigurationProperties` aggregating all `mfe-adapter.*` YAML properties.
-* `SecurityConfiguration` — Spring Security filter chain: the `SessionLifetimeFilter` when sessions are on, then the `GatewayTrustFilter` when gateway trust is on; stateless with sessions off; with sessions on, a session is required for everything except health and info, error dispatches and, with login on, `/auth/**`; 401 without one; with gateway trust on, the API key's scope must allow the HTTP method; 403 otherwise.
+* `SecurityConfiguration` — Spring Security filter chain: the `SessionLifetimeFilter` when sessions are on, then the `GatewayTrustFilter` when gateway trust is on, and the `OidcLogin` when login is on; stateless with sessions off; with sessions on, a session is required for everything except health and info, error dispatches and, with login on, `/auth/**`; 401 without one; with gateway trust on, the API key's scope must allow the HTTP method; 403 otherwise.
 * `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS; Authorization Service with token exchange on; OIDC Provider with login on), each replaceable by a bean of the same name.
 
 For a detailed component view, see <<fig-c4-component>>.
@@ -267,9 +268,30 @@ When `mfe-adapter.api-gateway.forward-scope=true` (the default), the MFA forward
 
 A `GatewayTrustVerifier` bean of the MFA replaces this behaviour without modifying any framework code.
 
+[[_login]]
+=== Login
+
+Users log in at an OIDC Provider with the authorization-code flow of OpenID Connect, see <<fig-seq-auth>>.
+Spring Security's OAuth 2.0 client runs the protocol, so the framework has no code of its own that reads tokens or builds protocol requests.
+
+Each step has its own protection:
+
+* The `state` ties the callback to the browser that started the login, so nobody can log a user in with somebody else's code.
+* PKCE ties the code to the MFA that asked for it, so a code that leaks from the browser is worth nothing.
+* The nonce ties the ID token to this login, so an ID token of another login can't be replayed.
+* The ID token's signature, issuer, audience and expiry are validated before the MFA believes who the user is; the user's identity is the `sub` claim of that token.
+* The callback address comes from the configuration, not from the request's `Host` header.
+* The page after the login must be on an allow-list, so the login can't send a user to another site (open redirect).
+
+A login that fails gets one answer, `401` with `The login failed`, whichever check it failed; the log has the reason.
+A failing OIDC Provider is `502` or `503`.
+
+The provider's addresses and signing keys come from its discovery document, which the MFA fetches at the first login.
+The MFA therefore starts while the provider is down, and users with a session keep working.
+
 === Session Management
 
-After a successful OAuth2 login, the MFE Adapter starts a session that holds the OIDC user token and Spring Security's context.
+After a successful login, the MFE Adapter starts a session that holds the OIDC user token and Spring Security's context.
 Spring Session keeps the session in a relational database (H2 by default) and issues a random, opaque session identifier to the MFE in a cookie.
 The cookie never carries the actual token, which remains server-side only.
 A login always starts a new session and deletes the one the browser already had, so an identifier planted before the login is worth nothing after it (session fixation).

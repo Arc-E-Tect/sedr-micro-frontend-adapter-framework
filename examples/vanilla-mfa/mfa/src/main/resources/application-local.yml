@@ -22,12 +22,6 @@ mfe-adapter:
     mtls:
       enabled: false  # Disable mTLS; use plain HTTP for local services
 
-  oidc-provider:
-    issuer-uri: http://localhost:8090
-    realm: local-dev
-    client-id: mfe-adapter-local
-    client-secret: local-secret
-
   authorization-service:
     base-url: http://localhost:8181
 

@@ -1,0 +1,68 @@
+package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login;
+
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.ObjectPostProcessor;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
+
+/**
+ * The login with OpenID Connect, as a part of a Spring Security filter chain:
+ * Spring Security's OAuth 2.0 login at the framework's addresses, {@code GET /auth/login}
+ * and {@code /auth/callback}.
+ *
+ * <p>The framework's chain has it when login is on.
+ * An MFA with a chain of its own adds it with {@code oidcLogin.customize(http)}.
+ */
+public class OidcLogin implements Customizer<HttpSecurity> {
+
+    static final String LOGIN_PATH = "/auth/login";
+    private static final String CALLBACK_PATH = "/auth/callback";
+
+    private final ClientRegistrationRepository clientRegistrations;
+    private final PagesAfterLogin pages;
+
+    public OidcLogin(ClientRegistrationRepository clientRegistrations, PagesAfterLogin pages) {
+        this.clientRegistrations = clientRegistrations;
+        this.pages = pages;
+    }
+
+    @Override
+    public void customize(HttpSecurity http) {
+        LoginFailureHandler failureHandler = new LoginFailureHandler();
+        // The login's own session holds the tokens only until the success handler replaces it
+        OAuth2AuthorizedClientRepository authorizedClients = new HttpSessionOAuth2AuthorizedClientRepository();
+
+        http.oauth2Login(login -> login
+                .clientRegistrationRepository(clientRegistrations)
+                .authorizedClientRepository(authorizedClients)
+                // Without a login page Spring Security makes one, for which it asks the provider at startup
+                .loginPage(LOGIN_PATH)
+                .loginProcessingUrl(CALLBACK_PATH)
+                .authorizationEndpoint(endpoint -> endpoint
+                        .authorizationRequestResolver(new LoginRequestResolver(clientRegistrations, pages)))
+                .successHandler(new LoginSuccessHandler(authorizedClients))
+                .failureHandler(failureHandler)
+                // The filter that starts a login doesn't get the failure handler from the line above
+                .withObjectPostProcessor(new ObjectPostProcessor<OAuth2AuthorizationRequestRedirectFilter>() {
+                    @Override
+                    public <O extends OAuth2AuthorizationRequestRedirectFilter> O postProcess(O filter) {
+                        filter.setAuthenticationFailureHandler(failureHandler);
+                        return filter;
+                    }
+                })
+                // No new id for the login's session: the success handler deletes that session, and
+                // Spring Session can't delete one whose id changed in the same request
+                .withObjectPostProcessor(new ObjectPostProcessor<OAuth2LoginAuthenticationFilter>() {
+                    @Override
+                    public <O extends OAuth2LoginAuthenticationFilter> O postProcess(O filter) {
+                        filter.setSessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy());
+                        return filter;
+                    }
+                }));
+    }
+}

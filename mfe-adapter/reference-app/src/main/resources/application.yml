@@ -9,6 +9,27 @@ spring:
     username: sa
     password: ""
 
+  # ── Login: Spring Security's OAuth 2.0 client ────────────────────────────
+  security:
+    oauth2:
+      client:
+        registration:
+          oidc:
+            client-id: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID}
+            client-secret: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET}
+            scope: openid
+            # The address at which the browser reaches /auth/callback
+            redirect-uri: ${MFE_ADAPTER_OIDC_PROVIDER_REDIRECT_URI}
+        provider:
+          oidc:
+            issuer-uri: ${MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI}
+
+  # The framework sets up the login's client itself. Without this exclusion Spring Boot sets
+  # one up when login is off, and then needs the identity provider to start the application.
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration
+
   h2:
     console:
       enabled: false   # Enable only in the local profile (application-local.yml)
@@ -56,12 +77,6 @@ mfe-adapter:
   api-gateway:
     validated-header: X-API-Key-Validated
     validated-value: "true"
-
-  oidc-provider:
-    issuer-uri: ${MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI}
-    realm: ${MFE_ADAPTER_OIDC_PROVIDER_REALM}
-    client-id: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID}
-    client-secret: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET}
 
   authorization-service:
     base-url: ${MFE_ADAPTER_AUTHZ_BASE_URL}

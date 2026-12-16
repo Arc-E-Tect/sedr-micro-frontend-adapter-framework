@@ -28,11 +28,6 @@ mfe-adapter:
     mtls:
       enabled: false
 
-  oidc-provider:
-    issuer-uri: http://localhost:8082/realms/mfa
-    client-id: security-mfa-client
-    client-secret: security-mfa-secret
-
   authorization-service:
     base-url: http://localhost:8083
 

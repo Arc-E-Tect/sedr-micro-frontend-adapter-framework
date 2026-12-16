@@ -12,8 +12,14 @@
 #      reaches its session check,
 #   4. a client inside the network that sends the gateway's headers itself, without
 #      the gateway's client certificate, does not get through,
-#   5. the MFE answers, and a login through it ends with a session,
+#   5. the MFE answers, and a user who signs in at the identity provider (Keycloak) gets
+#      a session and the page they asked for,
+#   6. a callback that belongs to no login is refused,
+#   7. a logout, which revokes the token at the identity provider, ends the session,
 # and stops the example again, with its volumes and network.
+#
+# The demo user's password and the MFA's client secret come from SECURITY_MFA_USER_PASSWORD
+# and SECURITY_MFA_CLIENT_SECRET; without them the test makes random ones.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -23,6 +29,8 @@ MFE=http://localhost:4200
 GATEWAY=http://localhost:8080
 API_KEY=security-example-mfe
 PATH_UNDER_TEST=/v1/dutch/familyties/lastnames/Smit
+IDP=http://localhost:8082
+DEMO_USER=jan
 failures=0
 
 check() {
@@ -38,6 +46,14 @@ check() {
 status_of() {
   curl -s -o /dev/null -w '%{http_code}' "$@" || true
 }
+
+# Without the secrets Compose must stop and say which one is missing
+for secret in SECURITY_MFA_CLIENT_SECRET SECURITY_MFA_USER_PASSWORD; do
+  message=$(SECURITY_MFA_CLIENT_SECRET=x SECURITY_MFA_USER_PASSWORD=x env -u "$secret" docker compose config -q 2>&1 || true)
+  check "Compose names the missing $secret" yes "$(grep -q "$secret" <<<"$message" && echo yes || echo no)"
+done
+export SECURITY_MFA_CLIENT_SECRET=${SECURITY_MFA_CLIENT_SECRET:-$(openssl rand -hex 24)}
+export SECURITY_MFA_USER_PASSWORD=${SECURITY_MFA_USER_PASSWORD:-$(openssl rand -hex 24)}
 
 cookies=$(mktemp)
 trap 'rm -f "$cookies"; docker compose down -v --remove-orphans >/dev/null 2>&1' EXIT
@@ -65,14 +81,24 @@ check "a client inside the network without the gateway's certificate gets no ans
 
 check "the MFE answers" 200 "$(status_of "$MFE/")"
 
-# The login redirects through the identity provider and back to the MFE
-check "a login through the MFE ends on the MFE's page" "200 $MFE/" "$(curl -sL -c "$cookies" -b "$cookies" \
-  -o /dev/null -w '%{http_code} %{url_effective}' "$MFE/auth/login" || true)"
+# The browser follows the login to the identity provider's sign-in page, and the form back to the MFE
+sign_in_page=$(curl -sL -c "$cookies" -b "$cookies" -w '\n%{url_effective}' "$MFE/auth/login?redirect_uri=/persons" || true)
+check "a login through the MFE leads to the identity provider" "$IDP/realms/mfa" "$(tail -1 <<<"$sign_in_page" | cut -d/ -f1-5)"
+form=$(grep -o 'action="[^"]*"' <<<"$sign_in_page" | head -1 | cut -d'"' -f2 | sed 's/&amp;/\&/g' || true)
+check "signing in there ends on the page that the login asked for" "200 $MFE/persons" "$(curl -sL -c "$cookies" -b "$cookies" \
+  -o /dev/null -w '%{http_code} %{url_effective}' \
+  --data-urlencode "username=$DEMO_USER" --data-urlencode "password=$SECURITY_MFA_USER_PASSWORD" "${form:-$IDP}" || true)"
 # curl marks an HttpOnly cookie with this prefix in its cookie file
 check "the login gives the browser a session cookie that JavaScript cannot read" 1 \
   "$(grep -c '^#HttpOnly_.*__Host-mfa-session' "$cookies" || true)"
 check "the MFE can ask for the session: there is one" 200 "$(status_of -b "$cookies" "$MFE/auth/session")"
 check "the MFE can ask for the session: there is none" 401 "$(status_of "$MFE/auth/session")"
+
+check "a callback that belongs to no login is refused" 401 "$(status_of "$MFE/auth/callback?code=stolen&state=guessed")"
+check "a login that asks for a page elsewhere is refused" 400 "$(status_of "$MFE/auth/login?redirect_uri=https://evil.example/")"
+
+check "a logout is accepted" 204 "$(status_of -X POST -b "$cookies" "$MFE/auth/logout")"
+check "after the logout there is no session, even with the old cookie" 401 "$(status_of -b "$cookies" "$MFE/auth/session")"
 
 if (( failures > 0 )); then
   echo "$failures check(s) failed"

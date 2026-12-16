@@ -5,6 +5,19 @@ spring:
     username: sa
     password: ""
 
+  security:
+    oauth2:
+      client:
+        registration:
+          oidc:
+            client-id: mfe-adapter-test
+            client-secret: ""   # StubIdentityProvider sets one
+            scope: openid
+            redirect-uri: https://mfe.example.com/auth/callback
+        provider:
+          oidc:
+            issuer-uri: http://localhost:8090/realms/test
+
 server:
   port: 0   # Random port for tests
   ssl:
@@ -14,12 +27,6 @@ mfe-adapter:
   api-gateway:
     validated-header: X-API-Key-Validated
     validated-value: "true"
-
-  oidc-provider:
-    issuer-uri: http://localhost:8090
-    realm: test
-    client-id: mfe-adapter-test
-    client-secret: test-secret
 
   authorization-service:
     base-url: http://localhost:8181

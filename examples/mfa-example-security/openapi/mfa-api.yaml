@@ -15,7 +15,7 @@ info:
       Without them, or with a scope that doesn't allow the HTTP method, the answer is `403`.
     * **Session**: every proxied request carries the `__Host-mfa-session` cookie of a valid MFA session.
       Without it the MFA answers `401`.
-      The MFE gets a session by sending the browser to `GET /auth/login`, which starts the OAuth 2.0 authorization-code flow at the OIDC provider; `GET /auth/callback` creates the session and sets the cookie, and `POST /auth/logout` ends it.
+      The MFE gets a session by sending the browser to `GET /auth/login`, which starts the authorization-code flow of OpenID Connect at the OIDC provider; `GET /auth/callback` creates the session and sets the cookie, and `POST /auth/logout` ends it.
       The cookie is `HttpOnly`, so the MFE asks `GET /auth/session` whether the user has a session.
 
     For every proxied request the MFA swaps the session's user token for an inner token at the Authorization Service, and sends the inner token to the microservice.
@@ -398,64 +398,32 @@ paths:
       operationId: login
       summary: Start the login at the OIDC provider
       description: |
-        Starts the OAuth 2.0 authorization-code flow: redirects the browser to the OIDC provider's authorization endpoint.
+        Starts the authorization-code flow of OpenID Connect: redirects the browser to the OIDC provider's authorization endpoint.
         The OIDC provider sends the browser back to `/auth/callback`.
+        The `__Host-mfa-session` cookie that comes with the redirect ties that callback to this browser; it isn't a session of a user yet.
       security: []
+      parameters:
+        - name: redirect_uri
+          in: query
+          required: false
+          description: |
+            The page to return to after the login, `/` by default.
+            Only the MFE's pages `/persons`, `/relationships` and `/system`, with everything below them, are allowed.
+          schema:
+            type: string
+            default: /
+          example: /persons
       responses:
         '302':
           description: Redirect to the OIDC provider's authorization endpoint
           headers:
             Location:
-              description: The authorization endpoint, with the client id, the callback URI and a state
+              description: The authorization endpoint, with the client id, the callback URI, a state, a nonce and a PKCE challenge
               schema:
                 type: string
                 format: uri
-        '500':
-          description: An unexpected failure inside the MFA (answered by the MFA)
-          content:
-            application/problem+json:
-              schema:
-                $ref: './components/shared/ProblemDetail.yaml'
-
-  /auth/callback:
-    get:
-      tags: [auth]
-      operationId: callback
-      summary: Finish the login and create the MFA session
-      description: |
-        The OIDC provider redirects the browser here with an authorization code.
-        The MFA exchanges the code for the user's token, stores it in a new session, sets the `__Host-mfa-session` cookie, and redirects the browser to `/`.
-      security: []
-      parameters:
-        - name: code
-          in: query
-          required: true
-          description: The authorization code from the OIDC provider
-          schema:
-            type: string
-        - name: state
-          in: query
-          required: false
-          description: The state the OIDC provider returns with the code
-          schema:
-            type: string
-      responses:
-        '302':
-          description: Session created; redirect to the MFE
-          headers:
-            Location:
-              description: Always `/`
-              schema:
-                type: string
-            Set-Cookie:
-              description: |
-                The `__Host-mfa-session` cookie, which the browser keeps until it closes.
-                The session itself ends after 60 minutes without a request, and 8 hours after the login at the latest.
-              schema:
-                type: string
-                example: __Host-mfa-session=NGIwYzZjNmUtOGE4ZS00YzU1LTliMGYtMmYyZjhhNmYxYzNk; Path=/; Secure; HttpOnly; SameSite=Lax
         '400':
-          description: The `code` parameter is missing (answered by the MFA)
+          description: The `redirect_uri` is not allowed (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -467,7 +435,77 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '502':
-          description: The OIDC provider rejected the code or answered with an unusable body (answered by the MFA)
+          description: The OIDC provider's discovery document is unusable (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The OIDC provider cannot be reached (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
+  /auth/callback:
+    get:
+      tags: [auth]
+      operationId: callback
+      summary: Finish the login and create the MFA session
+      description: |
+        The OIDC provider redirects the browser here with an authorization code, or with an error.
+        The MFA checks that the callback belongs to a login of this browser, exchanges the code for the user's tokens, and validates the ID token.
+        It then stores the access token in a new session, sets the `__Host-mfa-session` cookie, and redirects the browser to the page that the login asked for.
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: false
+          description: The authorization code from the OIDC provider; absent when it reports an error
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          description: The state of the login, which the OIDC provider returns
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          description: The OIDC provider's error code, when it didn't log the user in
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Session created; redirect to the MFE
+          headers:
+            Location:
+              description: The page that the login asked for
+              schema:
+                type: string
+            Set-Cookie:
+              description: |
+                The `__Host-mfa-session` cookie, which the browser keeps until it closes.
+                The session itself ends after 60 minutes without a request, and 8 hours after the login at the latest.
+              schema:
+                type: string
+                example: __Host-mfa-session=NGIwYzZjNmUtOGE4ZS00YzU1LTliMGYtMmYyZjhhNmYxYzNk; Path=/; Secure; HttpOnly; SameSite=Lax
+        '401':
+          description: |
+            The login failed (answered by the MFA): the callback belongs to no login of this browser, the OIDC provider refused the login or the code, or the ID token isn't valid
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '502':
+          description: The OIDC provider answered with an error or an unusable body (answered by the MFA)
           content:
             application/problem+json:
               schema:

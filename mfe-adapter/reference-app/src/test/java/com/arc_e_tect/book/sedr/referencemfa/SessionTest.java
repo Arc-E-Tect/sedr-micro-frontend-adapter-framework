@@ -4,8 +4,8 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.IdentityProviderPort;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -20,6 +20,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -32,8 +34,6 @@ import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -45,8 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * The user's session in the running application, from login to logout, with
- * Spring Session and its default store: only the identity provider and the
- * request pipeline are mocked.
+ * Spring Session and its default store: the identity provider is a stub
+ * ({@link StubIdentityProvider}), and only the request pipeline is mocked.
  */
 @SpringBootTest(properties = "logging.level.com.arc_e_tect.book.sedr.mfeadapter=TRACE")
 @ActiveProfiles("test")
@@ -55,8 +55,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SessionTest {
 
     private static final String PATH = "/v1/familyties/lastnames/Smith";
-    private static final UserToken USER_TOKEN =
-            new UserToken("user-token", Instant.parse("2099-01-01T00:00:00Z"), "jdoe");
+    private static final StubIdentityProvider identityProvider = new StubIdentityProvider();
+
+    @DynamicPropertySource
+    static void identityProvider(DynamicPropertyRegistry registry) {
+        identityProvider.register(registry);
+    }
+
+    @AfterAll
+    static void stopIdentityProvider() {
+        identityProvider.stop();
+    }
 
     @Autowired
     private WebApplicationContext context;
@@ -67,16 +76,13 @@ class SessionTest {
     @MockitoBean
     private HandleRequestUseCase handleRequestUseCase;
 
-    @MockitoBean
-    private IdentityProviderPort identityProvider;
-
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         jdbc.update("DELETE FROM SPRING_SESSION");
         mockMvc = TestSessions.mockMvc(context);
-        given(identityProvider.exchangeCodeForToken(eq("code"), anyString())).willReturn(USER_TOKEN);
+        identityProvider.reset();
         given(handleRequestUseCase.handle(any(), any()))
                 .willReturn(ProxiedResponse.builder().statusCode(200).build());
     }
@@ -190,7 +196,9 @@ class SessionTest {
                     .andExpect(status().isOk());
 
             ArgumentCaptor<ProxiedRequest> request = ArgumentCaptor.captor();
-            then(handleRequestUseCase).should().handle(request.capture(), eq(USER_TOKEN));
+            ArgumentCaptor<UserToken> userToken = ArgumentCaptor.captor();
+            then(handleRequestUseCase).should().handle(request.capture(), userToken.capture());
+            assertThat(userToken.getValue().tokenValue()).isEqualTo(StubIdentityProvider.ACCESS_TOKEN);
             assertThat(request.getValue().getHeaders().keySet())
                     .contains("Accept")
                     .noneMatch("cookie"::equalsIgnoreCase);
@@ -231,7 +239,9 @@ class SessionTest {
                                     org.hamcrest.Matchers.containsString("Max-Age=0"),
                                     org.hamcrest.Matchers.containsString("Secure"))));
 
-            then(identityProvider).should().revokeToken(USER_TOKEN);
+            assertThat(identityProvider.revocationRequests()).hasSize(1);
+            assertThat(StubIdentityProvider.form(identityProvider.revocationRequests().getFirst()))
+                    .containsEntry("token", StubIdentityProvider.ACCESS_TOKEN);
             assertThat(storedSessions()).isZero();
             mockMvc.perform(get(PATH).cookie(cookie)).andExpect(status().isUnauthorized());
         }
@@ -241,7 +251,7 @@ class SessionTest {
         void logoutWithoutSession() throws Exception {
             mockMvc.perform(post("/auth/logout")).andExpect(status().isNoContent());
 
-            then(identityProvider).should(org.mockito.Mockito.never()).revokeToken(any());
+            assertThat(identityProvider.revocationRequests()).isEmpty();
             assertThat(storedSessions()).isZero();
         }
 
@@ -325,11 +335,8 @@ class SessionTest {
     }
 
     private Login login(String cookieName, Cookie... cookies) throws Exception {
-        var request = get("/auth/callback").param("code", "code");
-        if (cookies.length > 0) {
-            request.cookie(cookies);
-        }
-        var response = mockMvc.perform(request).andExpect(status().isFound()).andReturn().getResponse();
+        var response = identityProvider.login(mockMvc, null, cookies);
+        assertThat(response.getStatus()).isEqualTo(302);
         assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).hasSize(1);
         assertThat(response.getCookie(cookieName)).isNotNull();
         return new Login(response.getHeader(HttpHeaders.SET_COOKIE), response.getCookie(cookieName));

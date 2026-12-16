@@ -18,7 +18,7 @@ public class MfeAdapterProperties {
 
     private Session session = new Session();
     private ApiGateway apiGateway = new ApiGateway();
-    private OidcProvider oidcProvider = new OidcProvider();
+    private Login login = new Login();
     private AuthorizationService authorizationService = new AuthorizationService();
     private Microservice microservice = new Microservice();
     private Versioning versioning = new Versioning();
@@ -36,8 +36,8 @@ public class MfeAdapterProperties {
     public ApiGateway getApiGateway() { return apiGateway; }
     public void setApiGateway(ApiGateway apiGateway) { this.apiGateway = apiGateway; }
 
-    public OidcProvider getOidcProvider() { return oidcProvider; }
-    public void setOidcProvider(OidcProvider oidcProvider) { this.oidcProvider = oidcProvider; }
+    public Login getLogin() { return login; }
+    public void setLogin(Login login) { this.login = login; }
 
     public AuthorizationService getAuthorizationService() { return authorizationService; }
     public void setAuthorizationService(AuthorizationService authorizationService) { this.authorizationService = authorizationService; }
@@ -64,12 +64,12 @@ public class MfeAdapterProperties {
     /**
      * The switches of the security capabilities, {@code mfe-adapter.security.*}.
      * Every capability is off unless switched on; its settings stay in their own
-     * sections ({@code session}, {@code oidc-provider}, {@code authorization-service},
+     * sections ({@code session}, {@code login}, {@code authorization-service},
      * {@code api-gateway}, {@code mtls}).
      * A capability whose prerequisite is off stops the application at startup.
      */
     public static class Security {
-        /** Login through the OIDC Provider and the {@code /auth/**} endpoints; requires {@link #session}. */
+        /** Login with OpenID Connect, and the {@code /auth/**} endpoints; requires {@link #session}. */
         private Capability login = new Capability();
         /** Sessions: every proxied request needs a valid session. */
         private Capability session = new Capability();
@@ -145,28 +145,23 @@ public class MfeAdapterProperties {
         public void setForwardScope(boolean forwardScope) { this.forwardScope = forwardScope; }
     }
 
-    public static class OidcProvider {
-        private String issuerUri;
+    /**
+     * The page a user goes to after the login.
+     * The login's client is configured with {@code spring.security.oauth2.client.*}.
+     */
+    public static class Login {
+        /** Page for a login that asks for none with {@code redirect_uri}: a path or an http(s) address. */
+        private String defaultRedirectUri = "/";
         /**
-         * Browser-facing base URI of the OIDC Provider, used for the login redirect.
-         * Set it when the browser reaches the provider at another address than the
-         * MFA does, for example in Docker; falls back to {@link #issuerUri} when blank.
+         * Pages that a login may ask for, next to the default page: path patterns such as
+         * {@code /persons/**}, or http(s) addresses with one, such as {@code https://mfe.example.com/persons/**}.
          */
-        private String publicIssuerUri;
-        private String realm;
-        private String clientId;
-        private String clientSecret;
+        private List<String> allowedRedirectUris = List.of();
 
-        public String getIssuerUri() { return issuerUri; }
-        public void setIssuerUri(String issuerUri) { this.issuerUri = issuerUri; }
-        public String getPublicIssuerUri() { return publicIssuerUri; }
-        public void setPublicIssuerUri(String publicIssuerUri) { this.publicIssuerUri = publicIssuerUri; }
-        public String getRealm() { return realm; }
-        public void setRealm(String realm) { this.realm = realm; }
-        public String getClientId() { return clientId; }
-        public void setClientId(String clientId) { this.clientId = clientId; }
-        public String getClientSecret() { return clientSecret; }
-        public void setClientSecret(String clientSecret) { this.clientSecret = clientSecret; }
+        public String getDefaultRedirectUri() { return defaultRedirectUri; }
+        public void setDefaultRedirectUri(String defaultRedirectUri) { this.defaultRedirectUri = defaultRedirectUri; }
+        public List<String> getAllowedRedirectUris() { return allowedRedirectUris; }
+        public void setAllowedRedirectUris(List<String> allowedRedirectUris) { this.allowedRedirectUris = allowedRedirectUris; }
     }
 
     public static class AuthorizationService {
