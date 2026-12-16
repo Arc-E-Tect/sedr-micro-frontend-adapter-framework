@@ -173,7 +173,7 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
             case "connection", "keep-alive", "proxy-authenticate",
                  "proxy-authorization", "te", "trailer", "transfer-encoding",
                  "upgrade", "cookie", "authorization", "host", "content-length",
-                 "x-api-key", "x-api-key-validated", "x-api-key-scope" -> false;
+                 "x-api-key", "x-api-key-validated", "x-api-key-scope", "x-xsrf-token" -> false;
             default -> true;
         };
     }

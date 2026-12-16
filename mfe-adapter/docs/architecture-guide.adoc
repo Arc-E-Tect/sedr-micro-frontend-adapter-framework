@@ -309,6 +309,12 @@ The framework therefore never writes it to a log or an answer, doesn't pass the 
 A session ends after 30 minutes without a request, and 8 hours after the login however active the user is.
 The second limit bounds how long a stolen session is useful; `SessionLifetimeFilter` enforces it, because Spring Session has only the first.
 
+`SameSite` alone doesn't stop every forged request: a sibling subdomain counts as the same site, and `SameSite=None` switches it off.
+With sessions on, every write therefore also needs a CSRF token, with Spring Security's protection for single-page applications.
+The MFA hands the token out in a cookie that JavaScript can read, `__Host-XSRF-TOKEN`, and the MFE repeats it in the header `X-XSRF-TOKEN`, which another site can't do.
+A write without the token gets HTTP 403 with problem details, and a login renews the token.
+With sessions off there is no cookie to abuse, and no token.
+
 With sessions on (`mfe-adapter.security.session.enabled=true`), Spring Security reads the user from the session on every request.
 The authorization rules then require that user for every request except `/actuator/health`, `/actuator/info`, error dispatches and, with login on, `/auth/**` (login, callback, logout, session).
 A request without a valid session gets HTTP 401 with problem details.

@@ -8,7 +8,7 @@ import org.springframework.security.oauth2.client.web.HttpSessionOAuth2Authorize
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
-import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 /**
  * The login with OpenID Connect, as a part of a Spring Security filter chain:
@@ -24,10 +24,13 @@ public class OidcLogin implements Customizer<HttpSecurity> {
     private static final String CALLBACK_PATH = "/auth/callback";
 
     private final ClientRegistrationRepository clientRegistrations;
+    private final CsrfTokenRepository csrfTokens;
     private final PagesAfterLogin pages;
 
-    public OidcLogin(ClientRegistrationRepository clientRegistrations, PagesAfterLogin pages) {
+    public OidcLogin(ClientRegistrationRepository clientRegistrations, CsrfTokenRepository csrfTokens,
+                     PagesAfterLogin pages) {
         this.clientRegistrations = clientRegistrations;
+        this.csrfTokens = csrfTokens;
         this.pages = pages;
     }
 
@@ -55,12 +58,14 @@ public class OidcLogin implements Customizer<HttpSecurity> {
                         return filter;
                     }
                 })
+                // A new CSRF token, so one that was known before the login is worth nothing after it.
                 // No new id for the login's session: the success handler deletes that session, and
                 // Spring Session can't delete one whose id changed in the same request
                 .withObjectPostProcessor(new ObjectPostProcessor<OAuth2LoginAuthenticationFilter>() {
                     @Override
                     public <O extends OAuth2LoginAuthenticationFilter> O postProcess(O filter) {
-                        filter.setSessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy());
+                        filter.setSessionAuthenticationStrategy((authentication, request, response) ->
+                                csrfTokens.saveToken(csrfTokens.generateToken(request), request, response));
                         return filter;
                     }
                 }));

@@ -17,6 +17,7 @@ import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2Clien
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.reactive.function.client.WebClient;
 
 /**
@@ -53,8 +54,9 @@ public class LoginAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public OidcLogin oidcLogin(ClientRegistrationRepository clientRegistrations,
+                               CsrfTokenRepository csrfTokens,
                                MfeAdapterProperties mfeAdapterProperties) {
-        return new OidcLogin(clientRegistrations, new PagesAfterLogin(mfeAdapterProperties.getLogin()));
+        return new OidcLogin(clientRegistrations, csrfTokens, new PagesAfterLogin(mfeAdapterProperties.getLogin()));
     }
 
     @Bean

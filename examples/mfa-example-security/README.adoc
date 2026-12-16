@@ -16,12 +16,13 @@ The additions are:
 . Login at Keycloak with Spring Security's OAuth 2.0 client, at `GET /auth/login` and `GET /auth/callback`.
 . Logout with `POST /auth/logout`, which revokes the user token at Keycloak.
 . Sessions with Spring Session, in a cookie that JavaScript can't read, and `GET /auth/session`, which tells the MFE whether there is one.
+. Protection against cross-site request forgery: every write, the logout included, needs the CSRF token from the cookie `__Host-XSRF-TOKEN`.
 . An `AuthorizationServiceAdapter` that swaps the user token for an inner token enriched with RBAC/ABAC claims.
 . A `SecurityMfaProperties` `@ConfigurationProperties` class that carries the routing pattern from YAML configuration.
 . An Angular `authGuard` (functional `CanActivateFn`) that asks the MFA for a valid session before allowing route activation.
 . An API gateway (Spring Cloud Gateway) that checks the MFE's API key and is the only one the MFA answers, over mutual TLS.
 . An Angular `apiKeyInterceptor` (functional `HttpInterceptorFn`) that sends the MFE's API key with every outbound request.
-. An OpenAPI contract, `openapi/mfa-api.yaml`, that documents the `__Host-mfa-session` cookie as a security scheme, the `/auth` endpoints, and the gateway headers with the `403` without them.
+. An OpenAPI contract, `openapi/mfa-api.yaml`, that documents the `__Host-mfa-session` cookie as a security scheme, the CSRF token, the `/auth` endpoints, and the gateway headers with the `403` without them.
 
 == Architecture
 
@@ -32,7 +33,7 @@ Browser (Angular SPA)
   │  GET /auth/callback?code= → starts a session, sets its cookie
   │  POST /auth/logout        → ends the session, expires its cookie
   │  GET /auth/session        → 200 with a session, 401 without
-  │  API calls + X-API-Key
+  │  API calls + X-API-Key, writes + X-XSRF-TOKEN
   ▼
 API gateway (:8080, Spring Cloud Gateway)
   │  checks the API key, replaces it with X-API-Key-Validated and X-API-Key-Scope
@@ -146,7 +147,7 @@ The MFA starts on `http://localhost:8080`.
 
 NOTE: This run has no API gateway: the MFE calls the MFA directly, and the `local` profile switches gateway trust off.
 Nobody checks the API key, so the Relationships tab shows no `403`.
-The `local` profile also switches `Secure` off for the session cookie, which is then named `mfa-session`, without the `__Host-` prefix.
+Adding a relationship works, because it needs only the session and the CSRF token.
 Use Docker Compose to see the whole trust chain.
 
 === 4. Start the MFE (dev server)
@@ -249,7 +250,7 @@ cd gateway
 
 === Whole example (end to end)
 
-`smoke-test.sh` starts the example with Docker Compose, checks that only the gateway reaches the MFA and that a user can log in at Keycloak through the MFE and log out, and stops it again.
+`smoke-test.sh` starts the example with Docker Compose, checks that only the gateway reaches the MFA and that a user can log in at Keycloak through the MFE, add a person and log out, the last two only with the CSRF token, and stops it again.
 It makes random secrets when the two variables aren't set.
 
 [source,bash]
@@ -303,12 +304,21 @@ Spring Session keeps the sessions, in the MFA's in-memory H2 database:
 * On logout: the MFA revokes the token at Keycloak, deletes the session and expires the cookie.
 * `GET /auth/session` answers `200` or `401`, without any data about the user.
 
-=== 3. Authorization Service Token Swap
+=== 3. CSRF Protection
+
+The browser sends the session cookie also when another site makes it send a request.
+With sessions on, the framework therefore refuses a write without a CSRF token: `403` with the detail `A valid CSRF token is required`.
+
+* The MFA sets the token in the cookie `__Host-XSRF-TOKEN`, which JavaScript can read, with its first answer, and renews it at login.
+* Angular's `HttpClient` repeats it in the header `X-XSRF-TOKEN` of every write; `app.config.ts` tells it the cookie's name with `withXsrfConfiguration`.
+* `RelationshipsService`, which uses `fetch()`, adds the header itself.
+
+=== 4. Authorization Service Token Swap
 
 The `AuthorizationServiceAdapter` calls `POST /authz/token/swap` with the user token and receives an inner token enriched with RBAC/ABAC claims.
 With token relay on, the inner token is forwarded as a Bearer token in the `Authorization` header to the microservice.
 
-=== 4. API Key and Gateway Trust
+=== 5. API Key and Gateway Trust
 
 The trust chain has two links: the gateway checks the MFE, and the MFA checks the gateway.
 
@@ -332,9 +342,10 @@ Each service gets a Docker volume with only its own private key, and `docker com
 
 The Relationships tab (`RelationshipsService`) deliberately uses the native `fetch()` API instead of `HttpClient`, which bypasses the `apiKeyInterceptor`.
 As a result, the gateway receives requests to `/v1/dutch/familyties/relationships/…` without an API key and answers `403 Forbidden`; they never reach the MFA.
+The service does send the CSRF token, so the API key is the only thing missing.
 Opening the Relaties tab fires this probe automatically so the forbidden response is visible without any manual form submission.
 
-=== 5. Angular Route Guard
+=== 6. Angular Route Guard
 
 The `authGuard` (`CanActivateFn`) asks the MFA with `GET /auth/session` whether the user has a valid session, before activating any protected route.
 On `401` the `apiKeyInterceptor` sends the browser to `/auth/login`, as it does for every request.
@@ -413,14 +424,14 @@ mfa-example-security/
 │   └── src/app/
 │       ├── auth.guard.ts                # NEW: session guard (CanActivateFn)
 │       ├── api-key.interceptor.ts       # NEW: sends the MFE's API key (HttpInterceptorFn)
-│       └── app.config.ts               # updated: registers guard + interceptor
+│       └── app.config.ts               # updated: registers interceptor, names the CSRF cookie
 ├── keycloak/
 │   └── mfa-realm.json                  # NEW: the realm with the MFA's client and the demo user
 ├── wiremock/
 │   └── authz/mappings/
 │       └── token-swap.json             # NEW: POST /authz/token/swap
 └── openapi/
-    ├── mfa-api.yaml                    # updated: session cookie, /auth endpoints, gateway headers
+    ├── mfa-api.yaml                    # updated: session cookie, CSRF token, /auth endpoints, gateway headers
     ├── ms-api.yaml                     # the microservice's API
     └── components/                     # Dutch-named and shared schemas
 ----
@@ -436,7 +447,7 @@ Under `spring.profiles.active=security-mfa`:
 [cols="1,2", options="header"]
 |===
 |Bean / Class                       |Switch (`mfe-adapter.security.…`)
-|Spring Session, `SessionController` |`session.enabled=true`
+|Spring Session, `SessionController`, `CsrfTokenRepository` |`session.enabled=true`
 |`OidcLogin` (Spring Security's OAuth 2.0 client) |`login.enabled=true`
 |`AuthenticationController`, `LogoutApplicationService`, `OidcTokenRevocationAdapter` |`login.enabled=true`
 |`AuthorizationServiceAdapter`      |`token-exchange.enabled=true`

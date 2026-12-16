@@ -141,7 +141,8 @@ class GatewayTrustTest {
         @Test
         @DisplayName("a POST with the WRITE scope but without a session → 401")
         void postWithWriteWithoutSession_needsSession() throws Exception {
-            mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "WRITE"))
+            mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "WRITE")
+                            .with(TestSessions.csrfToken()))
                     .andExpect(status().isUnauthorized());
 
             then(handleRequestUseCase).shouldHaveNoInteractions();
@@ -151,14 +152,16 @@ class GatewayTrustTest {
         @DisplayName("a POST with the READ scope and a valid session → 403")
         void postWithReadWithSession_isRejected() throws Exception {
             expectForbidden(mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "READ")
-                    .cookie(TestSessions.startSession(context))), SCOPE_DENIED);
+                    .cookie(TestSessions.startSession(context))
+                    .with(TestSessions.csrfToken())), SCOPE_DENIED);
         }
 
         @Test
         @DisplayName("a POST with the WRITE scope and a valid session reaches the proxy")
         void postWithWriteWithSession_isProxied() throws Exception {
             mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "WRITE")
-                            .cookie(TestSessions.startSession(context)))
+                            .cookie(TestSessions.startSession(context))
+                            .with(TestSessions.csrfToken()))
                     .andExpect(status().isOk());
 
             then(handleRequestUseCase).should().handle(any(), any());

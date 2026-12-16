@@ -88,6 +88,8 @@ The framework's security capabilities are off until switched on under `mfe-adapt
 - [ ] `mfe-adapter.login.allowed-redirect-uris` lists only pages of the MFE, as narrow as possible.
 - [ ] The session cookie has the `__Host-` prefix in the browser, which proves that it is `Secure`, has path `/` and has no domain.
 - [ ] `SameSite` is `Lax` or `Strict` (`server.servlet.session.cookie.same-site`), never `None`.
+- [ ] A write without the header `X-XSRF-TOKEN` gets `403`, the logout included, and the token's cookie has the `__Host-` prefix in the browser.
+- [ ] A `SecurityFilterChain` of the MFA's own keeps the CSRF protection on (`csrf.spa()` with the `CsrfTokenRepository` bean).
 - [ ] The idle timeout (`spring.session.timeout`) and the maximum lifetime (`mfe-adapter.session.max-lifetime`) fit the sensitivity of the data.
 - [ ] The session store is shared by all replicas, and access to it is restricted: it holds user tokens and session identifiers.
 - [ ] Token exchange and token relay are on (`token-exchange.enabled`, `token-relay.enabled`) when the MS expects an inner token.
@@ -121,6 +123,8 @@ The framework's security capabilities are off until switched on under `mfe-adapt
 - [ ] Session cookie is `Secure`.
 - [ ] Session cookie is `SameSite=Strict` or `Lax`.
 - [ ] Session cookie is never accessible via JavaScript.
+- [ ] MFE repeats the CSRF token from the cookie `__Host-XSRF-TOKEN` in the header `X-XSRF-TOKEN` of every write, and doesn't send it to another origin.
+- [ ] MFE changes nothing with a `GET` request, because that needs no CSRF token.
 
 === 4.2 API Key Handling
 - [ ] API key is never stored in client-side code.

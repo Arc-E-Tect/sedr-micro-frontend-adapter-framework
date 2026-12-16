@@ -5,15 +5,14 @@
 #
 # There is no API gateway in front of the MFA here: the MFE calls it directly over plain HTTP,
 # so gateway trust is off and nobody checks the API key. Docker Compose runs the whole chain.
+#
+# The cookies stay Secure, with the names that the MFE knows: Chrome and Firefox accept them from
+# http://localhost, Safari doesn't.
 
 server:
   port: 8080
   ssl:
     enabled: false
-  servlet:
-    session:
-      cookie:
-        secure: false   # Allow plain HTTP cookies in local dev
 
 spring:
   h2:
