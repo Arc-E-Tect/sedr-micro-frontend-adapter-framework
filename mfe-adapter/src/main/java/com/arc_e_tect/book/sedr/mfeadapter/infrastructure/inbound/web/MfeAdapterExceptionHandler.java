@@ -44,7 +44,8 @@ import java.util.Map;
  * handling of a consuming application's controllers stays its own.
  * An application that wants another error format defines its own bean of this type.
  */
-@RestControllerAdvice(assignableTypes = {MfeAdapterProxyController.class, AuthenticationController.class})
+@RestControllerAdvice(assignableTypes = {
+        MfeAdapterProxyController.class, AuthenticationController.class, SessionController.class})
 public class MfeAdapterExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(MfeAdapterExceptionHandler.class);

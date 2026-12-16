@@ -1,10 +1,8 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.Session;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.AuthenticateUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.IdentityProviderPort;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -25,9 +23,9 @@ import java.util.UUID;
  * <ul>
  *   <li>{@code GET /auth/login} – redirects the user-agent to the OIDC Provider.</li>
  *   <li>{@code GET /auth/callback} – exchanges the authorization code for a
- *       user token, creates an MFA session, and sets the session cookie.</li>
- *   <li>{@code POST /auth/logout} – invalidates the MFA session and revokes
- *       the user token at the OIDC Provider.</li>
+ *       user token and starts a session with it.</li>
+ *   <li>{@code POST /auth/logout} – ends the session and revokes the user token
+ *       at the OIDC Provider.</li>
  * </ul>
  */
 @RestController
@@ -38,14 +36,11 @@ public class AuthenticationController {
 
     private final AuthenticateUserUseCase authenticateUserUseCase;
     private final IdentityProviderPort identityProvider;
-    private final MfeAdapterProperties mfeAdapterProperties;
 
     public AuthenticationController(AuthenticateUserUseCase authenticateUserUseCase,
-                                     IdentityProviderPort identityProvider,
-                                     MfeAdapterProperties mfeAdapterProperties) {
+                                     IdentityProviderPort identityProvider) {
         this.authenticateUserUseCase = authenticateUserUseCase;
         this.identityProvider = identityProvider;
-        this.mfeAdapterProperties = mfeAdapterProperties;
     }
 
     /**
@@ -70,8 +65,7 @@ public class AuthenticationController {
     }
 
     /**
-     * Handles the OIDC Provider callback, creates an MFA session, and sets the
-     * session cookie.
+     * Handles the OIDC Provider callback: starts a session with the user's token.
      *
      * @param code  the authorization code from the OIDC Provider
      * @param state the CSRF state value (validated in production by PKCE or session)
@@ -84,32 +78,24 @@ public class AuthenticationController {
             HttpServletResponse response) {
 
         String callbackUri = buildCallbackUri(request);
-        Session session = authenticateUserUseCase.authenticate(code, callbackUri);
+        UserToken userToken = authenticateUserUseCase.authenticate(code, callbackUri);
+        UserSession.start(request, response, userToken);
 
-        Cookie sessionCookie = buildSessionCookie(session.sessionId());
-        response.addCookie(sessionCookie);
-
-        log.info("Session established for subject '{}', redirecting to /", session.subject());
+        log.info("Session started for subject '{}', redirecting to /", userToken.subject());
         return ResponseEntity.status(302)
                 .location(URI.create("/"))
                 .build();
     }
 
     /**
-     * Logs the user out: invalidates the MFA session and clears the cookie.
+     * Logs the user out: revokes the user token and ends the session, which expires
+     * its cookie.
+     * The session is kept when the OIDC Provider can't revoke the token.
      */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
-        String sessionId = extractSessionCookie(request);
-        if (sessionId != null) {
-            authenticateUserUseCase.logout(sessionId);
-        }
-
-        // Expire the cookie
-        Cookie expiredCookie = buildSessionCookie("");
-        expiredCookie.setMaxAge(0);
-        response.addCookie(expiredCookie);
-
+    public ResponseEntity<Void> logout(HttpServletRequest request) {
+        UserSession.userToken(request).ifPresent(authenticateUserUseCase::logout);
+        UserSession.end(request);
         return ResponseEntity.noContent().build();
     }
 
@@ -124,31 +110,5 @@ public class AuthenticationController {
                 .replaceQuery(null)
                 .build()
                 .toUriString();
-    }
-
-    private Cookie buildSessionCookie(String sessionId) {
-        MfeAdapterProperties.Session cfg = mfeAdapterProperties.getSession();
-        Cookie cookie = new Cookie(cfg.getCookieName(), sessionId);
-        cookie.setHttpOnly(cfg.isHttpOnly());
-        cookie.setSecure(cfg.isSecure());
-        cookie.setPath("/");
-        cookie.setMaxAge((int) (cfg.getTtlMinutes() * 60));
-        // SameSite is set via response header; Jakarta Servlet 6 does not
-        // expose it directly on Cookie yet.
-        return cookie;
-    }
-
-    private String extractSessionCookie(HttpServletRequest request) {
-        Cookie[] cookies = request.getCookies();
-        if (cookies == null) {
-            return null;
-        }
-        String name = mfeAdapterProperties.getSession().getCookieName();
-        for (Cookie c : cookies) {
-            if (name.equals(c.getName())) {
-                return c.getValue();
-            }
-        }
-        return null;
     }
 }

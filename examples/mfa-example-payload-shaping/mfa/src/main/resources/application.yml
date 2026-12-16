@@ -2,17 +2,12 @@ spring:
   application:
     name: mfe-adapter
 
-  # ── JPA / H2 ──────────────────────────────────────────────────────────────
+  # ── Session store: Spring Session JDBC on H2 ──────────────────────────────
   datasource:
     url: jdbc:h2:mem:mfe-adapter-db;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
     driver-class-name: org.h2.Driver
     username: sa
     password: ""
-
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
-    show-sql: false
 
   h2:
     console:
@@ -58,14 +53,6 @@ management:
 
 # ── MFA Properties ──────────────────────────────────────────────────────────
 mfe-adapter:
-  session:
-    cookie-name: MFESESSION
-    ttl-minutes: 30
-    http-only: true
-    secure: true
-    same-site: Strict
-    cleanup-interval-ms: 300000
-
   api-gateway:
     validated-header: X-API-Key-Validated
     validated-value: "true"
@@ -103,4 +90,3 @@ logging:
     com.arc_e_tect.book.sedr.mfeadapter: INFO
     org.springframework.security: WARN
     org.springframework.web: WARN
-    org.hibernate: WARN

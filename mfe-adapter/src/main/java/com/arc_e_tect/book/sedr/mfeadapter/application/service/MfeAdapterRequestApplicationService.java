@@ -5,13 +5,11 @@ import com.arc_e_tect.book.sedr.mfeadapter.application.exception.ValidationExcep
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.Session;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ValidationResult;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
@@ -24,9 +22,7 @@ import java.util.List;
 /**
  * Application service that orchestrates the MFA's core request-handling flow:
  * <ol>
- *   <li>Validate the session and retrieve the associated user token (skipped when
- *       the session capability is off, which leaves no {@link SessionStorePort}).</li>
- *   <li>Obtain an inner token from SecService (skipped when the token-exchange
+ *   <li>Swap the user token for an inner token at SecService (skipped when the token-exchange
  *       capability is off, which leaves no {@link InnerTokenServicePort}).</li>
  *   <li>Run all applicable {@link RequestValidator}s.</li>
  *   <li>Run all applicable {@link RequestTransformer}s.</li>
@@ -39,7 +35,6 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
 
     private static final Logger log = LoggerFactory.getLogger(MfeAdapterRequestApplicationService.class);
 
-    private final SessionStorePort sessionStore;
     private final InnerTokenServicePort innerTokenService;
     private final MicroserviceClientPort microserviceClient;
     private final List<RequestValidator> requestValidators;
@@ -47,8 +42,6 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
     private final List<ResponseTransformer> responseTransformers;
 
     /**
-     * @param sessionStore         the session store; {@code null} when the session
-     *                             capability is off
      * @param innerTokenService    the inner-token exchange; {@code null} when the
      *                             token-exchange capability is off
      * @param microserviceClient   the client that forwards requests to the microservice
@@ -57,13 +50,11 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
      * @param responseTransformers the response transformers, in order
      */
     public MfeAdapterRequestApplicationService(
-            SessionStorePort sessionStore,
             InnerTokenServicePort innerTokenService,
             MicroserviceClientPort microserviceClient,
             List<RequestValidator> requestValidators,
             List<RequestTransformer> requestTransformers,
             List<ResponseTransformer> responseTransformers) {
-        this.sessionStore = sessionStore;
         this.innerTokenService = innerTokenService;
         this.microserviceClient = microserviceClient;
         this.requestValidators = requestValidators;
@@ -72,39 +63,30 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
     }
 
     @Override
-    public ProxiedResponse handle(ProxiedRequest request) {
+    public ProxiedResponse handle(ProxiedRequest request, UserToken userToken) {
         log.debug("Handling proxied request: {} {}", request.getMethod(), request.getPath());
 
-        // 1. Retrieve and validate session — conditional on config
-        UserToken userToken = null;
-        if (sessionStore != null) {
-            Session session = sessionStore.findById(request.getSessionId())
-                    .filter(s -> !s.isExpired())
-                    .orElseThrow(() -> new AuthenticationException(
-                            "No valid session for id: " + request.getSessionId()));
-            userToken = session.userToken();
-        } else {
-            log.debug("Session lookup skipped – the session capability is off");
-        }
-
-        // 2. Swap user token for inner token (SecService) — conditional on config
+        // 1. Swap user token for inner token (SecService) — conditional on config
         InnerToken innerToken = null;
         if (innerTokenService != null) {
+            if (userToken == null) {
+                throw new AuthenticationException("The session holds no user token");
+            }
             innerToken = innerTokenService.swapForInnerToken(userToken);
         } else {
             log.debug("SecService call skipped – the token-exchange capability is off");
         }
 
-        // 3. Run validators
+        // 2. Run validators
         validate(request);
 
-        // 4. Apply request transformers
+        // 3. Apply request transformers
         ProxiedRequest transformedRequest = applyRequestTransformers(request);
 
-        // 5. Forward to microservice
+        // 4. Forward to microservice
         ProxiedResponse msResponse = microserviceClient.forward(transformedRequest, innerToken);
 
-        // 6. Apply response transformers
+        // 5. Apply response transformers
         return applyResponseTransformers(msResponse, request);
     }
 

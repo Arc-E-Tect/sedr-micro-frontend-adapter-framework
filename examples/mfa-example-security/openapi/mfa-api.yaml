@@ -13,13 +13,14 @@ info:
     * **Gateway trust**: the MFA answers only the API gateway, which proves who it is with its TLS client certificate.
       The MFE sends its API key to the gateway in `X-API-Key`; the gateway checks it and replaces it with the headers `X-API-Key-Validated: true` and `X-API-Key-Scope`.
       Without them, or with a scope that doesn't allow the HTTP method, the answer is `403`.
-    * **Session**: every proxied request carries the `mfa-session` cookie of a valid MFA session.
+    * **Session**: every proxied request carries the `__Host-mfa-session` cookie of a valid MFA session.
       Without it the MFA answers `401`.
       The MFE gets a session by sending the browser to `GET /auth/login`, which starts the OAuth 2.0 authorization-code flow at the OIDC provider; `GET /auth/callback` creates the session and sets the cookie, and `POST /auth/logout` ends it.
+      The cookie is `HttpOnly`, so the MFE asks `GET /auth/session` whether the user has a session.
 
     For every proxied request the MFA swaps the session's user token for an inner token at the Authorization Service, and sends the inner token to the microservice.
 
-    The `/auth` endpoints and `/actuator/health` need neither the gateway headers nor a session.
+    The `/auth` endpoints and `/actuator/health` need no gateway headers, and only `GET /auth/session` among them needs a session.
     The example's gateway asks for an API key on `/actuator/health` too.
     Every error is RFC 9457 problem details (`application/problem+json`).
   license:
@@ -423,7 +424,7 @@ paths:
       summary: Finish the login and create the MFA session
       description: |
         The OIDC provider redirects the browser here with an authorization code.
-        The MFA exchanges the code for the user's token, stores it in a new session, sets the `mfa-session` cookie, and redirects the browser to `/`.
+        The MFA exchanges the code for the user's token, stores it in a new session, sets the `__Host-mfa-session` cookie, and redirects the browser to `/`.
       security: []
       parameters:
         - name: code
@@ -447,10 +448,12 @@ paths:
               schema:
                 type: string
             Set-Cookie:
-              description: The `mfa-session` cookie, with path `/` and a lifetime of 60 minutes
+              description: |
+                The `__Host-mfa-session` cookie, which the browser keeps until it closes.
+                The session itself ends after 60 minutes without a request, and 8 hours after the login at the latest.
               schema:
                 type: string
-                example: mfa-session=4b0c6c6e-8a8e-4c55-9b0f-2f2f8a6f1c3d; Max-Age=3600; Path=/
+                example: __Host-mfa-session=NGIwYzZjNmUtOGE4ZS00YzU1LTliMGYtMmYyZjhhNmYxYzNk; Path=/; Secure; HttpOnly; SameSite=Lax
         '400':
           description: The `code` parameter is missing (answered by the MFA)
           content:
@@ -482,11 +485,11 @@ paths:
       operationId: logout
       summary: End the MFA session
       description: |
-        Revokes the session's user token at the OIDC provider, deletes the session, and expires the `mfa-session` cookie.
-        Without a cookie, or with an unknown one, only the cookie is expired.
+        Revokes the session's user token at the OIDC provider, deletes the session, and expires the `__Host-mfa-session` cookie.
+        Without a session there is nothing to end, and the answer is the same.
       security: []
       parameters:
-        - name: mfa-session
+        - name: __Host-mfa-session
           in: cookie
           required: false
           description: The session to end
@@ -494,13 +497,13 @@ paths:
             type: string
       responses:
         '204':
-          description: Session ended
+          description: Session ended, or there was none
           headers:
             Set-Cookie:
-              description: The `mfa-session` cookie, expired
+              description: The `__Host-mfa-session` cookie, expired; absent without a session
               schema:
                 type: string
-                example: mfa-session=; Max-Age=0; Path=/
+                example: __Host-mfa-session=; Max-Age=0; Expires=Thu, 1 Jan 1970 00:00:00 GMT; Path=/; Secure; HttpOnly; SameSite=Lax
         '500':
           description: An unexpected failure inside the MFA (answered by the MFA)
           content:
@@ -515,6 +518,30 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The OIDC provider cannot be reached for the token revocation (answered by the MFA); the session is kept
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
+  /auth/session:
+    get:
+      tags: [auth]
+      operationId: session
+      summary: Check whether the user has a valid session
+      description: |
+        The session cookie is `HttpOnly`, so the MFE asks here before it shows a page that needs a session.
+        The answer says nothing about the user.
+      responses:
+        '200':
+          description: The user has a valid session; the body is empty
+        '401':
+          description: The user has no valid session (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -543,10 +570,10 @@ components:
     mfaSession:
       type: apiKey
       in: cookie
-      name: mfa-session
+      name: __Host-mfa-session
       description: |
         The MFA session cookie, set by `GET /auth/callback` and expired by `POST /auth/logout`.
-        It is not `HttpOnly` in this example, so the MFE can see whether a session exists.
+        It is `HttpOnly`, so the MFE can't read it; `GET /auth/session` tells whether the user has a session.
   parameters:
     ApiKeyValidated:
       name: X-API-Key-Validated

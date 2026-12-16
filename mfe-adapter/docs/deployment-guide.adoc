@@ -265,26 +265,45 @@ The following steps are generic; refer to your chosen provider's documentation f
 
 === Configure Token Lifetimes
 
-Set the `access_token` lifetime in the realm or application settings to match or exceed the MFE Adapter session TTL configured in `mfe-adapter.session.ttl-minutes`.
+Set the `access_token` lifetime in the realm or application settings to match or exceed the maximum lifetime of an MFE Adapter session, `mfe-adapter.session.max-lifetime` (8 hours by default).
 
-== Production Cache Considerations
+== Production Session Store
 
-The default configuration uses H2 in-memory for the session store.
+Spring Session keeps the sessions, by default in an H2 in-memory database.
 H2 is not suitable for production deployments because:
 
 * Data is lost on pod restart.
 * It cannot be shared across multiple MFE Adapter pod replicas.
 
-=== Replacing H2 with Redis
+Replace it with a store that all replicas share.
+That takes a dependency and configuration, but no code.
 
-Implement `SessionStorePort` using `spring-data-redis`.
-Declare it as a bean: the H2-backed default of the session capability steps aside for it.
-No changes to the application or domain layers are needed.
+The session holds the user token, and whoever reads a session identifier from the store can use that session.
+Restrict access to the store, and encrypt its connections and its storage.
 
-=== Replacing H2 with a Relational Database
+=== A Relational Database
 
-Point `spring.datasource.url` to a PostgreSQL or Azure SQL connection string.
-Update `spring.jpa.hibernate.ddl-auto` to `validate` and apply the DDL schema in a migration tool such as Flyway or Liquibase.
+Add the JDBC driver to the MFA and point `spring.datasource.*` to the database.
+
+Spring Session creates its tables only in an embedded database such as H2.
+Create them with a migration tool such as Flyway or Liquibase, from the script for your database that comes with `spring-session-jdbc`: `org/springframework/session/jdbc/schema-<database>.sql`.
+For a first try, `spring.session.jdbc.initialize-schema=always` lets the MFA create them.
+
+=== Redis
+
+Replace the JDBC store by the one for Redis in the MFA's build:
+
+[source,groovy]
+----
+dependencies {
+    implementation('com.arctect:mfe-adapter:1.0.0-SNAPSHOT') {
+        exclude group: 'org.springframework.boot', module: 'spring-boot-starter-session-jdbc'
+    }
+    implementation 'org.springframework.boot:spring-boot-starter-session-data-redis'
+}
+----
+
+Configure the connection with `spring.data.redis.*`, and remove `spring.datasource.*`.
 
 == Containerisation
 

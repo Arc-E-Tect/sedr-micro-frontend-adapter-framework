@@ -15,13 +15,14 @@ The additions are:
 
 . An `OidcProviderAdapter` that drives the OAuth2 Authorization Code flow with the OIDC IdP and builds the authorization redirect URL.
 . An `AuthenticationController` that exposes `GET /auth/login`, `GET /auth/callback`, and `POST /auth/logout` endpoints.
-. An `AuthenticationApplicationService` that exchanges authorization codes for session objects, persists them, and handles logout.
+. An `AuthenticationApplicationService` that exchanges authorization codes for user tokens and revokes them at logout.
+. Sessions with Spring Session, in a cookie that JavaScript can't read, and `GET /auth/session`, which tells the MFE whether there is one.
 . An `AuthorizationServiceAdapter` that swaps the user token for an inner token enriched with RBAC/ABAC claims.
-. A `SecurityMfaProperties` `@ConfigurationProperties` class that carries the routing pattern, OIDC provider coordinates, and session settings from YAML configuration.
-. An Angular `authGuard` (functional `CanActivateFn`) that checks for the `mfa-session` cookie before allowing route activation.
+. A `SecurityMfaProperties` `@ConfigurationProperties` class that carries the routing pattern from YAML configuration.
+. An Angular `authGuard` (functional `CanActivateFn`) that asks the MFA for a valid session before allowing route activation.
 . An API gateway (Spring Cloud Gateway) that checks the MFE's API key and is the only one the MFA answers, over mutual TLS.
 . An Angular `apiKeyInterceptor` (functional `HttpInterceptorFn`) that sends the MFE's API key with every outbound request.
-. An OpenAPI contract, `openapi/mfa-api.yaml`, that documents the `mfa-session` cookie as a security scheme, the `/auth` endpoints, and the gateway headers with the `403` without them.
+. An OpenAPI contract, `openapi/mfa-api.yaml`, that documents the `__Host-mfa-session` cookie as a security scheme, the `/auth` endpoints, and the gateway headers with the `403` without them.
 
 == Architecture
 
@@ -29,8 +30,9 @@ The additions are:
 ----
 Browser (Angular SPA)
   │  GET /auth/login          → redirect to OIDC IdP
-  │  GET /auth/callback?code= → creates mfa-session cookie
-  │  POST /auth/logout        → expires mfa-session cookie
+  │  GET /auth/callback?code= → starts a session, sets its cookie
+  │  POST /auth/logout        → ends the session, expires its cookie
+  │  GET /auth/session        → 200 with a session, 401 without
   │  API calls + X-API-Key
   ▼
 API gateway (:8080, Spring Cloud Gateway)
@@ -65,7 +67,7 @@ Browser             MFA (through the gateway)  WireMock IdP
   │                 │◀──access_token───────────────┤
   │                 ├─swap token via AuthzService─▶│ WireMock Authz
   │                 │◀─inner token (RBAC claims)───┤
-  │◀─mfa-session cookie (set-cookie header)────────┤
+  │◀─__Host-mfa-session cookie (Set-Cookie header)─┤
   │                 │                              │
   ├─API request     │                              │
   │ +X-API-Key (the gateway checks it)             │
@@ -77,9 +79,23 @@ Browser             MFA (through the gateway)  WireMock IdP
 
 === Session Cookie Design
 
-The `mfa-session` cookie is set with `http-only: false` by deliberate design.
-Angular reads `document.cookie` in the `authGuard` to determine whether a session is active before activating a protected route.
-In a production deployment `http-only: true` would be used and the session check would be performed via a dedicated `/auth/session` API call instead.
+The session cookie is a credential: whoever has its value is the user.
+The MFA names it `mfa-session` in its configuration, and the framework protects it:
+
+[source,text]
+----
+Set-Cookie: __Host-mfa-session=…; Path=/; Secure; HttpOnly; SameSite=Lax
+----
+
+`HttpOnly` keeps the cookie from JavaScript, so the MFE can't see whether the user has a session.
+The `authGuard` asks the MFA instead, with `GET /auth/session`: `200` with a valid session, `401` without.
+
+The cookie is `Secure` although the example runs on plain HTTP, because Chrome and Firefox treat `http://localhost` as a secure address.
+
+WARNING: Safari doesn't accept a `Secure` cookie from `http://localhost`, so logging in doesn't work there.
+Use Chrome or Firefox.
+
+A session ends after 60 minutes without a request (`spring.session.timeout`), and 8 hours after the login at the latest, the framework's default.
 
 == Prerequisites
 
@@ -125,6 +141,7 @@ The MFA starts on `http://localhost:8080`.
 
 NOTE: This run has no API gateway: the MFE calls the MFA directly, and the `local` profile switches gateway trust off.
 Nobody checks the API key, so the Relationships tab shows no `403`.
+The `local` profile also switches `Secure` off for the session cookie, which is then named `mfa-session`, without the `__Host-` prefix.
 Use Docker Compose to see the whole trust chain.
 
 === 4. Start the MFE (dev server)
@@ -257,12 +274,12 @@ The `OidcProviderAdapter` drives the complete Authorization Code flow:
 
 === 2. Session Management
 
-The `AuthenticationApplicationService` manages the session lifecycle:
+Spring Session keeps the sessions, in the MFA's in-memory H2 database:
 
-* On callback: creates a `Session` with a UUID session ID, the user token, and an expiry calculated from `ttl-minutes`.
-* The `SessionStorePort` SPI persists the session (JPA-backed `SessionEntity` in the default implementation).
-* On logout: revokes the token at the IdP and deletes the session.
-* `getValidSession(sessionId)` — validates that the session exists and is not expired; throws `AuthenticationException` otherwise.
+* On callback: the MFA starts a new session that holds the user token, and deletes the one the browser already had.
+* On every other request: Spring Security reads the user from the session; without a valid session the answer is `401`.
+* On logout: the MFA revokes the token at the IdP, deletes the session and expires the cookie.
+* `GET /auth/session` answers `200` or `401`, without any data about the user.
 
 === 3. Authorization Service Token Swap
 
@@ -297,8 +314,11 @@ Opening the Relaties tab fires this probe automatically so the forbidden respons
 
 === 5. Angular Route Guard
 
-The `authGuard` (`CanActivateFn`) reads `document.cookie` to check for the `mfa-session` cookie before activating any protected route.
-If the cookie is absent the guard navigates to `/auth/login`.
+The `authGuard` (`CanActivateFn`) asks the MFA with `GET /auth/session` whether the user has a valid session, before activating any protected route.
+On `401` the `apiKeyInterceptor` sends the browser to `/auth/login`, as it does for every request.
+
+The guard spares the user a page without data; it protects nothing, because everybody can change JavaScript in their own browser.
+The MFA checks the session on every request for data.
 
 == Field-Name Mapping
 
@@ -369,7 +389,7 @@ mfa-example-security/
 │   ├── proxy.conf.json                  # dev-server proxy for local run (target: localhost:8080)
 │   ├── proxy.conf.docker.json           # dev-server proxy for Docker run (target: gateway:8080)
 │   └── src/app/
-│       ├── auth.guard.ts                # NEW: session-cookie guard (CanActivateFn)
+│       ├── auth.guard.ts                # NEW: session guard (CanActivateFn)
 │       ├── api-key.interceptor.ts       # NEW: sends the MFE's API key (HttpInterceptorFn)
 │       └── app.config.ts               # updated: registers guard + interceptor
 ├── wiremock/
@@ -397,7 +417,7 @@ Under `spring.profiles.active=security-mfa`:
 [cols="1,2", options="header"]
 |===
 |Bean / Class                       |Switch (`mfe-adapter.security.…`)
-|`SessionStoreAdapter`              |`session.enabled=true`
+|Spring Session, `SessionController` |`session.enabled=true`
 |`OidcProviderAdapter`              |`login.enabled=true`
 |`AuthenticationController`         |`login.enabled=true`
 |`AuthenticationApplicationService` |`login.enabled=true`

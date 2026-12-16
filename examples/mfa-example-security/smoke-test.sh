@@ -68,7 +68,11 @@ check "the MFE answers" 200 "$(status_of "$MFE/")"
 # The login redirects through the identity provider and back to the MFE
 check "a login through the MFE ends on the MFE's page" "200 $MFE/" "$(curl -sL -c "$cookies" -b "$cookies" \
   -o /dev/null -w '%{http_code} %{url_effective}' "$MFE/auth/login" || true)"
-check "the login gives the browser a session cookie" 1 "$(grep -c 'mfa-session' "$cookies" || true)"
+# curl marks an HttpOnly cookie with this prefix in its cookie file
+check "the login gives the browser a session cookie that JavaScript cannot read" 1 \
+  "$(grep -c '^#HttpOnly_.*__Host-mfa-session' "$cookies" || true)"
+check "the MFE can ask for the session: there is one" 200 "$(status_of -b "$cookies" "$MFE/auth/session")"
+check "the MFE can ask for the session: there is none" 401 "$(status_of "$MFE/auth/session")"
 
 if (( failures > 0 )); then
   echo "$failures check(s) failed"

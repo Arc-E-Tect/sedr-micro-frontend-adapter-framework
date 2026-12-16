@@ -33,9 +33,9 @@ MFE -> AG : GET /auth/callback?code=...&state=...
 AG -> MFA : GET /auth/callback?code=...&state=...
 MFA -> IdP : POST /token\n[grant_type=authorization_code, code=...,\nclient_id, client_secret]
 IdP --> MFA : { access_token, expires_in, ... }
-MFA -> MFA : AuthenticationApplicationService.authenticate()\nCreate Session(UUID, userToken, TTL)
-MFA -> MFA : SessionStoreAdapter.save(session)
-MFA --> AG : 302 Location: /\nSet-Cookie: MFESESSION=<sessionId>; HttpOnly; Secure; SameSite=Strict
+MFA -> MFA : AuthenticationApplicationService.authenticate()
+MFA -> MFA : UserSession.start(userToken)\nDelete the existing session, if any,\nand start a new one in Spring Session
+MFA --> AG : 302 Location: /\nSet-Cookie: __Host-MFESESSION=<session id>;\nPath=/; Secure; HttpOnly; SameSite=Lax
 AG --> MFE : 302 + Set-Cookie forwarded
 MFE -> User : logged in
 @enduml

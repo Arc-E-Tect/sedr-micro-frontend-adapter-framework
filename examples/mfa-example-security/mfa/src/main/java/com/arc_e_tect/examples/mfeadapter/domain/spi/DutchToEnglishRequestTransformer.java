@@ -65,7 +65,6 @@ public class DutchToEnglishRequestTransformer implements RequestTransformer {
                     .queryString(request.getQueryString())
                     .headers(request.getHeaders())
                     .body(newBody)
-                    .sessionId(request.getSessionId())
                     .apiKeyScope(request.getApiKeyScope())
                     .version(request.getVersion())
                     .build();

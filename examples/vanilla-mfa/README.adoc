@@ -156,8 +156,6 @@ server:
     enabled: false
 
 mfe-adapter:
-  session:
-    secure: false
   microservice:
     base-url: http://localhost:8081   # override with MFE_ADAPTER_MICROSERVICE_BASE_URL in Docker
     context-path: ""

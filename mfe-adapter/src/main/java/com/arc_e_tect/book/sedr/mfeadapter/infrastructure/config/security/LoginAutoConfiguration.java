@@ -3,7 +3,6 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.AuthenticationApplicationService;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.AuthenticateUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.IdentityProviderPort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.AuthenticationController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcProviderAdapter;
@@ -45,19 +44,15 @@ public class LoginAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public AuthenticateUserUseCase authenticateUserUseCase(
-            IdentityProviderPort identityProvider,
-            SessionStorePort sessionStore,
-            MfeAdapterProperties mfeAdapterProperties) {
-        return new AuthenticationApplicationService(identityProvider, sessionStore, mfeAdapterProperties);
+    public AuthenticateUserUseCase authenticateUserUseCase(IdentityProviderPort identityProvider) {
+        return new AuthenticationApplicationService(identityProvider);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public AuthenticationController authenticationController(
             AuthenticateUserUseCase authenticateUserUseCase,
-            IdentityProviderPort identityProvider,
-            MfeAdapterProperties mfeAdapterProperties) {
-        return new AuthenticationController(authenticateUserUseCase, identityProvider, mfeAdapterProperties);
+            IdentityProviderPort identityProvider) {
+        return new AuthenticationController(authenticateUserUseCase, identityProvider);
     }
 }

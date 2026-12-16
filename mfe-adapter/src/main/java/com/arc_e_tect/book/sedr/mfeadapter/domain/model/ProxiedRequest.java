@@ -22,7 +22,6 @@ public final class ProxiedRequest {
     private final String queryString;
     private final Map<String, List<String>> headers;
     private final byte[] body;
-    private final String sessionId;
     private final ApiKeyScope apiKeyScope;
     private final String version;
 
@@ -32,7 +31,6 @@ public final class ProxiedRequest {
         this.queryString = builder.queryString;
         this.headers = Collections.unmodifiableMap(new HashMap<>(builder.headers));
         this.body = builder.body != null ? builder.body.clone() : new byte[0];
-        this.sessionId = builder.sessionId;
         this.apiKeyScope = builder.apiKeyScope;
         this.version = builder.version;
     }
@@ -55,10 +53,6 @@ public final class ProxiedRequest {
 
     public byte[] getBody() {
         return body.clone();
-    }
-
-    public String getSessionId() {
-        return sessionId;
     }
 
     /** The API-key scope granted by the API Gateway, or {@code null} if validation is disabled. */
@@ -86,7 +80,6 @@ public final class ProxiedRequest {
         private String queryString;
         private Map<String, List<String>> headers = new HashMap<>();
         private byte[] body;
-        private String sessionId;
         private ApiKeyScope apiKeyScope;
         private String version;
 
@@ -112,11 +105,6 @@ public final class ProxiedRequest {
 
         public Builder body(byte[] body) {
             this.body = body != null ? body.clone() : null;
-            return this;
-        }
-
-        public Builder sessionId(String sessionId) {
-            this.sessionId = sessionId;
             return this;
         }
 

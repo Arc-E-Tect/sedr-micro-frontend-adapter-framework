@@ -5,25 +5,12 @@ spring:
     username: sa
     password: ""
 
-  jpa:
-    hibernate:
-      ddl-auto: create-drop
-    show-sql: false
-
 server:
   port: 0   # Random port for tests
   ssl:
     enabled: false
 
 mfe-adapter:
-  session:
-    cookie-name: MFESESSION
-    ttl-minutes: 30
-    secure: false
-    http-only: true
-    same-site: Strict
-    cleanup-interval-ms: 300000
-
   api-gateway:
     validated-header: X-API-Key-Validated
     validated-value: "true"

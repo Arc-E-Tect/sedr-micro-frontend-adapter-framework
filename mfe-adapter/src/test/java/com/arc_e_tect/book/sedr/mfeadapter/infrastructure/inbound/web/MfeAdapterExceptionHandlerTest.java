@@ -8,7 +8,6 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.AuthenticateUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.IdentityProviderPort;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,18 +52,17 @@ class MfeAdapterExceptionHandlerTest {
 
     private HandleRequestUseCase handleRequestUseCase;
     private AuthenticateUserUseCase authenticateUserUseCase;
-    private MfeAdapterProperties props;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         handleRequestUseCase = mock(HandleRequestUseCase.class);
         authenticateUserUseCase = mock(AuthenticateUserUseCase.class);
-        props = new MfeAdapterProperties();
         mockMvc = MockMvcBuilders
                 .standaloneSetup(
-                        new MfeAdapterProxyController(handleRequestUseCase, props, Optional.empty()),
-                        new AuthenticationController(authenticateUserUseCase, mock(IdentityProviderPort.class), props),
+                        new MfeAdapterProxyController(handleRequestUseCase, Optional.empty()),
+                        new AuthenticationController(authenticateUserUseCase, mock(IdentityProviderPort.class)),
+                        new SessionController(),
                         new ConsumerController())
                 .setControllerAdvice(new MfeAdapterExceptionHandler())
                 .build();
@@ -77,7 +75,7 @@ class MfeAdapterExceptionHandlerTest {
     @Test
     @DisplayName("an error answer of the microservice reaches the MFE with its status, body and headers")
     void microserviceErrorAnswer_isForwarded() throws Exception {
-        given(handleRequestUseCase.handle(any())).willReturn(ProxiedResponse.builder()
+        given(handleRequestUseCase.handle(any(), any())).willReturn(ProxiedResponse.builder()
                 .statusCode(404)
                 .headers(Map.of("Content-Type", List.of("application/problem+json"), "X-Custom-Header", List.of("keep-me")))
                 .body(MICROSERVICE_PROBLEM.getBytes())
@@ -95,18 +93,16 @@ class MfeAdapterExceptionHandlerTest {
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("no session cookie while sessions are on → 401 problem details")
-    void noSessionCookie_is401Problem() throws Exception {
-        props.getSecurity().getSession().setEnabled(true);
-
-        expectProblem(mockMvc.perform(get("/v1/familyties")),
-                401, "Unauthorized", "No session cookie", "/v1/familyties");
+    @DisplayName("/auth/session without a user → 401 problem details, also in a security chain of the MFA's own")
+    void sessionEndpointWithoutUser_is401Problem() throws Exception {
+        expectProblem(mockMvc.perform(get("/auth/session")),
+                401, "Unauthorized", "A valid session is required", "/auth/session");
     }
 
     @Test
     @DisplayName("AuthenticationException → 401 problem details")
     void authenticationException_is401() throws Exception {
-        given(handleRequestUseCase.handle(any())).willThrow(new AuthenticationException("Session expired"));
+        given(handleRequestUseCase.handle(any(), any())).willThrow(new AuthenticationException("Session expired"));
 
         expectProblem(mockMvc.perform(get("/v1/familyties")),
                 401, "Unauthorized", "Session expired", "/v1/familyties");
@@ -115,7 +111,7 @@ class MfeAdapterExceptionHandlerTest {
     @Test
     @DisplayName("ValidationException → 422 problem details with an error per validation error, without a pointer")
     void validationException_is422() throws Exception {
-        given(handleRequestUseCase.handle(any()))
+        given(handleRequestUseCase.handle(any(), any()))
                 .willThrow(new ValidationException(List.of("firstName is required", "lastName is required")));
 
         expectProblem(mockMvc.perform(get("/v1/familyties")),
@@ -133,7 +129,7 @@ class MfeAdapterExceptionHandlerTest {
     @Test
     @DisplayName("an upstream service cannot be reached → 503 problem details")
     void upstreamUnavailable_is503() throws Exception {
-        given(handleRequestUseCase.handle(any())).willThrow(new UpstreamUnavailableException(
+        given(handleRequestUseCase.handle(any(), any())).willThrow(new UpstreamUnavailableException(
                 "microservice", new ConnectException("Connection refused: localhost/127.0.0.1:8081")));
 
         expectProblem(mockMvc.perform(get("/v1/familyties")),
@@ -144,7 +140,7 @@ class MfeAdapterExceptionHandlerTest {
     @Test
     @DisplayName("an upstream service answers with an error or an unusable body → 502 problem details")
     void badUpstreamResponse_is502() throws Exception {
-        given(handleRequestUseCase.handle(any())).willThrow(new BadUpstreamResponseException(
+        given(handleRequestUseCase.handle(any(), any())).willThrow(new BadUpstreamResponseException(
                 "authorization service", new IllegalStateException("500 Internal Server Error from POST /token/swap")));
 
         expectProblem(mockMvc.perform(get("/v1/familyties")),
@@ -159,7 +155,7 @@ class MfeAdapterExceptionHandlerTest {
     @Test
     @DisplayName("an unexpected exception inside the MFA → 500 problem details without internal details")
     void unexpectedException_is500WithoutDetails() throws Exception {
-        given(handleRequestUseCase.handle(any()))
+        given(handleRequestUseCase.handle(any(), any()))
                 .willThrow(new NullPointerException("secret internal detail"));
 
         expectProblem(mockMvc.perform(get("/v1/familyties")),
@@ -192,7 +188,7 @@ class MfeAdapterExceptionHandlerTest {
     @Test
     @DisplayName("problem details carry no members of the former error format")
     void problem_hasNoFormerMembers() throws Exception {
-        given(handleRequestUseCase.handle(any())).willThrow(new AuthenticationException("Session expired"));
+        given(handleRequestUseCase.handle(any(), any())).willThrow(new AuthenticationException("Session expired"));
 
         mockMvc.perform(get("/v1/familyties"))
                 .andExpect(jsonPath("$.error").doesNotExist())

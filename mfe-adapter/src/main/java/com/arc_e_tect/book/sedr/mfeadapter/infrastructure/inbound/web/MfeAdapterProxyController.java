@@ -1,15 +1,12 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionExtractionStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionedPath;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -52,14 +48,11 @@ public class MfeAdapterProxyController {
     private static final Logger log = LoggerFactory.getLogger(MfeAdapterProxyController.class);
 
     private final HandleRequestUseCase handleRequestUseCase;
-    private final MfeAdapterProperties mfeAdapterProperties;
     private final VersionExtractionStrategy versionExtractionStrategy;
 
     public MfeAdapterProxyController(HandleRequestUseCase handleRequestUseCase,
-                               MfeAdapterProperties mfeAdapterProperties,
                                Optional<VersionExtractionStrategy> versionExtractionStrategy) {
         this.handleRequestUseCase = handleRequestUseCase;
-        this.mfeAdapterProperties = mfeAdapterProperties;
         this.versionExtractionStrategy = versionExtractionStrategy.orElse(null);
         if (this.versionExtractionStrategy == null) {
             log.info("No VersionExtractionStrategy bean configured – version extraction is disabled");
@@ -74,14 +67,6 @@ public class MfeAdapterProxyController {
      */
     @RequestMapping("/**")
     public ResponseEntity<byte[]> proxy(HttpServletRequest httpRequest) throws IOException {
-        String sessionId = extractSessionId(httpRequest);
-        if (sessionId == null) {
-            if (mfeAdapterProperties.getSecurity().getSession().isEnabled()) {
-                throw new AuthenticationException("No session cookie");
-            }
-            sessionId = "anonymous";
-        }
-
         ApiKeyScope scope = (ApiKeyScope) httpRequest.getAttribute(GatewayTrustFilter.SCOPE_ATTRIBUTE);
 
         String path = httpRequest.getRequestURI();
@@ -100,14 +85,14 @@ public class MfeAdapterProxyController {
                 .queryString(httpRequest.getQueryString())
                 .headers(extractHeaders(httpRequest))
                 .body(StreamUtils.copyToByteArray(httpRequest.getInputStream()))
-                .sessionId(sessionId)
                 .apiKeyScope(scope)
                 .version(version)
                 .build();
 
         log.debug("Proxying {} {}", request.getMethod(), request.getPath());
 
-        ProxiedResponse response = handleRequestUseCase.handle(request);
+        ProxiedResponse response = handleRequestUseCase.handle(
+                request, UserSession.userToken(httpRequest).orElse(null));
 
         HttpHeaders responseHeaders = new HttpHeaders();
         response.getHeaders().forEach(responseHeaders::addAll);
@@ -122,26 +107,16 @@ public class MfeAdapterProxyController {
     // Helpers
     // -----------------------------------------------------------------
 
-    private String extractSessionId(HttpServletRequest request) {
-        Cookie[] cookies = request.getCookies();
-        if (cookies == null) {
-            return null;
-        }
-        String cookieName = mfeAdapterProperties.getSession().getCookieName();
-        return Arrays.stream(cookies)
-                .filter(c -> cookieName.equals(c.getName()))
-                .map(Cookie::getValue)
-                .findFirst()
-                .orElse(null);
-    }
-
+    // Every header but the cookies: they are the MFA's own, and the session cookie is a credential
     private Map<String, List<String>> extractHeaders(HttpServletRequest request) {
         Map<String, List<String>> headers = new HashMap<>();
         Enumeration<String> headerNames = request.getHeaderNames();
         if (headerNames != null) {
             while (headerNames.hasMoreElements()) {
                 String name = headerNames.nextElement();
-                headers.put(name, Collections.list(request.getHeaders(name)));
+                if (!HttpHeaders.COOKIE.equalsIgnoreCase(name)) {
+                    headers.put(name, Collections.list(request.getHeaders(name)));
+                }
             }
         }
         return headers;

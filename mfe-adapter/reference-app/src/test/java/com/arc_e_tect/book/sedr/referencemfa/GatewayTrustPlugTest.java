@@ -53,7 +53,7 @@ class GatewayTrustPlugTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        given(handleRequestUseCase.handle(any()))
+        given(handleRequestUseCase.handle(any(), any()))
                 .willReturn(ProxiedResponse.builder().statusCode(200).build());
     }
 
@@ -63,7 +63,7 @@ class GatewayTrustPlugTest {
         mockMvc.perform(get("/v1/familyties/lastnames/Smith").header("X-Own-Proof", "proof"))
                 .andExpect(status().isOk());
 
-        then(handleRequestUseCase).should().handle(any());
+        then(handleRequestUseCase).should().handle(any(), any());
     }
 
     @Test

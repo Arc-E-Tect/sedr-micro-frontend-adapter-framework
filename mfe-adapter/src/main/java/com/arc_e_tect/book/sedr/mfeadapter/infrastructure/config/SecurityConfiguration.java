@@ -1,10 +1,9 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ProblemDetailWriter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayScopes;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.SessionAuthenticationFilter;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.SessionLifetimeFilter;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -22,6 +21,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -30,17 +30,16 @@ import java.util.List;
 /**
  * Spring Security configuration for the MFA.
  *
- * <p>The MFA manages its own session cookie; the underlying HTTP session
- * is therefore stateless from Spring Security's perspective.
- * The {@link SessionAuthenticationFilter} turns a valid MFA session into an
- * {@link org.springframework.security.core.Authentication}.
+ * <p>With sessions on, Spring Security reads the user from the session that the login
+ * started ({@link com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.UserSession}).
+ * The chain itself never starts a session; with sessions off it is stateless.
  *
  * <p>Authorization rules:
  * <ul>
  *   <li>Error dispatches (to {@code /error}) are always permitted, so an error
  *       reaches the caller with its own status instead of {@code 401}.</li>
  *   <li>{@code /actuator/health} and {@code /actuator/info} are always public.</li>
- *   <li>{@code /auth/**} (login, callback, logout) is public when login is on
+ *   <li>{@code /auth/**} (login, callback, logout, session) is public when login is on
  *       ({@code mfe-adapter.security.login.enabled=true}): it is how a user gets a
  *       session. With login off it is an ordinary path to the microservice.</li>
  *   <li>Every other request requires a valid MFA session when sessions are on
@@ -57,20 +56,17 @@ import java.util.List;
  * The chain steps aside when the application defines its own
  * {@link SecurityFilterChain}.
  * It has a {@link GatewayTrustFilter} only with gateway trust on, and a
- * {@link SessionAuthenticationFilter} only with sessions on.
+ * {@link SessionLifetimeFilter} only with sessions on.
  */
 @EnableWebSecurity
 public class SecurityConfiguration {
 
     private final ObjectProvider<GatewayTrustFilter> gatewayTrustFilter;
-    private final ObjectProvider<SessionStorePort> sessionStore;
     private final MfeAdapterProperties mfeAdapterProperties;
 
     public SecurityConfiguration(ObjectProvider<GatewayTrustFilter> gatewayTrustFilter,
-                                 ObjectProvider<SessionStorePort> sessionStore,
                                  MfeAdapterProperties mfeAdapterProperties) {
         this.gatewayTrustFilter = gatewayTrustFilter;
-        this.sessionStore = sessionStore;
         this.mfeAdapterProperties = mfeAdapterProperties;
     }
 
@@ -83,9 +79,12 @@ public class SecurityConfiguration {
         GatewayTrustFilter gatewayTrust = gatewayTrustFilter.getIfAvailable();
 
         http
-                // The MFA uses its own session cookie – no server-side HttpSession needed.
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Only the login starts a session; with sessions off there is none to read either.
+                .sessionManagement(session -> session.sessionCreationPolicy(
+                        sessionEnabled ? SessionCreationPolicy.NEVER : SessionCreationPolicy.STATELESS))
+
+                // A rejected request gets 401 and is not replayed after the login.
+                .requestCache(cache -> cache.disable())
 
                 // CSRF is not applicable for a stateless API gateway layer.
                 .csrf(csrf -> csrf.disable())
@@ -132,12 +131,11 @@ public class SecurityConfiguration {
             http.addFilterBefore(gatewayTrust, UsernamePasswordAuthenticationFilter.class);
         }
 
-        // Sessions: turn a valid MFA session into an Authentication
-        SessionStorePort store = sessionStore.getIfAvailable();
-        if (store != null) {
-            http.addFilterBefore(new SessionAuthenticationFilter(
-                    store, mfeAdapterProperties.getSession().getCookieName()),
-                    UsernamePasswordAuthenticationFilter.class);
+        // Sessions: end one at its maximum lifetime, before Spring Security reads the user from it
+        if (sessionEnabled) {
+            http.addFilterBefore(
+                    new SessionLifetimeFilter(mfeAdapterProperties.getSession().getMaxLifetime()),
+                    SecurityContextHolderFilter.class);
         }
 
         return http.build();

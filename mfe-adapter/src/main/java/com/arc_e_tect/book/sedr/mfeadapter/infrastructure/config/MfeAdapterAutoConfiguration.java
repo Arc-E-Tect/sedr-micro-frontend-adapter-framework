@@ -4,7 +4,6 @@ import com.arc_e_tect.book.sedr.mfeadapter.application.service.MfeAdapterRequest
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
@@ -56,14 +55,12 @@ public class MfeAdapterAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public HandleRequestUseCase handleRequestUseCase(
-            ObjectProvider<SessionStorePort> sessionStore,
             ObjectProvider<InnerTokenServicePort> innerTokenService,
             MicroserviceClientPort microserviceClient,
             ObjectProvider<RequestValidator> requestValidators,
             ObjectProvider<RequestTransformer> requestTransformers,
             ObjectProvider<ResponseTransformer> responseTransformers) {
         return new MfeAdapterRequestApplicationService(
-                sessionStore.getIfAvailable(),
                 innerTokenService.getIfAvailable(),
                 microserviceClient,
                 requestValidators.orderedStream().toList(),
@@ -87,9 +84,8 @@ public class MfeAdapterAutoConfiguration {
     @ConditionalOnMissingBean
     public MfeAdapterProxyController mfeAdapterProxyController(
             HandleRequestUseCase handleRequestUseCase,
-            MfeAdapterProperties mfeAdapterProperties,
             ObjectProvider<VersionExtractionStrategy> versionExtractionStrategy) {
-        return new MfeAdapterProxyController(handleRequestUseCase, mfeAdapterProperties,
+        return new MfeAdapterProxyController(handleRequestUseCase,
                 Optional.ofNullable(versionExtractionStrategy.getIfAvailable()));
     }
 

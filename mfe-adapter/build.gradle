@@ -36,8 +36,8 @@ dependencies {
     // Reactive HTTP client (WebClient) used for outbound calls to MS / SecService / Identity Provider (IdP)
     api 'org.springframework.boot:spring-boot-starter-webflux'
 
-    // Persistence – H2 in-memory store for sessions
-    api 'org.springframework.boot:spring-boot-starter-data-jpa'
+    // Spring Session, with its JDBC store on an embedded H2 database by default
+    api 'org.springframework.boot:spring-boot-starter-session-jdbc'
     runtimeOnly 'com.h2database:h2'
 
     // Validation
