@@ -3,12 +3,12 @@
 # Topology:
 #   Browser → mfe (ng serve :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443) → ms (:8081)
 #                                        ↕
-#                              wiremock-idp (:8082) – OIDC IdP (Keycloak-style)
+#                              keycloak (:8082) – identity provider (OpenID Connect)
 #                                        ↕
 #                              wiremock-authz (:8083) – Authorization Service (token swap)
 #
 # Security features demonstrated:
-#   1. OAuth2 Authorization Code flow via a WireMock OIDC IdP
+#   1. Login with OpenID Connect at Keycloak: state, nonce, PKCE and a validated ID token
 #   2. Session management (Spring Session; the __Host-mfa-session cookie is HttpOnly and Secure)
 #   3. Authorization Service token swap (user token → inner token with RBAC/ABAC claims)
 #   4. API-key validation by the API gateway, which tells the MFA the result in headers
@@ -16,7 +16,7 @@
 #      TLS client certificate
 #
 # Differences from route-mapping profile, in mfe-adapter.security:
-#   - login and session on (OidcProviderAdapter, AuthenticationController and the session store)
+#   - login and session on (Spring Security's OAuth 2.0 client, the logout and the session store)
 #   - token-exchange and token-relay on (AuthorizationServiceAdapter; the inner token reaches the microservice)
 #   - gateway-trust on (the gateway's client certificate and its headers are checked)
 #   - mtls off: that is the MFA's own connection to the microservice, plain HTTP to keep the
@@ -37,24 +37,23 @@ spring:
   session:
     # Idle timeout; the maximum lifetime is the framework's default of 8 hours
     timeout: 60m
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAuth2ClientAutoConfiguration
-      - org.springframework.boot.autoconfigure.security.oauth2.resource.servlet.OAuth2ResourceServerAutoConfiguration
-      - org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration
-  # Disable OAuth2 client registration so Spring Security does not attempt OIDC discovery.
-  # The MFA performs its own OIDC Authorization Code flow via OidcProviderAdapter.
+  # The login's client, at the identity provider (Keycloak)
   security:
     oauth2:
       client:
         registration:
-          oidc-provider: ~
+          oidc:
+            client-id: security-mfa-client
+            # From the environment only (SECRETS_POLICY.md); Docker Compose passes it on
+            client-secret: ${SECURITY_MFA_CLIENT_SECRET:}
+            scope: openid
+            # The browser reaches /auth/callback through the MFE's server and the gateway
+            redirect-uri: http://localhost:4200/auth/callback
         provider:
-          oidc-provider:
-            issuer-uri: ~
-      resourceserver:
-        jwt:
-          issuer-uri: ~
+          oidc:
+            # The same address for the browser and for the MFA, because it is the issuer of the ID
+            # tokens; in Docker Compose a forwarder next to the MFA leads it to Keycloak
+            issuer-uri: http://localhost:8082/realms/mfa
 
 mfe-adapter:
   security:
@@ -75,13 +74,9 @@ mfe-adapter:
     base-url: http://wiremock-authz:8080
     token-swap-path: /authz/token/swap
 
-  oidc-provider:
-    issuer-uri: http://wiremock-idp:8080/realms/mfa
-    # Browser-accessible IdP URL – overridden in Docker via MFE_ADAPTER_OIDC_PROVIDER_PUBLIC_ISSUER_URI.
-    # In local dev the issuer-uri is already the public URL so this defaults to empty (falls back to issuer-uri).
-    public-issuer-uri: ${MFE_ADAPTER_OIDC_PROVIDER_PUBLIC_ISSUER_URI:}
-    client-id: security-mfa-client
-    client-secret: security-mfa-secret
+  login:
+    # The MFE's pages a login may return to, next to the default page /
+    allowed-redirect-uris: [/persons/**, /relationships/**, /system/**]
 
   microservice:
     base-url: http://ms:8081

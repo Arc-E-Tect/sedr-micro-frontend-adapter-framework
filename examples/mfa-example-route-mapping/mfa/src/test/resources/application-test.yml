@@ -15,12 +15,6 @@ mfe-adapter:
     validated-header: X-API-Key-Validated
     validated-value: "true"
 
-  oidc-provider:
-    issuer-uri: http://localhost:8090
-    realm: test
-    client-id: mfe-adapter-test
-    client-secret: test-secret
-
   authorization-service:
     base-url: http://localhost:8181
     token-swap-path: /token/swap

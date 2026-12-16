@@ -72,7 +72,8 @@ The reference MFA's tests use the `test` Spring profile, which activates an in-m
 === Start the Reference MFA Locally
 
 The reference MFA in `reference-app` runs the framework with nothing added.
-Start a local OIDC Provider using Docker Compose (see <<deployment-guide.adoc#local-docker-compose,Deployment Guide — Local Docker Compose>>), then run:
+It starts without an OIDC Provider; only logging in needs one (see <<deployment-guide.adoc#oidc-provider,Deployment Guide — OIDC Provider>>).
+Run:
 
 [source,bash]
 ----
@@ -426,10 +427,10 @@ Its defaults step aside for a bean of the same type that the MFA declares.
 |Switch (`mfe-adapter.security.…`) |What it provides |Requires |Plug point
 
 |`login.enabled`
-|The OIDC Provider client (`OidcProviderAdapter`, `oidcProviderWebClient`), the login use case and the `/auth/**` endpoints (login, callback, logout).
+|Login with OpenID Connect through Spring Security's OAuth 2.0 client, and the `/auth/**` endpoints (login, callback, logout); see <<_login>>.
 `/auth/**` is public.
 |`session`
-|`IdentityProviderPort`, `AuthenticateUserUseCase`
+|Spring Security's `ClientRegistrationRepository` and OAuth 2.0 login beans; `TokenRevocationPort`, `LogoutUserUseCase`
 
 |`session.enabled`
 |Sessions with Spring Session, by default in H2, a secure session cookie, and `GET /auth/session`; see <<_sessions>>.
@@ -490,6 +491,144 @@ Property mfe-adapter.security.login.enabled with value 'true' is invalid: it req
 ----
 
 With login off, `/auth/**` is an ordinary path to the microservice: it needs a session when sessions are on, and gateway trust when that is on.
+
+[[_login]]
+=== Login
+
+With `mfe-adapter.security.login.enabled=true` users log in at an OIDC Provider, with https://docs.spring.io/spring-security/reference/servlet/oauth2/login/index.html[Spring Security's OAuth 2.0 client].
+It works with every provider that supports OpenID Connect Discovery.
+Spring Boot's own properties configure the client, and the framework adds the page after the login:
+
+[source,yaml]
+----
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          oidc:                         # an id of your choice
+            client-id: my-mfe-adapter
+            client-secret: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET}
+            scope: openid
+            # The address at which the browser reaches /auth/callback, as registered at the provider
+            redirect-uri: https://mfe.example.com/auth/callback
+        provider:
+          oidc:
+            issuer-uri: https://idp.example.com/realms/my-product
+
+mfe-adapter:
+  security:
+    login:
+      enabled: true
+    session:
+      enabled: true
+  login:
+    default-redirect-uri: /
+    allowed-redirect-uris: [/persons/**, https://mfe.example.com/persons/**]
+----
+
+The MFE sends the browser to `GET /auth/login`:
+
+. The MFA redirects it to the provider, with a `state`, a nonce and a PKCE challenge that are new for every login.
+. The provider sends the browser back to `/auth/callback`.
+. The MFA checks the `state`, exchanges the code with the PKCE verifier, and validates the ID token: its signature, issuer, audience, expiry and nonce.
+. It starts a new session with the access token and the ID token's subject, and redirects the browser to the page after the login.
+
+Until the callback, a session that isn't logged in holds the `state`, nonce and PKCE verifier; the new session replaces it.
+
+==== The Page After the Login
+
+The MFE asks for a page with `redirect_uri`, for example `/auth/login?redirect_uri=/persons/1`.
+Only the default page and the pages in `allowed-redirect-uris` are accepted; every other one gets `400`, so a link to your login can't send users to somebody else's site.
+
+An entry is a path pattern, or an address with a path pattern.
+Scheme, host and port must be the same, and only the path can have wildcards: `/persons/**` allows `/persons` and everything below it.
+An address that browsers and servers may read differently, with a backslash, `//`, `..` or an encoded slash, dot or percent sign, is never allowed.
+
+==== What Is Checked When
+
+The MFA doesn't start with login on unless there is exactly one client registration, with an absolute `redirect-uri` and the scope `openid`, and every address in `mfe-adapter.login` is usable.
+The `redirect-uri` can't contain `{baseUrl}`, because that follows the request's `Host` header.
+
+The provider's discovery document is fetched at the first login, so the MFA also starts while the provider is down.
+Until the provider answers, a login gets `503`; a wrong `issuer-uri` therefore shows at the first login, not at startup.
+
+With login _off_ and a client registration still configured, Spring Boot sets up the client itself and fetches the discovery document at startup.
+Remove the registration, or exclude Spring Boot's auto-configuration as the reference MFA does:
+
+[source,yaml]
+----
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration
+----
+
+==== An Address for the Browser
+
+The `issuer-uri` is the issuer that the ID tokens name, so the provider has one, and both the browser and the MFA normally use it.
+When the browser has to log in at another address than the discovery document says, set that one:
+
+[source,yaml]
+----
+spring.security.oauth2.client.provider.oidc.authorization-uri: https://login.example.com/authorize
+----
+
+==== Adapting the Login
+
+Spring Security's plug points apply.
+A `ClientRegistrationRepository` bean replaces the properties; it must be `Iterable` and hold one registration, like Spring Security's `InMemoryClientRegistrationRepository`.
+Beans that Spring Security looks up for its OAuth 2.0 login, such as an `OAuth2UserService<OidcUserRequest, OidcUser>`, work as Spring Security documents.
+
+An MFA with a `SecurityFilterChain` of its own adds the framework's login to it:
+
+[source,java]
+----
+@Bean
+SecurityFilterChain securityFilterChain(HttpSecurity http, OidcLogin oidcLogin) throws Exception {
+    http.authorizeHttpRequests(auth -> auth
+            .requestMatchers("/auth/**").permitAll()
+            .anyRequest().authenticated());
+    oidcLogin.customize(http);
+    return http.build();
+}
+----
+
+With such a chain, Spring Security redirects a request without a session to `/auth/login`.
+An MFE that expects `401`, as it gets from the framework's chain, needs an `authenticationEntryPoint` in `http.exceptionHandling(…)`.
+
+==== Logout
+
+`POST /auth/logout` revokes the access token at the `revocation_endpoint` of the discovery document, and then ends the session.
+A provider without that endpoint is skipped: the token stays valid until it expires.
+When the provider can't revoke the token, the session is kept and the answer is `502` or `503`.
+A `TokenRevocationPort` bean replaces the revocation, a `LogoutUserUseCase` bean the whole use case.
+
+==== Moving From `mfe-adapter.oidc-provider`
+
+Earlier versions had settings of their own, which no longer exist:
+
+[cols="1,1"]
+|===
+|Before |Now, under `spring.security.oauth2.client`
+
+|`mfe-adapter.oidc-provider.issuer-uri`
+|`provider.<id>.issuer-uri`, which must be the issuer in the ID tokens
+
+|`mfe-adapter.oidc-provider.public-issuer-uri`
+|`provider.<id>.authorization-uri`, the whole address of the authorization endpoint
+
+|`mfe-adapter.oidc-provider.client-id`, `client-secret`
+|`registration.<id>.client-id`, `client-secret`
+
+|`mfe-adapter.oidc-provider.realm`
+|—, it was never used
+
+|The callback address, derived from the request
+|`registration.<id>.redirect-uri`
+|===
+
+`IdentityProviderPort` and `AuthenticateUserUseCase` are gone too; see the plug points above.
 
 [[_sessions]]
 === Sessions
@@ -595,13 +734,10 @@ TokenRelay innerTokenHeaderRelay() {
 ----
 
 The framework's ports are kept where Spring has no plug point of its own.
-Where Spring has one, that is the plug point, as Spring Session's `SessionRepository` is for sessions.
-Two capabilities are still moving to theirs:
+Where Spring has one, that is the plug point, as Spring Session's `SessionRepository` is for sessions and Spring Security's `ClientRegistrationRepository` for the login.
+mTLS is still moving to its own, Spring Boot's SSL bundles.
 
-* login: Spring Security's OAuth 2.0 client (`ClientRegistrationRepository`, `OAuth2UserService`) instead of `IdentityProviderPort`;
-* mTLS: Spring Boot SSL bundles.
-
-`InnerTokenServicePort`, `TokenRelay` and `GatewayTrustVerifier` stay.
+`InnerTokenServicePort`, `TokenRelay`, `TokenRevocationPort` and `GatewayTrustVerifier` stay.
 
 === Leaving Out a Capability's Auto-Configuration
 
@@ -801,6 +937,15 @@ The microservices in this repository answer their errors in the same format, so 
 |`A valid session is required`, or the reason the session is not valid
 |The request has no valid session, while sessions are on (`mfe-adapter.security.session.enabled=true`).
 
+|`400`
+|`The redirect_uri is not allowed`
+|A login asks for a page that isn't allowed; see <<_login>>.
+
+|`401`
+|`The login failed`
+|The callback doesn't belong to a login of this browser, the OIDC Provider refused the login or the code, or the ID token isn't valid.
+The log has the reason.
+
 |`403`
 |`API key validation required`
 |Gateway trust is on and the `GatewayTrustVerifier` did not trust the request; see <<_api_key_validation>>.
@@ -815,8 +960,8 @@ With sessions on, a request without a valid session gets `401` first.
 |A `RequestValidator` rejected the request.
 
 |`4xx`
-|Spring MVC's detail, for example `Required parameter 'code' is not present.`
-|Spring MVC rejected the request, for example `400` for `/auth/callback` without a `code`.
+|The detail of the Spring error
+|Spring MVC rejected the request, or one of the MFA's own strategies threw a Spring `ResponseStatusException`.
 
 |`500`
 |`An unexpected error occurred`
@@ -871,28 +1016,20 @@ The following table lists every supported property.
 | When `true`, the resolved scope is forwarded to the MS under `scope-header`.
   Set to `false` to suppress scope forwarding.
 
-| `mfe-adapter.oidc-provider.issuer-uri`
-| —
-| OIDC Provider issuer URL.
-  Example: `https://idp.example.com`.
+| `mfe-adapter.login.default-redirect-uri`
+| `/`
+| Page after a login that asks for none: a path, or an http(s) address.
+  See <<_login>>.
 
-| `mfe-adapter.oidc-provider.public-issuer-uri`
+| `mfe-adapter.login.allowed-redirect-uris`
 | —
-| Browser-facing address of the OIDC Provider, used for the login redirect.
-  Set it when the browser reaches the provider at another address than the MFA does, for example in Docker; when blank, `issuer-uri` is used.
+| Pages that a login may ask for with `redirect_uri`, next to the default page: path patterns, or http(s) addresses with one.
+  Example: `/persons/**,https://mfe.example.com/persons/**`.
 
-| `mfe-adapter.oidc-provider.realm`
+| `spring.security.oauth2.client.registration.<id>.*`, `spring.security.oauth2.client.provider.<id>.*`
 | —
-| Realm name (provider-specific; leave blank if not applicable).
-
-| `mfe-adapter.oidc-provider.client-id`
-| —
-| OAuth2 client identifier registered in the OIDC Provider.
-
-| `mfe-adapter.oidc-provider.client-secret`
-| —
-| OAuth2 client secret.
-  Supply via environment variable `MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET`.
+| Spring Boot's settings for the login's client at the OIDC Provider.
+  See <<_login>>.
 
 | `mfe-adapter.authorization-service.base-url`
 | —
@@ -924,8 +1061,8 @@ The following table lists every supported property.
 
 | `mfe-adapter.security.login.enabled`
 | `false`
-| Login through the OIDC Provider and the `/auth/**` endpoints; requires `session`.
-  See <<_security_capabilities>>.
+| Login with OpenID Connect, and the `/auth/**` endpoints; requires `session`.
+  See <<_login>>.
 
 | `mfe-adapter.security.session.enabled`
 | `false`

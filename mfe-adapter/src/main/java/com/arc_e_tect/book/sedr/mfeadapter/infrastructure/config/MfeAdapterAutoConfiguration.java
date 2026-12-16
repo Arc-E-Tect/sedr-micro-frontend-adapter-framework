@@ -47,7 +47,8 @@ import java.util.Optional;
  */
 @AutoConfiguration(beforeName = {
         "org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration",
-        "org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration"})
+        "org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration",
+        "org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAuth2ClientWebSecurityAutoConfiguration"})
 @EnableConfigurationProperties(MfeAdapterProperties.class)
 @Import({WebClientConfiguration.class, SecurityConfiguration.class})
 public class MfeAdapterAutoConfiguration {

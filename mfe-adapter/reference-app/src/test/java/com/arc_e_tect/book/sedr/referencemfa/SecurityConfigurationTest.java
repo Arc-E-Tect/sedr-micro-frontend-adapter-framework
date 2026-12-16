@@ -2,7 +2,6 @@ package com.arc_e_tect.book.sedr.referencemfa;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.IdentityProviderPort;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.Cookie;
@@ -20,7 +19,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.WebApplicationContext;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
@@ -28,14 +26,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Security slice test: the framework's security chain, with its filters and
  * controllers, as the reference application gets it from the auto-configuration,
- * in front of mocked use cases and outbound ports. The sessions are real;
- * {@link SessionTest} covers their life from login to logout.
+ * in front of a mocked request pipeline. The sessions are real;
+ * {@link LoginTest} covers the login, {@link SessionTest} a session's life until logout.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -47,9 +44,6 @@ class SecurityConfigurationTest {
 
     @MockitoBean
     private HandleRequestUseCase handleRequestUseCase;
-
-    @MockitoBean
-    private IdentityProviderPort identityProvider;
 
     private MockMvc mockMvc;
 
@@ -93,17 +87,6 @@ class SecurityConfigurationTest {
                 .andExpect(status().isUnauthorized());
 
         then(handleRequestUseCase).shouldHaveNoInteractions();
-    }
-
-    @Test
-    @DisplayName("lets a request without a session reach /auth/login")
-    void loginIsReachableWithoutSession() throws Exception {
-        given(identityProvider.buildAuthorizationUrl(anyString(), anyString()))
-                .willReturn("http://localhost:8090/authorize");
-
-        mockMvc.perform(get("/auth/login"))
-                .andExpect(status().isFound())
-                .andExpect(redirectedUrl("http://localhost:8090/authorize"));
     }
 
     @Test

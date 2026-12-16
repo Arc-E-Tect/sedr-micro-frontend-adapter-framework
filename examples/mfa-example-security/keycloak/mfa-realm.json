@@ -1,0 +1,39 @@
+{
+  "realm": "mfa",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "security-mfa-client",
+      "name": "Security MFA",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SECURITY_MFA_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:4200/auth/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "jan",
+      "enabled": true,
+      "email": "jan@example.com",
+      "emailVerified": true,
+      "firstName": "Jan",
+      "lastName": "Smit",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SECURITY_MFA_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

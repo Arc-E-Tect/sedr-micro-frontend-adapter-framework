@@ -16,13 +16,14 @@ Container_Boundary(mfaApp, "MFA Spring Boot App") {
     ' ── Infrastructure – Inbound ────────────────────────────────────────
     Component(filter, "GatewayTrustFilter", "Spring Filter", "With gateway trust on: rejects requests the GatewayTrustVerifier does not trust, by default those without the gateway's client certificate, the X-API-Key-Validated header and a known scope.")
     Component(proxyCtrl, "MfaProxyController", "Spring MVC Controller", "Receives all proxied API calls from the AG.")
-    Component(authCtrl, "AuthenticationController", "Spring MVC Controller", "Handles /auth/login, /auth/callback, /auth/logout.")
+    Component(oidcLogin, "OidcLogin", "Spring Security OAuth 2.0 client", "With login on: handles /auth/login and /auth/callback, validates the ID token and checks the page after the login.")
+    Component(authCtrl, "AuthenticationController", "Spring MVC Controller", "With login on: handles /auth/logout.")
     Component(sessionCtrl, "SessionController", "Spring MVC Controller", "With sessions on: GET /auth/session tells the MFE whether the user has a valid session.")
     Component(session, "Spring Session", "Servlet Filter", "With sessions on: keeps the user's session and its cookie. The proxied request needs a valid session.")
 
     ' ── Application ─────────────────────────────────────────────────────
     Component(handleSvc, "MfaRequestApplicationService", "Spring Service",  "Orchestrates: inner-token swap → SPI validation → transform → forward.")
-    Component(authSvc, "AuthenticationApplicationService", "Spring Service", "Manages OAuth2 code exchange and token revocation.")
+    Component(logoutSvc, "LogoutApplicationService", "Spring Service", "Revokes the user token at logout.")
 
     ' ── Domain SPI ──────────────────────────────────────────────────────
     Component(spi, "SPI Extension Points", "Interfaces", "RequestValidator, RequestTransformer, ResponseTransformer —\nimplemented by the consuming team.")
@@ -30,20 +31,22 @@ Container_Boundary(mfaApp, "MFA Spring Boot App") {
     ' ── Infrastructure – Outbound ────────────────────────────────────────
     Component(msAdapter, "MicroserviceRestClientAdapter", "WebClient Adapter", "Forwards proxied requests to the MS with mTLS and inner-token Bearer.")
     Component(secServiceAdapter, "SecServiceAdapter", "WebClient Adapter", "Calls SecService to swap user token for inner token.")
-    Component(idpAdapter, "IdPAdapter", "WebClient Adapter", "Exchanges authorization code, revokes tokens via Identity Provider (IdP) OIDC.")
+    Component(revocationAdapter, "OidcTokenRevocationAdapter", "WebClient Adapter", "Revokes tokens at the Identity Provider (IdP).")
 }
 
 ' Inbound wiring
 Rel(ag, session, "HTTP request", "HTTPS mTLS")
 Rel(session, filter, "passes through")
 Rel(filter, proxyCtrl, "passes through")
+Rel(filter, oidcLogin, "passes through")
 Rel(filter, authCtrl, "passes through")
 Rel(filter, sessionCtrl, "passes through")
 
 ' Controller → Service
 Rel(proxyCtrl, handleSvc, "handle(ProxiedRequest, userToken)")
-Rel(authCtrl, authSvc, "authenticate / logout")
-Rel(authCtrl, session, "starts / ends the session")
+Rel(authCtrl, logoutSvc, "logout(userToken)")
+Rel(oidcLogin, session, "starts the session")
+Rel(authCtrl, session, "ends the session")
 
 ' Service → SPI
 Rel(handleSvc, spi, "validates & transforms")
@@ -51,11 +54,12 @@ Rel(handleSvc, spi, "validates & transforms")
 ' Service → outbound adapters
 Rel(handleSvc, msAdapter, "forward(request, innerToken)")
 Rel(handleSvc, secServiceAdapter, "swapForInnerToken(userToken)")
-Rel(authSvc, idpAdapter, "exchangeCode / revokeToken")
+Rel(logoutSvc, revocationAdapter, "revoke(userToken)")
 
 ' Outbound → external
 Rel(msAdapter, ms, "REST mTLS", "HTTPS")
 Rel(secServiceAdapter, secservice, "token swap", "HTTPS mTLS")
-Rel(idpAdapter, idp, "OIDC endpoints", "HTTPS")
+Rel(oidcLogin, idp, "OpenID Connect", "HTTPS")
+Rel(revocationAdapter, idp, "token revocation", "HTTPS")
 Rel(session, h2, "Reads and writes sessions", "JDBC")
 @enduml

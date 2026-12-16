@@ -84,6 +84,8 @@ The framework's security capabilities are off until switched on under `mfe-adapt
 - [ ] `mfe-adapter.api-gateway.trusted-subjects` names only the AG's client certificates, and `server.ssl.client-auth` is `need` or `want`.
 - [ ] A `GatewayTrustVerifier` that checks only headers is used only when the platform guarantees that nothing but the AG reaches the MFA.
 - [ ] Sessions and login are on (`session.enabled`, `login.enabled`) for MFEs with signed-in users.
+- [ ] The login's `redirect-uri` is an HTTPS address, and the OIDC provider has exactly that address registered for the client.
+- [ ] `mfe-adapter.login.allowed-redirect-uris` lists only pages of the MFE, as narrow as possible.
 - [ ] The session cookie has the `__Host-` prefix in the browser, which proves that it is `Secure`, has path `/` and has no domain.
 - [ ] `SameSite` is `Lax` or `Strict` (`server.servlet.session.cookie.same-site`), never `None`.
 - [ ] The idle timeout (`spring.session.timeout`) and the maximum lifetime (`mfe-adapter.session.max-lifetime`) fit the sensitivity of the data.

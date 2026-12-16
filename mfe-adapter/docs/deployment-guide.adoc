@@ -54,14 +54,14 @@ The following table lists all required and optional variables.
 
 | `MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI`
 | Yes
-| OIDC issuer URI.
+| OIDC issuer URI: the issuer that the provider's ID tokens name, at which it also has its discovery document.
   For local development with the OIDC Provider: `http://localhost:8090`.
   For production: `https://idp.example.com`.
 
-| `MFE_ADAPTER_OIDC_PROVIDER_REALM`
+| `MFE_ADAPTER_OIDC_PROVIDER_REDIRECT_URI`
 | Yes
-| Realm name (provider-specific; leave blank if your OIDC provider does not use realms).
-  Not used by the local OIDC Provider but required by the MFE Adapter configuration binding.
+| The address at which the browser reaches `/auth/callback`, as registered at the OIDC provider.
+  Example: `https://mfe.example.com/auth/callback`.
 
 | `MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID`
 | Yes
@@ -154,7 +154,7 @@ It implements exactly the OIDC endpoints consumed by the MFE Adapter:
 | Endpoint | Purpose
 
 | `GET /.well-known/openid-configuration`
-| OIDC discovery document — auto-configured by Spring Security at MFE Adapter startup.
+| OIDC discovery document — fetched by the MFE Adapter at the first login.
 
 | `GET /protocol/openid-connect/auth`
 | Authorization endpoint — renders a minimal login form.
@@ -236,12 +236,18 @@ When the MFE Adapter runs against the OIDC Provider started via Docker Compose, 
 [source,yaml]
 ----
 # In mfe-adapter/reference-app/src/main/resources/application-local.yml
-mfe-adapter:
-  oidc-provider:
-    issuer-uri: http://localhost:8090
-    realm:       local-dev
-    client-id:   mfe-adapter-client
-    client-secret: mfe-adapter-secret
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          oidc:
+            client-id: mfe-adapter-client
+            client-secret: mfe-adapter-secret
+            redirect-uri: http://localhost:8080/auth/callback
+        provider:
+          oidc:
+            issuer-uri: http://localhost:8090
 ----
 
 == OIDC Provider Configuration (Production)
@@ -256,11 +262,12 @@ The following steps are generic; refer to your chosen provider's documentation f
 
 === Register a Confidential Client
 
-. Register a new OAuth2 client with a client ID that matches `mfe-adapter.oidc-provider.client-id`.
+. Register a new OAuth2 client with a client ID that matches `spring.security.oauth2.client.registration.<id>.client-id`.
 . Configure the following:
   * *Client type*: confidential (requires a client secret).
-  * *Valid redirect URIs*: `https://<mfe-adapter-host>/auth/callback`.
-  * *Web origins*: `https://<mfe-host>`.
+  * *Flow*: authorization code, with PKCE (`S256`) required when the provider can enforce it.
+  * *Valid redirect URIs*: exactly the `redirect-uri` of the MFA's client registration, the address at which the browser reaches `/auth/callback`.
+    Behind an API gateway or the MFE's server that is their host, not the MFA's.
 . Copy the generated client secret and store it as `MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET`.
 
 === Configure Token Lifetimes
@@ -334,7 +341,7 @@ docker build -t my-mfe-adapter:latest reference-app
 ----
 docker run -p 8443:8443 \
   -e MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI=https://idp.example.com \
-  -e MFE_ADAPTER_OIDC_PROVIDER_REALM=my-realm \
+  -e MFE_ADAPTER_OIDC_PROVIDER_REDIRECT_URI=https://mfe.example.com/auth/callback \
   -e MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID=my-mfe-adapter \
   -e MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET=<secret> \
   -e MFE_ADAPTER_AUTHZ_BASE_URL=https://authz.internal.example.com \
@@ -393,8 +400,8 @@ spec:
           env:
             - name: MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI
               value: "https://idp.example.com"
-            - name: MFE_ADAPTER_OIDC_PROVIDER_REALM
-              value: "my-realm"
+            - name: MFE_ADAPTER_OIDC_PROVIDER_REDIRECT_URI
+              value: "https://mfe.example.com/auth/callback"
             - name: MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID
               value: "my-mfe-adapter"
             - name: MFE_ADAPTER_AUTHZ_BASE_URL

@@ -7,25 +7,6 @@ server:
   ssl:
     enabled: false
 
-spring:
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAuth2ClientAutoConfiguration
-      - org.springframework.boot.autoconfigure.security.oauth2.resource.servlet.OAuth2ResourceServerAutoConfiguration
-      - org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration
-  # Disable OAuth2 client registration so Spring Security does not attempt OIDC discovery
-  security:
-    oauth2:
-      client:
-        registration:
-          oidc-provider: ~
-        provider:
-          oidc-provider:
-            issuer-uri: ~
-      resourceserver:
-        jwt:
-          issuer-uri: ~
-
 mfe-adapter:
   microservice:
     base-url: http://localhost:8081

@@ -140,7 +140,7 @@ npm test
 
 Under `spring.profiles.active=vanilla` the security capabilities of the framework stay off, their default; no code is needed:
 
-* login and session off — no session store, no login/logout endpoints (`AuthenticationController`), no OIDC Provider client (`OidcProviderAdapter`); requests are proxied without a session
+* login and session off — no session store, no login and logout endpoints, no client for an OIDC Provider; requests are proxied without a session
 * token exchange and token relay off — no SecService token swap (`AuthorizationServiceAdapter`), and no token sent to the microservice
 * gateway trust off — no check of gateway headers
 

@@ -1,12 +1,12 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.service.AuthenticationApplicationService;
+import com.arc_e_tect.book.sedr.mfeadapter.application.service.LogoutApplicationService;
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.MfeAdapterRequestApplicationService;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.AuthenticateUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.IdentityProviderPort;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.TokenRevocationPort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.AuthenticationController;
@@ -22,10 +22,12 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.Gat
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.X509GatewayTrustVerifier;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.AuthorizationServiceAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.MicroserviceRestClientAdapter;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcProviderAdapter;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcTokenRevocationAdapter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -38,12 +40,16 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerA
 import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
+import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration;
+import org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAuth2ClientWebSecurityAutoConfiguration;
 import org.springframework.boot.session.jdbc.autoconfigure.JdbcSessionAutoConfiguration;
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.transaction.autoconfigure.TransactionAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.session.MapSessionRepository;
 import org.springframework.session.SessionRepository;
@@ -70,6 +76,14 @@ class MfeAdapterAutoConfigurationTest {
 
     private static final String SESSION = "mfe-adapter.security.session.enabled=true";
     private static final String LOGIN = "mfe-adapter.security.login.enabled=true";
+    private static final String REGISTRATION = "spring.security.oauth2.client.registration.oidc.";
+    // Nothing listens here: an MFA starts without its identity provider
+    private static final String ISSUER = "spring.security.oauth2.client.provider.oidc.issuer-uri=http://localhost:1";
+    private static final String[] CLIENT = {
+            ISSUER,
+            REGISTRATION + "client-id=an-mfa",
+            REGISTRATION + "scope=openid",
+            REGISTRATION + "redirect-uri=https://mfe.example.com/auth/callback"};
     private static final String TOKEN_EXCHANGE = "mfe-adapter.security.token-exchange.enabled=true";
     private static final String TOKEN_RELAY = "mfe-adapter.security.token-relay.enabled=true";
     private static final String GATEWAY_TRUST = "mfe-adapter.security.gateway-trust.enabled=true";
@@ -88,14 +102,15 @@ class MfeAdapterAutoConfigurationTest {
                     TaskSchedulingAutoConfiguration.class,
                     WebMvcAutoConfiguration.class,
                     SecurityAutoConfiguration.class,
-                    ServletWebSecurityAutoConfiguration.class))
+                    ServletWebSecurityAutoConfiguration.class,
+                    OAuth2ClientAutoConfiguration.class,
+                    OAuth2ClientWebSecurityAutoConfiguration.class))
             .withConfiguration(AutoConfigurations.of(frameworkAutoConfigurations()))
             .withUserConfiguration(ConsumerApplication.class)
             .withPropertyValues(
                     "spring.datasource.url=jdbc:h2:mem:autoconfig-test;DB_CLOSE_DELAY=-1",
                     "mfe-adapter.microservice.base-url=http://localhost:8082",
-                    "mfe-adapter.authorization-service.base-url=http://localhost:8181",
-                    "mfe-adapter.oidc-provider.issuer-uri=http://localhost:8090");
+                    "mfe-adapter.authorization-service.base-url=http://localhost:8181");
 
     @Test
     @DisplayName("is registered as a Spring Boot auto-configuration")
@@ -150,8 +165,9 @@ class MfeAdapterAutoConfigurationTest {
                 // session
                 assertThat(context).doesNotHaveBean(SessionController.class);
                 // login
-                assertThat(context).doesNotHaveBean(AuthenticateUserUseCase.class);
-                assertThat(context).doesNotHaveBean(IdentityProviderPort.class);
+                assertThat(context).doesNotHaveBean(ClientRegistrationRepository.class);
+                assertThat(context).doesNotHaveBean(LogoutUserUseCase.class);
+                assertThat(context).doesNotHaveBean(TokenRevocationPort.class);
                 assertThat(context).doesNotHaveBean(AuthenticationController.class);
                 assertThat(context).doesNotHaveBean("oidcProviderWebClient");
                 // token exchange
@@ -179,19 +195,19 @@ class MfeAdapterAutoConfigurationTest {
                         .isInstanceOf(JdbcIndexedSessionRepository.class);
                 assertThat(context).hasSingleBean(SessionController.class);
                 assertThat(context).doesNotHaveBean(AuthenticationController.class);
-                assertThat(context).doesNotHaveBean(IdentityProviderPort.class);
+                assertThat(context).doesNotHaveBean(ClientRegistrationRepository.class);
             });
         }
 
         @Test
-        @DisplayName("mfe-adapter.security.login.enabled=true: the OIDC Provider client and the /auth endpoints")
+        @DisplayName("mfe-adapter.security.login.enabled=true: Spring Security's OAuth 2.0 client, without asking the provider for anything yet, and the logout")
         void login() {
-            contextRunner.withPropertyValues(SESSION, LOGIN).run(context -> {
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT).run(context -> {
                 assertThat(context).hasNotFailed();
-                assertThat(context).getBean(IdentityProviderPort.class)
-                        .isInstanceOf(OidcProviderAdapter.class);
-                assertThat(context).getBean(AuthenticateUserUseCase.class)
-                        .isInstanceOf(AuthenticationApplicationService.class);
+                assertThat(context).hasSingleBean(ClientRegistrationRepository.class);
+                assertThat(context).hasSingleBean(SecurityFilterChain.class);
+                assertThat(context).getBean(LogoutUserUseCase.class).isInstanceOf(LogoutApplicationService.class);
+                assertThat(context).getBean(TokenRevocationPort.class).isInstanceOf(OidcTokenRevocationAdapter.class);
                 assertThat(context).hasSingleBean(AuthenticationController.class);
                 assertThat(context).hasBean("oidcProviderWebClient");
             });
@@ -268,6 +284,62 @@ class MfeAdapterAutoConfigurationTest {
             });
         }
 
+        @Test
+        @DisplayName("login without a client registration")
+        void loginWithoutRegistration() {
+            contextRunner.withPropertyValues(SESSION, LOGIN).run(context ->
+                    assertFailedNaming(context, "spring.security.oauth2.client.registration",
+                            "exactly one"));
+        }
+
+        @Test
+        @DisplayName("login with more than one client registration")
+        void loginWithTwoRegistrations() {
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withPropertyValues(
+                            "spring.security.oauth2.client.registration.second.client-id=a-second",
+                            "spring.security.oauth2.client.registration.second.provider=oidc")
+                    .run(context -> assertFailedNaming(context, "spring.security.oauth2.client.registration",
+                            "exactly one"));
+        }
+
+        @ParameterizedTest
+        @DisplayName("login with a callback address that isn't absolute, or that follows the request")
+        @ValueSource(strings = {"", "/auth/callback", "{baseUrl}/auth/callback"})
+        void loginWithoutAbsoluteCallback(String redirectUri) {
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withPropertyValues(REGISTRATION + "redirect-uri=" + redirectUri)
+                    .run(context -> assertFailedNaming(context, REGISTRATION + "redirect-uri", "absolute"));
+        }
+
+        @Test
+        @DisplayName("login without the openid scope, so without an ID token to validate")
+        void loginWithoutOpenidScope() {
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withPropertyValues(REGISTRATION + "scope=profile")
+                    .run(context -> assertFailedNaming(context, REGISTRATION + "scope", "openid"));
+        }
+
+        @ParameterizedTest
+        @DisplayName("login with an allow-list entry that isn't a path or an http(s) address with a path pattern")
+        @ValueSource(strings = {"persons/**", "//mfe.example.com/**", "https://*.example.com/**", "**",
+                "ftp://mfe.example.com/**", "/persons/{id"})
+        void loginWithUnusableAllowListEntry(String entry) {
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withPropertyValues("mfe-adapter.login.allowed-redirect-uris=" + entry)
+                    .run(context -> assertFailedNaming(context,
+                            "mfe-adapter.login.allowed-redirect-uris", entry));
+        }
+
+        @Test
+        @DisplayName("login with a default page that isn't a path or an http(s) address")
+        void loginWithUnusableDefaultPage() {
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withPropertyValues("mfe-adapter.login.default-redirect-uri=//evil.example")
+                    .run(context -> assertFailedNaming(context,
+                            "mfe-adapter.login.default-redirect-uri", "//evil.example"));
+        }
+
         private void assertFailedNaming(AssertableWebApplicationContext context,
                                         String capability, String prerequisite) {
             assertThat(context).hasFailed();
@@ -294,21 +366,33 @@ class MfeAdapterAutoConfigurationTest {
         }
 
         @Test
-        @DisplayName("IdentityProviderPort")
-        void identityProvider() {
-            IdentityProviderPort own = mock(IdentityProviderPort.class);
+        @DisplayName("Spring Security's ClientRegistrationRepository, the plug point of the login's client")
+        void clientRegistrationRepository() {
+            ClientRegistrationRepository own = mock(InMemoryClientRegistrationRepository.class);
+            // The application's own registrations need no properties
             contextRunner.withPropertyValues(SESSION, LOGIN)
-                    .withBean(IdentityProviderPort.class, () -> own).run(context ->
-                            assertThat(context).getBean(IdentityProviderPort.class).isSameAs(own));
+                    .withBean(ClientRegistrationRepository.class, () -> own).run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context).getBean(ClientRegistrationRepository.class).isSameAs(own);
+                    });
         }
 
         @Test
-        @DisplayName("AuthenticateUserUseCase")
-        void authenticateUserUseCase() {
-            AuthenticateUserUseCase own = mock(AuthenticateUserUseCase.class);
-            contextRunner.withPropertyValues(SESSION, LOGIN)
-                    .withBean(AuthenticateUserUseCase.class, () -> own).run(context ->
-                            assertThat(context).getBean(AuthenticateUserUseCase.class).isSameAs(own));
+        @DisplayName("TokenRevocationPort")
+        void tokenRevocation() {
+            TokenRevocationPort own = mock(TokenRevocationPort.class);
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withBean(TokenRevocationPort.class, () -> own).run(context ->
+                            assertThat(context).getBean(TokenRevocationPort.class).isSameAs(own));
+        }
+
+        @Test
+        @DisplayName("LogoutUserUseCase")
+        void logoutUserUseCase() {
+            LogoutUserUseCase own = mock(LogoutUserUseCase.class);
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withBean(LogoutUserUseCase.class, () -> own).run(context ->
+                            assertThat(context).getBean(LogoutUserUseCase.class).isSameAs(own));
         }
 
         @Test

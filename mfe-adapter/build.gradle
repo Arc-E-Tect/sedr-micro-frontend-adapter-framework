@@ -31,7 +31,8 @@ dependencies {
 
     // Security & OAuth2 / OIDC (Identity Provider (IdP) integration)
     api 'org.springframework.boot:spring-boot-starter-security'
-    implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
+    // The login's plug points are Spring Security's types, such as ClientRegistrationRepository
+    api 'org.springframework.boot:spring-boot-starter-oauth2-client'
 
     // Reactive HTTP client (WebClient) used for outbound calls to MS / SecService / Identity Provider (IdP)
     api 'org.springframework.boot:spring-boot-starter-webflux'
