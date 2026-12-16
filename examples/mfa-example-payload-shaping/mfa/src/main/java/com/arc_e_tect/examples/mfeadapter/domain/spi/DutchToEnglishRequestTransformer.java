@@ -67,6 +67,7 @@ public class DutchToEnglishRequestTransformer implements RequestTransformer {
                     .body(newBody)
                     .apiKeyScope(request.getApiKeyScope())
                     .version(request.getVersion())
+                    .channel(request.getChannel())
                     .build();
         } catch (JacksonException e) {
             // Body is not JSON — return the request unchanged

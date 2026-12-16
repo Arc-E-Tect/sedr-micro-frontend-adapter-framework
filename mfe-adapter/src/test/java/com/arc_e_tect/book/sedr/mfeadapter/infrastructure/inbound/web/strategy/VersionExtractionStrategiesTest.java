@@ -3,7 +3,12 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -60,55 +65,66 @@ class VersionExtractionStrategiesTest {
     // PathVersionExtractionStrategy
     // -----------------------------------------------------------------
 
-    @Test
-    @DisplayName("Path strategy – /v1/persons → version=1, channel 'persons' stripped")
-    void path_versionOnly_extracted() {
-        PathVersionExtractionStrategy strategy = new PathVersionExtractionStrategy();
-        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v1/persons");
+    @ParameterizedTest(name = "{0} → version {1}, path {2}")
+    @CsvSource({
+            "/v1/persons,                 1,  /persons",
+            "/v1/persons/42,              1,  /persons/42",
+            "/v1/persons/42/addresses/7,  1,  /persons/42/addresses/7",
+            "/v1/persons/,                1,  /persons/",
+            "/v1/web/persons,             1,  /web/persons",
+            "/v12/persons,                12, /persons",
+            "/v1/42,                      1,  /42",
+            "/v1/,                        1,  /",
+            "/v1,                         1,  /"})
+    @DisplayName("Path strategy – without configured channels only the version is stripped")
+    void path_noChannels_onlyVersionIsStripped(String path, String version, String strippedPath) {
+        assertThat(extractFromPath(path)).isEqualTo(new VersionedPath(version, strippedPath, null));
+    }
 
-        VersionedPath vp = strategy.extract(req);
+    @ParameterizedTest(name = "{0} → version {1}, channel {2}, path {3}")
+    @CsvSource({
+            "/v2/web/persons,             2, web,     /persons",
+            "/v2/web/persons/42,          2, web,     /persons/42",
+            "/v1/mobile/persons,          1, mobile,  /persons",
+            "/v2/web,                     2, web,     /",
+            "/v2/web/,                    2, web,     /",
+            "/v2/web/web,                 2, web,     /web"})
+    @DisplayName("Path strategy – a configured channel after the version is extracted and stripped")
+    void path_configuredChannel_isStripped(String path, String version, String channel, String strippedPath) {
+        assertThat(extractFromPath(path, "web", "mobile"))
+                .isEqualTo(new VersionedPath(version, strippedPath, channel));
+    }
 
-        assertThat(vp).isNotNull();
-        assertThat(vp.version()).isEqualTo("1");
-        // 'persons' is parsed as a channel segment (all-alpha, no sub-path), stripped path is /
-        assertThat(vp.strippedPath()).isEqualTo("/");
+    @ParameterizedTest(name = "{0} → path {1}")
+    @CsvSource({
+            "/v2/persons,          /persons",
+            "/v2/persons/web,      /persons/web",
+            "/v2/agentic/persons,  /agentic/persons",
+            "/v2/website/persons,  /website/persons",
+            "/v2/WEB/persons,      /WEB/persons"})
+    @DisplayName("Path strategy – a segment that isn't a configured channel is never stripped")
+    void path_notAChannel_isNotStripped(String path, String strippedPath) {
+        assertThat(extractFromPath(path, "web", "mobile")).isEqualTo(new VersionedPath("2", strippedPath, null));
     }
 
     @Test
-    @DisplayName("Path strategy – /v2/web/customers → version=2, channel stripped, stripped=/customers")
-    void path_versionAndChannel_channelStripped() {
-        PathVersionExtractionStrategy strategy = new PathVersionExtractionStrategy();
-        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v2/web/customers");
-
-        VersionedPath vp = strategy.extract(req);
-
-        assertThat(vp).isNotNull();
-        assertThat(vp.version()).isEqualTo("2");
-        assertThat(vp.strippedPath()).isEqualTo("/customers");
+    @DisplayName("Path strategy – a channel name is a name, not a pattern")
+    void path_channelName_isTakenLiterally() {
+        assertThat(extractFromPath("/v2/web/persons", "w.b")).isEqualTo(new VersionedPath("2", "/web/persons", null));
+        assertThat(extractFromPath("/v2/w.b/persons", "w.b")).isEqualTo(new VersionedPath("2", "/persons", "w.b"));
     }
 
-    @Test
-    @DisplayName("Path strategy – /v1 (no path after version) → version=1, stripped=/")
-    void path_versionNoRemainder_strippedIsRoot() {
-        PathVersionExtractionStrategy strategy = new PathVersionExtractionStrategy();
-        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v1");
-
-        VersionedPath vp = strategy.extract(req);
-
-        assertThat(vp).isNotNull();
-        assertThat(vp.version()).isEqualTo("1");
-        assertThat(vp.strippedPath()).isEqualTo("/");
+    @ParameterizedTest
+    @ValueSource(strings = {"/persons", "/web/persons", "/persons/v1", "/v/persons", "/version1/persons", "/v1beta/persons"})
+    @DisplayName("Path strategy – a path without a version → returns null")
+    void path_nonVersionedPath_returnsNull(String path) {
+        assertThat(extractFromPath(path, "web")).isNull();
     }
 
-    @Test
-    @DisplayName("Path strategy – non-versioned path → returns null")
-    void path_nonVersionedPath_returnsNull() {
-        PathVersionExtractionStrategy strategy = new PathVersionExtractionStrategy();
-        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/persons");
-
-        VersionedPath vp = strategy.extract(req);
-
-        assertThat(vp).isNull();
+    private static VersionedPath extractFromPath(String path, String... channels) {
+        MfeAdapterProperties props = new MfeAdapterProperties();
+        props.getVersioning().setChannels(List.of(channels));
+        return new PathVersionExtractionStrategy(props).extract(new MockHttpServletRequest("GET", path));
     }
 
     // -----------------------------------------------------------------
@@ -122,5 +138,7 @@ class VersionExtractionStrategiesTest {
 
         assertThat(vp.version()).isEqualTo("3");
         assertThat(vp.strippedPath()).isEqualTo("/api/v3/items");
+        assertThat(vp.channel()).as("no channel given").isNull();
+        assertThat(new VersionedPath("3", "/items", "web").channel()).isEqualTo("web");
     }
 }

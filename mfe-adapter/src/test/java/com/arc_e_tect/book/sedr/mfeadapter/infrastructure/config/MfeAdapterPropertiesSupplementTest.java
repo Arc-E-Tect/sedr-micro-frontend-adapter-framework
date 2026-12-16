@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -149,6 +150,15 @@ class MfeAdapterPropertiesSupplementTest {
         assertThat(v.getVersionHeader()).isEqualTo("X-API-Version");
         v.setVersionHeader("X-Version");
         assertThat(v.getVersionHeader()).isEqualTo("X-Version");
+    }
+
+    @Test
+    @DisplayName("Versioning – there are no channels until they are configured")
+    void versioning_channels() {
+        MfeAdapterProperties.Versioning v = new MfeAdapterProperties.Versioning();
+        assertThat(v.getChannels()).isEmpty();
+        v.setChannels(List.of("web", "mobile"));
+        assertThat(v.getChannels()).containsExactly("web", "mobile");
     }
 
     // -----------------------------------------------------------------

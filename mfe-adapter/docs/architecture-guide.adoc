@@ -175,8 +175,8 @@ The MFE Adapter exposes five Strategy interfaces that individual MFE Adapter ins
 
 .Version extraction
 * `VersionExtractionStrategy` — extract the API version from an inbound request.
-Two ready-made implementations are provided: `PathVersionExtractionStrategy` (parses `/v{n}/` path prefix) and `HeaderVersionExtractionStrategy` (reads a configurable header).
-The extracted version is stored in `ProxiedRequest.getVersion()`.
+Two ready-made implementations are provided: `PathVersionExtractionStrategy` (parses the `/v{n}/` path prefix, and a configured frontend channel after it) and `HeaderVersionExtractionStrategy` (reads a configurable header).
+The extracted version is stored in `ProxiedRequest.getVersion()`, the channel in `ProxiedRequest.getChannel()`.
 
 .Routing
 * `RoutingStrategy` — resolve the forwarding path for a proxied request.

@@ -1,53 +1,64 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy;
 
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * {@link VersionExtractionStrategy} that parses the API version from the
- * request path prefix.
+ * {@link VersionExtractionStrategy} that reads the API version, and the frontend channel
+ * if there is one, from the start of the request path.
  *
  * <p>Recognised formats:
  * <ul>
- *   <li>{@code /v{n}/...} – version only; e.g. {@code /v1/customers}</li>
- *   <li>{@code /v{n}/{channel}/...} – version + channel; e.g.
- *       {@code /v2/web/customers}</li>
+ *   <li>{@code /v{n}/...} – version only; {@code /v1/customers} yields version {@code "1"}
+ *       and path {@code /customers}</li>
+ *   <li>{@code /v{n}/{channel}/...} – version and channel; {@code /v2/web/customers} yields
+ *       version {@code "2"}, channel {@code "web"} and path {@code /customers}</li>
  * </ul>
  *
- * <p>Both the version segment and the optional channel segment are stripped
- * from the forwarded path.  For example, {@code /v2/web/customers?page=1}
- * yields version {@code "2"} and stripped path {@code /customers}.
+ * <p>Only a configured name is a channel, and only directly after the version.
+ * Every other segment belongs to the resource and stays in the path.
+ * The names are compared exactly, upper and lower case included:
+ * <pre>{@code
+ * mfe-adapter:
+ *   versioning:
+ *     channels: [web, mobile, agentic]   # none by default
+ * }</pre>
  *
  * <p>Enable via a bean declaration:
  * <pre>{@code
  * @Bean
- * public VersionExtractionStrategy versionExtractionStrategy() {
- *     return new PathVersionExtractionStrategy();
+ * public VersionExtractionStrategy versionExtractionStrategy(MfeAdapterProperties props) {
+ *     return new PathVersionExtractionStrategy(props);
  * }
  * }</pre>
  */
 public class PathVersionExtractionStrategy implements VersionExtractionStrategy {
 
-    /**
-     * Matches {@code /v{digits}} optionally followed by {@code /{channel}}
-     * where channel is a single path segment that does NOT start with a digit
-     * (to distinguish it from a resource ID).
-     */
-    private static final Pattern VERSION_PATTERN =
-            Pattern.compile("^/v(\\d+)(?:/([a-zA-Z][^/]*))?(/.*)?$");
+    // The version, the segment after it, and the rest of the path
+    private static final Pattern VERSIONED_PATH = Pattern.compile("^/v(\\d+)(?:/([^/]*)(/.*)?)?$");
+
+    private final MfeAdapterProperties mfeAdapterProperties;
+
+    public PathVersionExtractionStrategy(MfeAdapterProperties mfeAdapterProperties) {
+        this.mfeAdapterProperties = mfeAdapterProperties;
+    }
 
     @Override
     public VersionedPath extract(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        Matcher m = VERSION_PATTERN.matcher(path);
-        if (!m.matches()) {
+        Matcher path = VERSIONED_PATH.matcher(request.getRequestURI());
+        if (!path.matches()) {
             return null;
         }
-        String version = m.group(1);
-        String remainder = m.group(3);  // everything after /v{n}[/{channel}]
-        String strippedPath = (remainder != null && !remainder.isEmpty()) ? remainder : "/";
-        return new VersionedPath(version, strippedPath);
+        String version = path.group(1);
+        String segment = Objects.requireNonNullElse(path.group(2), "");
+        String rest = path.group(3);
+        if (mfeAdapterProperties.getVersioning().getChannels().contains(segment)) {
+            return new VersionedPath(version, Objects.requireNonNullElse(rest, "/"), segment);
+        }
+        return new VersionedPath(version, "/" + segment + Objects.requireNonNullElse(rest, ""));
     }
 }

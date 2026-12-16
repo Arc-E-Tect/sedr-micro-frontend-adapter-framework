@@ -37,6 +37,7 @@ import java.util.Optional;
  *
  * <p>When a {@link VersionExtractionStrategy} bean is present, the API version
  * is extracted from the request and stored on {@link ProxiedRequest#getVersion()}.
+ * A frontend channel in the path is stored on {@link ProxiedRequest#getChannel()}.
  *
  * <p>The microservice's response, whatever its status, is returned to the MFE
  * with its status, body and forwardable headers.
@@ -71,11 +72,13 @@ public class MfeAdapterProxyController {
 
         String path = httpRequest.getRequestURI();
         String version = null;
+        String channel = null;
         if (versionExtractionStrategy != null) {
             VersionedPath vp = versionExtractionStrategy.extract(httpRequest);
             if (vp != null) {
                 version = vp.version();
                 path = vp.strippedPath();
+                channel = vp.channel();
             }
         }
 
@@ -87,6 +90,7 @@ public class MfeAdapterProxyController {
                 .body(StreamUtils.copyToByteArray(httpRequest.getInputStream()))
                 .apiKeyScope(scope)
                 .version(version)
+                .channel(channel)
                 .build();
 
         log.debug("Proxying {} {}", request.getMethod(), request.getPath());

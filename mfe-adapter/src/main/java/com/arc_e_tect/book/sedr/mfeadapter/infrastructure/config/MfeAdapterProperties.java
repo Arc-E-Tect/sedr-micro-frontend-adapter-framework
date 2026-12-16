@@ -192,8 +192,19 @@ public class MfeAdapterProperties {
          */
         private String versionHeader = "X-API-Version";
 
+        /**
+         * Names of the frontend channels, such as {@code web} and {@code mobile}, that can
+         * follow the version in the path when
+         * {@link com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.PathVersionExtractionStrategy}
+         * is configured.
+         * A segment that isn't listed here is a part of the resource's path.
+         */
+        private java.util.List<String> channels = java.util.List.of();
+
         public String getVersionHeader() { return versionHeader; }
         public void setVersionHeader(String versionHeader) { this.versionHeader = versionHeader; }
+        public java.util.List<String> getChannels() { return channels; }
+        public void setChannels(java.util.List<String> channels) { this.channels = channels; }
     }
 
     public static class Routing {
