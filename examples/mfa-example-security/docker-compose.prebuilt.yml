@@ -4,7 +4,8 @@
 # Pre-build all services locally before starting:
 #
 #   (cd ../../family-ties && ./gradlew :app:bootJar -x test --no-daemon)
-#   cd mfa && ./gradlew bootJar -x test --no-daemon       && cd ..
+#   (cd mfa && ./gradlew bootJar -x test --no-daemon)
+#   (cd gateway && ./gradlew bootJar -x test --no-daemon)
 #
 # Then start the stack:
 #
@@ -67,6 +68,15 @@ services:
       start_period: 20s
       retries: 3
 
+  # ── Certificates for mutual TLS between the gateway and the MFA ──────────────
+  certs:
+    image: alpine/openssl:3.5.10
+    entrypoint: ["/bin/sh", "/create-certs.sh"]
+    volumes:
+      - ./certs/create-certs.sh:/create-certs.sh:ro
+      - gateway-certs:/certs/gateway
+      - mfa-certs:/certs/mfa
+
   # ── Micro-Frontend Adapter (security-mfa proxy) ──────────────────────────────
   mfa:
     build:
@@ -74,7 +84,7 @@ services:
       dockerfile: Dockerfile-prebuilt
     image: security-mfa/mfa:latest
     environment:
-      SPRING_PROFILES_ACTIVE: security-mfa
+      SPRING_PROFILES_ACTIVE: security-mfa,mtls
       MFE_ADAPTER_MICROSERVICE_BASE_URL: http://ms:8081
       MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI: http://wiremock-idp:8080/realms/mfa
       # Public URL used in the browser redirect to the IdP (port 8082 is the published port for wiremock-idp)
@@ -82,9 +92,12 @@ services:
       MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID: security-mfa-client
       MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET: security-mfa-secret
       MFE_ADAPTER_AUTHZ_BASE_URL: http://wiremock-authz:8080
-    ports:
-      - "8080:8080"
+    volumes:
+      - mfa-certs:/certs:ro
+    # No published port: only the gateway reaches the MFA, over mutual TLS on port 8443
     depends_on:
+      certs:
+        condition: service_completed_successfully
       ms:
         condition: service_healthy
       wiremock-idp:
@@ -92,8 +105,31 @@ services:
       wiremock-authz:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
-      interval: 30s
+      # The MFA answers nobody without a client certificate, so the check presents the MFA's own
+      test: ["CMD", "curl", "-f", "--cacert", "/certs/ca.crt", "--cert", "/certs/tls.crt", "--key", "/certs/tls.key", "https://localhost:8443/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+
+  # ── API gateway (Spring Cloud Gateway): the only way in to the MFA ───────────
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile-prebuilt
+    image: security-mfa/gateway:latest
+    volumes:
+      - gateway-certs:/certs:ro
+    ports:
+      - "8080:8080"
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      mfa:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9080/actuator/health"]
+      interval: 10s
       timeout: 5s
       start_period: 45s
       retries: 3
@@ -111,5 +147,9 @@ services:
     ports:
       - "4200:4200"
     depends_on:
-      mfa:
+      gateway:
         condition: service_healthy
+
+volumes:
+  gateway-certs:
+  mfa-certs:

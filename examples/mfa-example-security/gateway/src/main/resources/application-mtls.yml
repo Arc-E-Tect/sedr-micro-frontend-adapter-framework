@@ -1,0 +1,19 @@
+# The connection to the MFA over mutual TLS: the gateway proves who it is with its client
+# certificate, and accepts only an MFA whose certificate the example's CA issued.
+spring:
+  http:
+    clients:
+      ssl:
+        bundle: mfa
+  ssl:
+    bundle:
+      pem:
+        mfa:
+          keystore:
+            certificate: file:/certs/tls.crt
+            private-key: file:/certs/tls.key
+          truststore:
+            certificate: file:/certs/ca.crt
+
+gateway:
+  mfa-uri: https://mfa:8443

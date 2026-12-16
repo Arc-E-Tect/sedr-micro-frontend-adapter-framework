@@ -139,7 +139,7 @@ mfe-adapter/
 
 == Simple Forwarding (No Customisation Required)
 
-The most common MFE Adapter use case is pure forwarding: the MFE Adapter verifies that the API gateway validated the API key, exchanges the session cookie for a user token, exchanges the user token for an inner service token, and forwards the request to the microservice unchanged.
+The most common MFE Adapter use case is pure forwarding: the MFE Adapter verifies that the request comes from the API gateway, which validated the API key, exchanges the session cookie for a user token, exchanges the user token for an inner service token, and forwards the request to the microservice unchanged.
 No custom code is required for this scenario.
 The template handles all three steps automatically.
 
@@ -158,7 +158,8 @@ plantuml::design/diagrams/sequence-simple-forwarding.puml[format=svg,opts=inline
 When a request arrives from the MFE the following steps occur in order:
 
 . *Gateway trust* — With `mfe-adapter.security.gateway-trust.enabled=true`, `GatewayTrustFilter` asks the `GatewayTrustVerifier` whether the request comes through the API Gateway.
-  The default, `HeaderGatewayTrustVerifier`, rejects any request that does not carry the `X-API-Key-Validated: true` header (or whichever header and value are configured under `mfe-adapter.api-gateway.*`), returning HTTP 403 with problem details; see <<_error_handling>>.
+  The default, `X509GatewayTrustVerifier`, rejects any request without the TLS client certificate of a trusted gateway, the `X-API-Key-Validated: true` header and a known scope in `X-API-Key-Scope`, returning HTTP 403 with problem details; see <<_error_handling>>.
+  A request whose method the scope does not allow gets HTTP 403 too.
   `/actuator/health` and `/actuator/info` are exempt, and so are the login endpoints (`/auth/**`) when login is on: the browser reaches them through redirects, which carry no proof of the gateway.
   See <<_api_key_validation>>.
 . *Session authentication* — With `mfe-adapter.security.session.enabled=true`, `SessionAuthenticationFilter`, in the Spring Security filter chain, reads the session cookie, looks up the session in the session store, and turns a valid session into an `Authentication`.
@@ -197,15 +198,16 @@ There is no application code to write.
 
 === Verifying the Setup
 
-After starting the stack with Docker Compose and running the MFE Adapter with the `local` profile, send a request with an API-key-validated header:
+After starting the stack with Docker Compose and running the MFE Adapter with the `local` profile, send a request:
 
 [source,bash]
 ----
 curl -v \
-  -H "X-API-Key-Validated: true" \
   -H "Cookie: MFESESSION=<session-id>" \
   http://localhost:8080/api/your-endpoint
 ----
+
+With gateway trust on, send it through the API Gateway instead, with an API key: the MFA itself answers only the gateway.
 
 A successful response from the microservice confirms that the steps of the capabilities you switched on (gateway trust, session resolution, inner token exchange) completed successfully.
 
@@ -222,13 +224,93 @@ mfe-adapter:
     gateway-trust:
       enabled: true
   api-gateway:
-    validated-header: X-API-Key-Validated   # header set by the AG
+    trusted-subjects: [api-gateway]          # common names of the AG's client certificates
+    validated-header: X-API-Key-Validated    # header set by the AG
     validated-value:  "true"                 # expected value
+    scope-header:     X-API-Key-Scope        # scope header set by the AG
 ----
 
-The default verifier, `HeaderGatewayTrustVerifier`, checks the header that the AG sets after it has validated the API key.
-That header proves where a request came from only when nothing but the AG can reach the MFA.
-To use another proof, declare a bean that implements `GatewayTrustVerifier`; see <<_plugging_in_an_alternative>>.
+Anyone can send a header, so a header alone proves nothing about the sender.
+The default verifier, `X509GatewayTrustVerifier`, therefore believes the AG's headers only on a connection that the AG itself opened, proven by mutual TLS.
+It trusts a request when all of these hold:
+
+. The common name in the client certificate is one of `trusted-subjects`.
+. The validated header has the expected value: the AG has checked the API key.
+. The scope header names a known scope: `READ`, `WRITE` or `AUDIT`.
+  A missing or unknown scope is rejected, never replaced by a default.
+
+Every other request gets `403`.
+Without a trusted subject the MFA does not start, and the message names `mfe-adapter.api-gateway.trusted-subjects`.
+
+The verifier reads the certificate that the servlet container checked during the TLS handshake, so the MFA's server must ask for one.
+Configure that with Spring Boot's own properties, for example with an SSL bundle:
+
+[source,yaml]
+----
+server:
+  ssl:
+    bundle: mfa-server
+    client-auth: need              # no connection without a certificate from the trust store's CA
+
+spring:
+  ssl:
+    bundle:
+      pem:
+        mfa-server:
+          keystore:
+            certificate: file:/certs/tls.crt
+            private-key: file:/certs/tls.key
+          truststore:
+            certificate: file:/certs/ca.crt   # the CA that issued the AG's client certificate
+----
+
+With `client-auth: need`, health probes need a client certificate too; use `want`, or a separate `management.server.port`, when they have none.
+With `want`, a request without a certificate reaches the MFA and gets `403`, except on the exempt paths.
+
+The AG must remove the headers it sets from every request it receives, so a caller cannot send them itself.
+The security example (`examples/mfa-example-security`) shows the whole chain, with a Spring Cloud Gateway in front of the MFA.
+
+The AG is the caller, not the user: it does not become the request's `Authentication`, which is the user of the session.
+
+==== Scopes and HTTP Methods
+
+With gateway trust on, the framework's security chain limits each request to what the API key's scope allows:
+
+* every scope allows `GET`, `HEAD` and `OPTIONS`;
+* only `WRITE` allows any other method, such as `POST`, `PUT`, `PATCH` and `DELETE`.
+
+A request outside its scope gets `403` with the detail `The API key's scope does not allow this request`.
+
+For finer rules, declare a `SecurityFilterChain` of your own, which replaces the framework's, and use `GatewayScopes` in it.
+Add the `GatewayTrustFilter` to that chain, because the filter verifies the scope:
+
+[source,java]
+----
+http.authorizeHttpRequests(auth -> auth
+        .requestMatchers("/v1/audit/**").access(GatewayScopes.hasScope(ApiKeyScope.AUDIT))
+        .anyRequest().access(GatewayScopes.allowsMethod()));
+----
+
+==== Trusting the Network Instead
+
+Some platforms guarantee by themselves that only the AG reaches the MFA, for example a service mesh that does mutual TLS outside the application.
+The MFA then sees no client certificate, and needs a verifier of its own that checks only the headers:
+
+[source,java]
+----
+@Bean
+GatewayTrustVerifier networkIsolatedGatewayTrustVerifier(MfeAdapterProperties properties) {
+    MfeAdapterProperties.ApiGateway apiGateway = properties.getApiGateway();
+    return request -> apiGateway.getValidatedValue().equals(request.getHeader(apiGateway.getValidatedHeader()))
+            ? Optional.ofNullable(ApiKeyScope.fromHeaderValue(request.getHeader(apiGateway.getScopeHeader())))
+            : Optional.empty();
+}
+----
+
+WARNING: This verifier trusts everybody who can open a connection to the MFA.
+Use it only when the platform enforces that this is the AG alone, and test that it does.
+
+For any other proof, declare a bean that implements `GatewayTrustVerifier` too; see <<_plugging_in_an_alternative>>.
 
 === Enabling API-Key Scope Forwarding
 
@@ -364,7 +446,7 @@ Without it the microservice receives no token.
 |`TokenRelay`
 
 |`gateway-trust.enabled`
-|The `GatewayTrustFilter` with the header check (`HeaderGatewayTrustVerifier`); see <<_api_key_validation>>.
+|The `GatewayTrustFilter` with the check of the gateway's client certificate and headers (`X509GatewayTrustVerifier`), and the scope rule per HTTP method; see <<_api_key_validation>>.
 |—
 |`GatewayTrustVerifier`
 
@@ -394,6 +476,8 @@ mfe-adapter:
       enabled: true
     mtls:
       enabled: true
+  api-gateway:
+    trusted-subjects: [api-gateway]   # gateway trust needs at least one
 ----
 
 A capability whose prerequisite is off stops the MFA at startup, with a message that names the missing switch, for example:
@@ -410,7 +494,7 @@ With login off, `/auth/**` is an ordinary path to the microservice: it needs a s
 Declare a bean of the plug point's type, and the capability uses it instead of its default.
 The switch still decides whether the capability is on.
 
-An MFA behind a gateway that signs its requests, for example, replaces the header check:
+An MFA behind a gateway that signs its requests, for example, replaces the check of the client certificate:
 
 [source,java]
 ----
@@ -644,6 +728,11 @@ The microservices in this repository answer their errors in the same format, so 
 |`API key validation required`
 |Gateway trust is on and the `GatewayTrustVerifier` did not trust the request; see <<_api_key_validation>>.
 
+|`403`
+|`The API key's scope does not allow this request`
+|Gateway trust is on and the scope of the API key does not allow the request's HTTP method.
+With sessions on, a request without a valid session gets `401` first.
+
 |`422`
 |`The request is not valid`; `errors` holds a `detail` per validation error
 |A `RequestValidator` rejected the request.
@@ -702,6 +791,11 @@ The following table lists every supported property.
 | `mfe-adapter.session.cleanup-interval-ms`
 | `300000`
 | Interval (ms) between scheduled H2 session-expiry purges.
+
+| `mfe-adapter.api-gateway.trusted-subjects`
+| —
+| Common names of the TLS client certificates of the trusted gateways.
+  Required with gateway trust on, unless the MFA has a `GatewayTrustVerifier` of its own.
 
 | `mfe-adapter.api-gateway.validated-header`
 | `X-API-Key-Validated`
@@ -790,7 +884,7 @@ The following table lists every supported property.
 
 | `mfe-adapter.security.gateway-trust.enabled`
 | `false`
-| Every request must prove that it comes through the API Gateway, or it gets `403`.
+| Every request must prove that it comes through the API Gateway, and stay within its API key's scope, or it gets `403`.
 
 | `mfe-adapter.security.mtls.enabled`
 | `false`

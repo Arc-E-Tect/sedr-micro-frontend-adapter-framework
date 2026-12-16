@@ -19,7 +19,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.TokenE
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.TokenRelayAutoConfiguration;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustVerifier;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.HeaderGatewayTrustVerifier;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.X509GatewayTrustVerifier;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.AuthorizationServiceAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.MicroserviceRestClientAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcProviderAdapter;
@@ -69,6 +69,7 @@ class MfeAdapterAutoConfigurationTest {
     private static final String TOKEN_EXCHANGE = "mfe-adapter.security.token-exchange.enabled=true";
     private static final String TOKEN_RELAY = "mfe-adapter.security.token-relay.enabled=true";
     private static final String GATEWAY_TRUST = "mfe-adapter.security.gateway-trust.enabled=true";
+    private static final String TRUSTED_GATEWAY = "mfe-adapter.api-gateway.trusted-subjects=api-gateway";
 
     private final WebApplicationContextRunner contextRunner = new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
@@ -212,12 +213,12 @@ class MfeAdapterAutoConfigurationTest {
         }
 
         @Test
-        @DisplayName("mfe-adapter.security.gateway-trust.enabled=true: the gateway-trust filter with the header check")
+        @DisplayName("mfe-adapter.security.gateway-trust.enabled=true: the gateway-trust filter with the client-certificate check")
         void gatewayTrust() {
-            contextRunner.withPropertyValues(GATEWAY_TRUST).run(context -> {
+            contextRunner.withPropertyValues(GATEWAY_TRUST, TRUSTED_GATEWAY).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context).getBean(GatewayTrustVerifier.class)
-                        .isInstanceOf(HeaderGatewayTrustVerifier.class);
+                        .isInstanceOf(X509GatewayTrustVerifier.class);
                 assertThat(context).hasSingleBean(GatewayTrustFilter.class);
             });
         }
@@ -249,6 +250,16 @@ class MfeAdapterAutoConfigurationTest {
             contextRunner.withPropertyValues(SESSION, TOKEN_RELAY).run(context ->
                     assertFailedNaming(context, "mfe-adapter.security.token-relay.enabled",
                             "mfe-adapter.security.token-exchange.enabled=true"));
+        }
+
+        @Test
+        @DisplayName("gateway trust with the default verifier and no trusted gateway subject")
+        void gatewayTrustWithoutTrustedSubject() {
+            contextRunner.withPropertyValues(GATEWAY_TRUST).run(context -> {
+                assertThat(context).hasFailed();
+                assertThat(context.getStartupFailure()).rootCause()
+                        .hasMessageContaining("mfe-adapter.api-gateway.trusted-subjects");
+            });
         }
 
         private void assertFailedNaming(AssertableWebApplicationContext context,
@@ -313,6 +324,7 @@ class MfeAdapterAutoConfigurationTest {
         @DisplayName("GatewayTrustVerifier")
         void gatewayTrustVerifier() {
             GatewayTrustVerifier own = mock(GatewayTrustVerifier.class);
+            // An own verifier needs no trusted gateway subject: that setting belongs to the default
             contextRunner.withPropertyValues(GATEWAY_TRUST)
                     .withBean(GatewayTrustVerifier.class, () -> own).run(context -> {
                         assertThat(context).getBean(GatewayTrustVerifier.class).isSameAs(own);

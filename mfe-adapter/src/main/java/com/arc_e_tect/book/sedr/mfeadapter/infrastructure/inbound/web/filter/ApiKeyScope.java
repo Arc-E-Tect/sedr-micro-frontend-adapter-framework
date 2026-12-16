@@ -10,6 +10,9 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter;
  * so downstream components (validators, transformers, the microservice
  * client) can make scope-aware decisions.
  *
+ * <p>With gateway trust on, the framework's security chain limits each request to
+ * the methods its scope allows; see {@link GatewayScopes}.
+ *
  * <p>Matching is case-insensitive: the header value {@code "read"} maps to
  * {@link #READ}, {@code "WRITE"} maps to {@link #WRITE}, etc.
  */

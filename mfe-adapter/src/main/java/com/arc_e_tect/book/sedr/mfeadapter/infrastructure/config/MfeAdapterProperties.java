@@ -129,6 +129,11 @@ public class MfeAdapterProperties {
     }
 
     public static class ApiGateway {
+        /**
+         * Common names of the TLS client certificates of the trusted API Gateways.
+         * Required when gateway trust is on with the default verifier.
+         */
+        private java.util.List<String> trustedSubjects = java.util.List.of();
         /** Header name added by the API Gateway after successful API-key validation. */
         private String validatedHeader = "X-API-Key-Validated";
         /** Expected value of the validated header. */
@@ -138,6 +143,8 @@ public class MfeAdapterProperties {
         /** Whether to forward the resolved scope header to the downstream microservice. */
         private boolean forwardScope = true;
 
+        public java.util.List<String> getTrustedSubjects() { return trustedSubjects; }
+        public void setTrustedSubjects(java.util.List<String> trustedSubjects) { this.trustedSubjects = trustedSubjects; }
         public String getValidatedHeader() { return validatedHeader; }
         public void setValidatedHeader(String validatedHeader) { this.validatedHeader = validatedHeader; }
         public String getValidatedValue() { return validatedValue; }

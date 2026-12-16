@@ -18,12 +18,12 @@ participant "MicroserviceRestClientAdapter\n(MS)" as MS
 User -> MFE : user action
 MFE -> AG : HTTP request\nCookie: MFESESSION=<id>
 AG -> AG : validate API key
-AG -> Filter : HTTP request\n[X-API-Key-Validated: true]\nCookie: MFESESSION=<id>
+AG -> Filter : HTTP request\n[mTLS, X-API-Key-Validated: true,\nX-API-Key-Scope: <scope>]\nCookie: MFESESSION=<id>
 
-Filter -> Filter : check X-API-Key-Validated header
-alt header missing or incorrect
+Filter -> Filter : check the AG's client certificate,\nthe validated header and the scope
+alt not trusted
     Filter --> MFE : HTTP 401 Unauthorized
-else header valid
+else trusted
     Filter -> Ctrl : pass through
 
     Ctrl -> Svc : handle(ProxiedRequest{sessionId})

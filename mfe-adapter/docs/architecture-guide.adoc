@@ -91,7 +91,7 @@ The MFE Adapter is never exposed to the public internet; only the AG can reach i
 
 | API Gateway
 | Edge proxy.
-  Validates API keys, enforces rate limits, and forwards requests to the MFE Adapter with the header `X-API-Key-Validated: true`.
+  Validates API keys, enforces rate limits, and forwards requests to the MFE Adapter over mutual TLS, with the headers `X-API-Key-Validated: true` and `X-API-Key-Scope`.
 
 | MFE Adapter
 | Session management, user-token / inner-token swap, request routing to the target MS.
@@ -204,7 +204,7 @@ It adapts the domain ports to concrete technologies.
 .Inbound adapters
 * Spring MVC controllers (`MfeAdapterProxyController`, `AuthenticationController`) translate HTTP to domain use-case calls.
 * `MfeAdapterExceptionHandler` answers the failures of those controllers with RFC 9457 problem details; see <<_error_propagation>>.
-* `GatewayTrustFilter` lets a request through only when the `GatewayTrustVerifier` trusts it; `HeaderGatewayTrustVerifier` is the default, which checks the header of the AG API-key handshake.
+* `GatewayTrustFilter` lets a request through only when the `GatewayTrustVerifier` trusts it; `X509GatewayTrustVerifier` is the default, which checks the AG's TLS client certificate and then the headers of the API-key handshake.
 
 .Outbound adapters
 * `SessionStoreAdapter` implements `SessionStorePort` using H2 via Spring Data JPA.
@@ -217,7 +217,7 @@ It adapts the domain ports to concrete technologies.
 Every default steps aside for a bean the MFA defines itself.
 * `LoginAutoConfiguration`, `SessionAutoConfiguration`, `TokenExchangeAutoConfiguration`, `TokenRelayAutoConfiguration` and `GatewayTrustAutoConfiguration` — one auto-configuration per security capability, each active only when its switch under `mfe-adapter.security` is on; see <<_security_capabilities>>.
 * `MfeAdapterProperties` — type-safe `@ConfigurationProperties` aggregating all `mfe-adapter.*` YAML properties.
-* `SecurityConfiguration` — Spring Security filter chain: stateless, the `GatewayTrustFilter` when gateway trust is on, then `SessionAuthenticationFilter` when sessions are on; with sessions on, a session is required for everything except health and info, error dispatches and, with login on, `/auth/**`; 401 without one.
+* `SecurityConfiguration` — Spring Security filter chain: stateless, the `GatewayTrustFilter` when gateway trust is on, then `SessionAuthenticationFilter` when sessions are on; with sessions on, a session is required for everything except health and info, error dispatches and, with login on, `/auth/**`; 401 without one; with gateway trust on, the API key's scope must allow the HTTP method; 403 otherwise.
 * `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS; Authorization Service with token exchange on; OIDC Provider with login on), each replaceable by a bean of the same name.
 
 For a detailed component view, see <<fig-c4-component>>.
@@ -253,12 +253,17 @@ The developer guide describes how to switch each capability on and how to plug i
 
 Gateway trust (`mfe-adapter.security.gateway-trust.enabled=true`) makes the MFE Adapter reject every request that the `GatewayTrustVerifier` does not trust.
 
-The default `HeaderGatewayTrustVerifier` implements the AG handshake: the AG validates the API key at the edge and signals its outcome via a configurable request header (`X-API-Key-Validated: true` by default).
-The verifier rejects any request that arrives without this header, returning HTTP 403, preventing MFE Adapter endpoints from being called directly by any actor other than the AG.
+The AG validates the API key at the edge and signals the outcome in configurable request headers: `X-API-Key-Validated: true` and the key's scope in `X-API-Key-Scope` by default.
+A header proves nothing about its sender, so the default `X509GatewayTrustVerifier` believes them only on a connection the AG opened itself.
+The proof is the AG's TLS client certificate: its common name must be one of `mfe-adapter.api-gateway.trusted-subjects`.
+The servlet container validates the certificate during the handshake (`server.ssl.client-auth`), and Spring Security's `SubjectX500PrincipalExtractor` reads the name.
+Every request without such a certificate, without the validated header or without a known scope gets HTTP 403, so no actor other than the AG can call the MFE Adapter's endpoints.
+The certificate identifies the AG, not the user, and does not become the request's `Authentication`.
 The health and info endpoints are exempt, and so are the login endpoints (`/auth/**`) when login is on; the browser reaches them through redirects, which carry no API-key header.
 
-When verification succeeds, `HeaderGatewayTrustVerifier` also reads an optional scope header (`X-API-Key-Scope` by default) and maps it to an `ApiKeyScope` enum value (`READ`, `WRITE`, or `AUDIT`).
-The resolved scope is stored as request attribute `mfa.api-key-scope` and carried in `ProxiedRequest.getApiKeyScope()`.
+The scope is an `ApiKeyScope` (`READ`, `WRITE`, or `AUDIT`), and the security chain enforces it: only `WRITE` allows methods other than `GET`, `HEAD` and `OPTIONS`.
+An MFA with a `SecurityFilterChain` of its own uses the same rules through `GatewayScopes`.
+The verified scope is stored as request attribute `mfa.api-key-scope` and carried in `ProxiedRequest.getApiKeyScope()`.
 When `mfe-adapter.api-gateway.forward-scope=true` (the default), the MFA forwards the scope to the microservice under the configured scope header.
 
 A `GatewayTrustVerifier` bean of the MFA replaces this behaviour without modifying any framework code.
@@ -299,7 +304,7 @@ plantuml::design/diagrams/sequence-authentication.puml[format=svg,opts=inline]
 
 === Simple Request Forwarding
 
-When the consuming team registers no SPI beans, the MFE Adapter applies the minimal pipeline: API-key check → session resolution → Authorization Service token swap → MS forwarding.
+When the consuming team registers no SPI beans, the MFE Adapter applies the minimal pipeline: gateway trust → session resolution → Authorization Service token swap → MS forwarding.
 This is the default behaviour and requires no custom code.
 
 [[fig-seq-simple]]
@@ -326,7 +331,7 @@ Only failures are answered by the MFA itself, by `MfeAdapterExceptionHandler`, w
 * a service behind the MFA that cannot be reached at all is `503 Service Unavailable`: the outbound adapters raise `UpstreamUnavailableException`;
 * the Authorization Service or the OIDC Provider answering with an error status or an unusable body is `502 Bad Gateway`: the adapters raise `BadUpstreamResponseException`;
 * a failure inside the MFA itself is `500 Internal Server Error`, without internal details, so it is not mistaken for an upstream failure;
-* a missing session is `401`, a rejected request `422`.
+* a missing session is `401`, a request that does not come through the AG or exceeds its API key's scope `403`, a rejected request `422`.
 
 Timeouts (`504`) and an open circuit breaker are not part of the framework yet.
 

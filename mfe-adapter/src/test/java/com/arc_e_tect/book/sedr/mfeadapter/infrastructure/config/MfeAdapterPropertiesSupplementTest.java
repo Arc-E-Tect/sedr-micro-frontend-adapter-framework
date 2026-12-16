@@ -15,6 +15,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MfeAdapterPropertiesSupplementTest {
 
     // -----------------------------------------------------------------
+    // ApiGateway
+    // -----------------------------------------------------------------
+
+    @Test
+    @DisplayName("ApiGateway – no trusted gateway subject by default; the list can be set")
+    void apiGateway_trustedSubjects() {
+        MfeAdapterProperties.ApiGateway apiGateway = new MfeAdapterProperties.ApiGateway();
+        assertThat(apiGateway.getTrustedSubjects()).isEmpty();
+
+        apiGateway.setTrustedSubjects(java.util.List.of("api-gateway", "api-gateway-2"));
+
+        assertThat(apiGateway.getTrustedSubjects()).containsExactly("api-gateway", "api-gateway-2");
+    }
+
+    // -----------------------------------------------------------------
     // Security capabilities
     // -----------------------------------------------------------------
 

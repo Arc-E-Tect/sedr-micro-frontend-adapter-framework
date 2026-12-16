@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: security-gateway
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          # The X-Forwarded headers tell the MFA the address the browser uses, which it needs
+          # for the login's callback URL. The gateway may set them for every client, because it
+          # never appends to the values a client sends: it replaces them with its own.
+          trusted-proxies: ".*"
+          x-forwarded-request-headers-filter:
+            for-append: false
+            host-append: false
+            port-append: false
+            proto-append: false
+            prefix-append: false
+
+server:
+  port: 8080
+
+# The gateway's own health, on a port of its own: /actuator/health on the main port is the MFA's.
+management:
+  server:
+    port: 9080
+
+# gateway.mfa-uri, the address of the MFA, comes from the mtls profile.
+gateway:
+  api-keys:
+    # The MFE's API key and its scope. The key is public: it is part of the JavaScript the browser gets.
+    security-example-mfe: WRITE

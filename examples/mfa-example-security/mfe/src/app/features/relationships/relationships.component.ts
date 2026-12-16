@@ -34,7 +34,7 @@ export class RelationshipsComponent implements OnInit {
 
   ngOnInit(): void {
     // Immediately probe the relationships endpoint on load to demonstrate the 403 response.
-    // The service uses native fetch() (no apiKeyInterceptor), so the MFA rejects the
+    // The service uses native fetch() (no apiKeyInterceptor), so the API gateway rejects the
     // request with 403 Forbidden – the point of this security example.
     this.findForm.soort = 'parent';
     this.findForm.achternaam = 'jansen';

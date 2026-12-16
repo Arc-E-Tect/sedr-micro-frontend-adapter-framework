@@ -23,8 +23,8 @@ export interface RelationshipResponse {
 /**
  * Intentionally uses the native Fetch API instead of Angular's HttpClient so that
  * requests bypass the apiKeyInterceptor.  This demonstrates what happens when a
- * caller reaches the MFA without a validated API-key header forwarded by the
- * API Gateway – the MFA returns 403 Forbidden.
+ * caller has no API key: the API gateway answers 403 Forbidden and the request
+ * never reaches the MFA.
  */
 @Injectable({ providedIn: 'root' })
 export class RelationshipsService {

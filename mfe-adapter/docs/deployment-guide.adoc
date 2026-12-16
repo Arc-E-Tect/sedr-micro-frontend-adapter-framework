@@ -425,6 +425,8 @@ spec:
 ----
 
 The MFE Adapter `Service` should only be reachable from within the cluster (type `ClusterIP`) because the API Gateway is the only legitimate caller.
+That limits who can reach the MFA, but any workload in the cluster still can: with gateway trust on, the MFA also checks the gateway's TLS client certificate.
+See "Enabling Gateway Trust" in the developer guide.
 
 == Health Checks
 

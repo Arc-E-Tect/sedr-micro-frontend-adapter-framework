@@ -1,14 +1,14 @@
 {
   "/v1/dutch": {
-    "target": "http://mfa:8080",
+    "target": "http://gateway:8080",
     "changeOrigin": false
   },
   "/auth": {
-    "target": "http://mfa:8080",
+    "target": "http://gateway:8080",
     "changeOrigin": false
   },
   "/actuator": {
-    "target": "http://mfa:8080",
+    "target": "http://gateway:8080",
     "changeOrigin": false
   }
 }

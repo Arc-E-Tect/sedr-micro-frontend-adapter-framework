@@ -15,7 +15,7 @@ participant "Identity Provider (IdP)" as IdP
 
 User -> MFE : clicks "Login"
 MFE -> AG : GET /auth/login
-AG -> MFA : GET /auth/login\n[X-API-Key-Validated: true]
+AG -> MFA : GET /auth/login
 MFA -> MFA : IdPAdapter.buildAuthorizationUrl()\n(state = random UUID)
 MFA --> AG : 302 Location: {idp}/auth?response_type=code\n&client_id=...&state=...
 AG --> MFE : 302 redirect
@@ -30,7 +30,7 @@ IdP --> MFE : 302 Location: /auth/callback?code=...&state=...
 == Authorization Code exchange ==
 
 MFE -> AG : GET /auth/callback?code=...&state=...
-AG -> MFA : GET /auth/callback?code=...&state=...\n[X-API-Key-Validated: true]
+AG -> MFA : GET /auth/callback?code=...&state=...
 MFA -> IdP : POST /token\n[grant_type=authorization_code, code=...,\nclient_id, client_secret]
 IdP --> MFA : { access_token, expires_in, ... }
 MFA -> MFA : AuthenticationApplicationService.authenticate()\nCreate Session(UUID, userToken, TTL)

@@ -1,0 +1,209 @@
+package com.arc_e_tect.book.sedr.referencemfa;
+
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.Session;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import javax.security.auth.x500.X500Principal;
+import java.security.cert.X509Certificate;
+import java.time.Instant;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.x509;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Gateway trust with the framework's default verifier, in the running application:
+ * the API Gateway's headers count only on a request that carries the TLS client
+ * certificate of a trusted gateway, and the granted scope limits the methods.
+ */
+@SpringBootTest(properties = {
+        "mfe-adapter.security.gateway-trust.enabled=true",
+        "mfe-adapter.api-gateway.trusted-subjects=api-gateway",
+        "mfe-adapter.security.login.enabled=false",
+        "mfe-adapter.security.token-exchange.enabled=false",
+        "mfe-adapter.security.token-relay.enabled=false"
+})
+@ActiveProfiles("test")
+@DisplayName("Gateway trust through the gateway's client certificate")
+class GatewayTrustTest {
+
+    private static final String PATH = "/v1/familyties/lastnames/Smith";
+    private static final String COOKIE_NAME = "MFESESSION";
+    private static final String SESSION_ID = "valid-session";
+    private static final String SCOPE_DENIED = "The API key's scope does not allow this request";
+
+    @Autowired
+    private WebApplicationContext context;
+
+    @MockitoBean
+    private HandleRequestUseCase handleRequestUseCase;
+
+    @MockitoBean
+    private SessionStorePort sessionStore;
+
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        given(handleRequestUseCase.handle(any()))
+                .willReturn(ProxiedResponse.builder().statusCode(200).build());
+        Instant expiresAt = Instant.now().plusSeconds(600);
+        given(sessionStore.findById(SESSION_ID)).willReturn(Optional.of(
+                new Session(SESSION_ID, new UserToken("user-token", expiresAt, "jdoe"), expiresAt, "jdoe")));
+    }
+
+    @Nested
+    @TestPropertySource(properties = "mfe-adapter.security.session.enabled=false")
+    @DisplayName("with sessions off")
+    class SessionsOff {
+
+        @Test
+        @DisplayName("the trusted gateway's request reaches the proxy")
+        void trustedGateway_isProxied() throws Exception {
+            mockMvc.perform(fromGateway(get(PATH), "CN=api-gateway", "READ"))
+                    .andExpect(status().isOk());
+
+            then(handleRequestUseCase).should().handle(any());
+        }
+
+        @Test
+        @DisplayName("the gateway's headers without a client certificate → 403")
+        void headersWithoutCertificate_areRejected() throws Exception {
+            expectForbidden(mockMvc.perform(get(PATH)
+                            .header("X-API-Key-Validated", "true")
+                            .header("X-API-Key-Scope", "WRITE")),
+                    "API key validation required");
+        }
+
+        @Test
+        @DisplayName("the gateway's headers with another client's certificate → 403")
+        void headersFromAnotherClient_areRejected() throws Exception {
+            expectForbidden(mockMvc.perform(fromGateway(get(PATH), "CN=some-other-client", "READ")),
+                    "API key validation required");
+        }
+
+        @Test
+        @DisplayName("an unknown scope from the trusted gateway → 403")
+        void unknownScope_isRejected() throws Exception {
+            expectForbidden(mockMvc.perform(fromGateway(get(PATH), "CN=api-gateway", "READ_WRITE")),
+                    "API key validation required");
+        }
+
+        @Test
+        @DisplayName("a POST with the READ scope → 403: READ allows only safe methods")
+        void postWithRead_isRejected() throws Exception {
+            expectForbidden(mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "READ")), SCOPE_DENIED);
+        }
+
+        @Test
+        @DisplayName("a DELETE with the AUDIT scope → 403: AUDIT is read-only")
+        void deleteWithAudit_isRejected() throws Exception {
+            expectForbidden(mockMvc.perform(fromGateway(delete(PATH), "CN=api-gateway", "AUDIT")), SCOPE_DENIED);
+        }
+
+        @Test
+        @DisplayName("a POST with the WRITE scope reaches the proxy")
+        void postWithWrite_isProxied() throws Exception {
+            mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "WRITE"))
+                    .andExpect(status().isOk());
+
+            then(handleRequestUseCase).should().handle(any());
+        }
+
+        @Test
+        @DisplayName("the health endpoint needs no gateway")
+        void health_needsNoGateway() throws Exception {
+            mockMvc.perform(get("/actuator/health"))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Nested
+    @TestPropertySource(properties = "mfe-adapter.security.session.enabled=true")
+    @DisplayName("with sessions on")
+    class SessionsOn {
+
+        @Test
+        @DisplayName("a POST with the WRITE scope but without a session → 401")
+        void postWithWriteWithoutSession_needsSession() throws Exception {
+            mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "WRITE"))
+                    .andExpect(status().isUnauthorized());
+
+            then(handleRequestUseCase).shouldHaveNoInteractions();
+        }
+
+        @Test
+        @DisplayName("a POST with the READ scope and a valid session → 403")
+        void postWithReadWithSession_isRejected() throws Exception {
+            expectForbidden(mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "READ")
+                    .cookie(new Cookie(COOKIE_NAME, SESSION_ID))), SCOPE_DENIED);
+        }
+
+        @Test
+        @DisplayName("a POST with the WRITE scope and a valid session reaches the proxy")
+        void postWithWriteWithSession_isProxied() throws Exception {
+            mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "WRITE")
+                            .cookie(new Cookie(COOKIE_NAME, SESSION_ID)))
+                    .andExpect(status().isOk());
+
+            then(handleRequestUseCase).should().handle(any());
+        }
+    }
+
+    private void expectForbidden(ResultActions result, String detail) throws Exception {
+        result.andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Forbidden"))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.detail").value(detail));
+
+        then(handleRequestUseCase).shouldHaveNoInteractions();
+    }
+
+    // A request as the gateway sends it: its client certificate, the validated header and the scope
+    private static MockHttpServletRequestBuilder fromGateway(MockHttpServletRequestBuilder request,
+                                                            String subject, String scope) {
+        return request
+                .with(x509(certificate(subject)))
+                .header("X-API-Key-Validated", "true")
+                .header("X-API-Key-Scope", scope);
+    }
+
+    // Only the subject matters to the verifier; the TLS handshake has already checked the certificate
+    private static X509Certificate certificate(String subject) {
+        X509Certificate certificate = mock(X509Certificate.class);
+        when(certificate.getSubjectX500Principal()).thenReturn(new X500Principal(subject));
+        return certificate;
+    }
+}

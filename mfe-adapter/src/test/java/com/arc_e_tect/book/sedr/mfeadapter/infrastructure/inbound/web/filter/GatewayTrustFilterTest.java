@@ -11,111 +11,72 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import javax.security.auth.x500.X500Principal;
+import java.security.cert.X509Certificate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @DisplayName("GatewayTrustFilter")
 class GatewayTrustFilterTest {
 
     // -----------------------------------------------------------------
-    // The default verifier: the header check
+    // The default verifier: the gateway's client certificate, then its headers
     // -----------------------------------------------------------------
 
     @Nested
-    @DisplayName("with the default HeaderGatewayTrustVerifier")
-    class WithHeaderVerifier {
+    @DisplayName("with the default X509GatewayTrustVerifier")
+    class WithX509Verifier {
 
-        private final MfeAdapterProperties properties = new MfeAdapterProperties();
-        // Defaults: header = "X-API-Key-Validated", value = "true"
-        private final GatewayTrustFilter filter =
-                new GatewayTrustFilter(new HeaderGatewayTrustVerifier(properties), false);
+        private final GatewayTrustFilter filter = new GatewayTrustFilter(new X509GatewayTrustVerifier(properties()), false);
 
         @Test
-        @DisplayName("request with valid header → passes through filter chain")
-        void doFilter_validHeader_passesThrough() throws Exception {
+        @DisplayName("the trusted gateway's request → passes through with its scope")
+        void doFilter_fromTrustedGateway_passesThrough() throws Exception {
             FilterChain chain = mock(FilterChain.class);
             MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
-            request.addHeader("X-API-Key-Validated", "true");
-            MockHttpServletResponse response = new MockHttpServletResponse();
-
-            filter.doFilterInternal(request, response, chain);
-
-            verify(chain).doFilter(request, response);
-            assertThat(response.getStatus()).isEqualTo(200);
-        }
-
-        @Test
-        @DisplayName("request with valid header → scope attribute READ is set (no scope header)")
-        void doFilter_validHeader_defaultScopeRead() throws Exception {
-            FilterChain chain = mock(FilterChain.class);
-            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
-            request.addHeader("X-API-Key-Validated", "true");
-            // no scope header → should default to READ
-            MockHttpServletResponse response = new MockHttpServletResponse();
-
-            filter.doFilterInternal(request, response, chain);
-
-            assertThat(request.getAttribute(GatewayTrustFilter.SCOPE_ATTRIBUTE))
-                    .isEqualTo(ApiKeyScope.READ);
-        }
-
-        @Test
-        @DisplayName("request with valid header and WRITE scope → scope attribute WRITE is set")
-        void doFilter_validHeader_writeScopeForwarded() throws Exception {
-            FilterChain chain = mock(FilterChain.class);
-            MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/items");
+            request.setAttribute("jakarta.servlet.request.X509Certificate",
+                    new X509Certificate[]{certificate("CN=api-gateway")});
             request.addHeader("X-API-Key-Validated", "true");
             request.addHeader("X-API-Key-Scope", "WRITE");
             MockHttpServletResponse response = new MockHttpServletResponse();
 
             filter.doFilterInternal(request, response, chain);
 
-            assertThat(request.getAttribute(GatewayTrustFilter.SCOPE_ATTRIBUTE))
-                    .isEqualTo(ApiKeyScope.WRITE);
-        }
-
-        @Test
-        @DisplayName("request without validation header → 403 returned")
-        void doFilter_missingHeader_returns403() throws Exception {
-            FilterChain chain = mock(FilterChain.class);
-            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
-            MockHttpServletResponse response = new MockHttpServletResponse();
-
-            filter.doFilterInternal(request, response, chain);
-
-            assertForbiddenProblem(response);
-            verifyNoInteractions(chain);
-        }
-
-        @Test
-        @DisplayName("request with header value 'false' → 403 returned")
-        void doFilter_falseHeaderValue_returns403() throws Exception {
-            FilterChain chain = mock(FilterChain.class);
-            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
-            request.addHeader("X-API-Key-Validated", "false");
-            MockHttpServletResponse response = new MockHttpServletResponse();
-
-            filter.doFilterInternal(request, response, chain);
-
-            assertForbiddenProblem(response);
-            verifyNoInteractions(chain);
-        }
-
-        @Test
-        @DisplayName("header value matching is case-insensitive")
-        void doFilter_headerValueCaseInsensitive_passesThrough() throws Exception {
-            FilterChain chain = mock(FilterChain.class);
-            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
-            request.addHeader("X-API-Key-Validated", "TRUE");
-            MockHttpServletResponse response = new MockHttpServletResponse();
-
-            filter.doFilterInternal(request, response, chain);
-
             verify(chain).doFilter(request, response);
+            assertThat(request.getAttribute(GatewayTrustFilter.SCOPE_ATTRIBUTE)).isEqualTo(ApiKeyScope.WRITE);
+        }
+
+        @Test
+        @DisplayName("the gateway's headers from any other caller → 403")
+        void doFilter_headersWithoutCertificate_returns403() throws Exception {
+            FilterChain chain = mock(FilterChain.class);
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
+            request.addHeader("X-API-Key-Validated", "true");
+            request.addHeader("X-API-Key-Scope", "WRITE");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            filter.doFilterInternal(request, response, chain);
+
+            assertForbiddenProblem(response);
+            verifyNoInteractions(chain);
+        }
+
+        private static MfeAdapterProperties properties() {
+            MfeAdapterProperties properties = new MfeAdapterProperties();
+            properties.getApiGateway().setTrustedSubjects(List.of("api-gateway"));
+            return properties;
+        }
+
+        private static X509Certificate certificate(String subject) {
+            X509Certificate certificate = mock(X509Certificate.class);
+            when(certificate.getSubjectX500Principal()).thenReturn(new X500Principal(subject));
+            return certificate;
         }
     }
 
@@ -150,7 +111,7 @@ class GatewayTrustFilterTest {
         }
 
         @Test
-        @DisplayName("the alternative's verdict decides: the default header alone → 403")
+        @DisplayName("the alternative's verdict decides: the gateway's headers alone → 403")
         void doFilter_onlyDefaultHeader_returns403() throws Exception {
             FilterChain chain = mock(FilterChain.class);
             MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/items");
@@ -172,8 +133,7 @@ class GatewayTrustFilterTest {
     @DisplayName("shouldNotFilter exemptions, with login on")
     class ExemptionsWithLogin {
 
-        private final GatewayTrustFilter filter = new GatewayTrustFilter(
-                new HeaderGatewayTrustVerifier(new MfeAdapterProperties()), true);
+        private final GatewayTrustFilter filter = new GatewayTrustFilter(request -> Optional.empty(), true);
 
         @Test
         @DisplayName("actuator health endpoint is exempt from verification")
@@ -222,8 +182,7 @@ class GatewayTrustFilterTest {
     @DisplayName("shouldNotFilter exemptions, with login off")
     class ExemptionsWithoutLogin {
 
-        private final GatewayTrustFilter filter = new GatewayTrustFilter(
-                new HeaderGatewayTrustVerifier(new MfeAdapterProperties()), false);
+        private final GatewayTrustFilter filter = new GatewayTrustFilter(request -> Optional.empty(), false);
 
         @Test
         @DisplayName("actuator health endpoint is still exempt from verification")

@@ -1,7 +1,7 @@
 # Security-MFA profile – session-based authentication, API-key validation, and Authorization Service token swap.
 #
 # Topology:
-#   Browser → mfe (ng serve :4200) → mfa (Spring Boot :8080) → ms (Spring Boot :8081)
+#   Browser → mfe (ng serve :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443) → ms (:8081)
 #                                        ↕
 #                              wiremock-idp (:8082) – OIDC IdP (Keycloak-style)
 #                                        ↕
@@ -11,14 +11,18 @@
 #   1. OAuth2 Authorization Code flow via a WireMock OIDC IdP
 #   2. Session management (mfa-session cookie, http-only: false for Angular access)
 #   3. Authorization Service token swap (user token → inner token with RBAC/ABAC claims)
-#   4. API-key validation via forwarded gateway headers (X-API-Key-Validated, X-API-Key-Scope)
+#   4. API-key validation by the API gateway, which tells the MFA the result in headers
+#      (X-API-Key-Validated, X-API-Key-Scope); the MFA believes them only from the gateway's
+#      TLS client certificate
 #
 # Differences from route-mapping profile, in mfe-adapter.security:
 #   - login and session on (OidcProviderAdapter, AuthenticationController and the session store)
 #   - token-exchange and token-relay on (AuthorizationServiceAdapter; the inner token reaches the microservice)
-#   - gateway-trust on (the gateway headers are checked)
-#   - mTLS off (plain HTTP to keep topology simple)
+#   - gateway-trust on (the gateway's client certificate and its headers are checked)
+#   - mtls off: that is the MFA's own connection to the microservice, plain HTTP to keep the
+#     topology simple. The gateway's connection to the MFA is mutual TLS, in application-mtls.yml.
 
+# Plain HTTP here; the mtls profile adds the mutual TLS that gateway trust needs.
 server:
   port: 8080
   ssl:
@@ -82,6 +86,8 @@ mfe-adapter:
     base-url: http://ms:8081
 
   api-gateway:
+    # The common name in the gateway's client certificate (certs/create-certs.sh)
+    trusted-subjects: [api-gateway]
     validated-header: X-API-Key-Validated
     validated-value: "true"
     scope-header: X-API-Key-Scope

@@ -10,16 +10,17 @@ info:
 
     The MFA secures the proxied operations in two layers:
 
-    * **API-key check**: every proxied request carries the headers the API gateway sets after validating the caller's API key, `X-API-Key-Validated: true` and optionally `X-API-Key-Scope`.
-      Without them the MFA answers `403`.
-      In this example no gateway runs, and the MFE's `apiKeyInterceptor` sets the headers itself.
+    * **Gateway trust**: the MFA answers only the API gateway, which proves who it is with its TLS client certificate.
+      The MFE sends its API key to the gateway in `X-API-Key`; the gateway checks it and replaces it with the headers `X-API-Key-Validated: true` and `X-API-Key-Scope`.
+      Without them, or with a scope that doesn't allow the HTTP method, the answer is `403`.
     * **Session**: every proxied request carries the `mfa-session` cookie of a valid MFA session.
       Without it the MFA answers `401`.
       The MFE gets a session by sending the browser to `GET /auth/login`, which starts the OAuth 2.0 authorization-code flow at the OIDC provider; `GET /auth/callback` creates the session and sets the cookie, and `POST /auth/logout` ends it.
 
     For every proxied request the MFA swaps the session's user token for an inner token at the Authorization Service, and sends the inner token to the microservice.
 
-    The `/auth` endpoints and `/actuator/health` need neither the API-key headers nor a session.
+    The `/auth` endpoints and `/actuator/health` need neither the gateway headers nor a session.
+    The example's gateway asks for an API key on `/actuator/health` too.
     Every error is RFC 9457 problem details (`application/problem+json`).
   license:
     name: MIT
@@ -85,7 +86,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '403':
-          description: The API-key headers are missing or not `true` (answered by the MFA)
+          description: The request has no valid API key (answered by the gateway), does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -162,7 +163,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '403':
-          description: The API-key headers are missing or not `true` (answered by the MFA)
+          description: The request has no valid API key (answered by the gateway), does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -221,7 +222,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '403':
-          description: The API-key headers are missing or not `true` (answered by the MFA)
+          description: The request has no valid API key (answered by the gateway), does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -285,7 +286,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '403':
-          description: The API-key headers are missing or not `true` (answered by the MFA)
+          description: The request has no valid API key (answered by the gateway), does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -360,7 +361,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '403':
-          description: The API-key headers are missing or not `true` (answered by the MFA)
+          description: The request has no valid API key (answered by the gateway), does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -553,16 +554,17 @@ components:
       required: true
       description: |
         Set by the API gateway after it validated the caller's API key; the MFA requires `true`.
-        In this example no gateway runs, and the MFE's `apiKeyInterceptor` sets it.
+        The gateway removes the header from what a caller sends.
       schema:
         type: string
         enum: ['true']
     ApiKeyScope:
       name: X-API-Key-Scope
       in: header
-      required: false
+      required: true
       description: |
-        The scope the API gateway granted to the API key; `READ` when absent or unknown.
+        The scope the API gateway granted to the API key; absent or unknown is `403`.
+        Only `WRITE` allows methods other than `GET`, `HEAD` and `OPTIONS`.
         The MFA passes it on to its request validators and transformers.
       schema:
         type: string

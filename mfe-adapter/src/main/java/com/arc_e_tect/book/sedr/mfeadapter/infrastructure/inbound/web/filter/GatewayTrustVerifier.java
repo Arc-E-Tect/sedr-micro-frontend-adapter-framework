@@ -10,10 +10,10 @@ import java.util.Optional;
  *
  * <p>Active with {@code mfe-adapter.security.gateway-trust.enabled=true}, through
  * the {@link GatewayTrustFilter}.
- * The default is the {@link HeaderGatewayTrustVerifier}; a bean of this type
+ * The default is the {@link X509GatewayTrustVerifier}; a bean of this type
  * that the application defines replaces it.
  *
- * @see HeaderGatewayTrustVerifier
+ * @see X509GatewayTrustVerifier
  * @see GatewayTrustFilter
  */
 @FunctionalInterface
