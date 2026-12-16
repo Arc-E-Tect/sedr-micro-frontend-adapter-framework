@@ -10,33 +10,30 @@ participant "Angular MFE" as MFE
 participant "API Gateway\n(AG)" as AG
 participant "MfaProxyController" as Ctrl
 participant "GatewayTrustFilter" as Filter
+participant "Spring Security\nand Spring Session" as Session
 participant "MfaRequestApplicationService" as Svc
-participant "SessionStoreAdapter\n(H2)" as Session
 participant "SecServiceAdapter\n(SecService)" as SecSvc
 participant "SPI (Validator /\nTransformer)" as SPI
 participant "MicroserviceRestClientAdapter\n(MS)" as MS
 
 User -> MFE : user action (e.g., load customer list)
-MFE -> AG : GET /api/customers\nCookie: MFESESSION=<id>
+MFE -> AG : GET /api/customers\nCookie: __Host-MFESESSION=<id>
 AG -> AG : validate API key
-AG -> Filter : GET /api/customers\n[mTLS, X-API-Key-Validated: true,\nX-API-Key-Scope: READ]\nCookie: MFESESSION=<id>
+AG -> Filter : GET /api/customers\n[mTLS, X-API-Key-Validated: true,\nX-API-Key-Scope: READ]\nCookie: __Host-MFESESSION=<id>
 Filter -> Filter : check the AG's client certificate,\nthe validated header and the scope
 alt not trusted
     Filter --> AG : HTTP 403 Forbidden
     AG --> MFE : 403
 else trusted
-    Filter -> Ctrl : pass through
-    Ctrl -> Ctrl : extract session id from cookie
-    Ctrl -> Svc : handle(ProxiedRequest{sessionId})
-
-    Svc -> Session : findById(sessionId)
-    alt session not found or expired
-        Session --> Svc : empty / expired
-        Svc --> Ctrl : AuthenticationException
-        Ctrl --> AG : HTTP 401 Unauthorized
+    Filter -> Session : pass through
+    Session -> Session : look up the session\nthat the cookie names
+    alt no session, or it has ended
+        Session --> AG : HTTP 401 Unauthorized
         AG --> MFE : 401 → redirect to login
     else session valid
-        Session --> Svc : Session{userToken}
+        Session -> Ctrl : pass through
+        Ctrl -> Svc : handle(ProxiedRequest, userToken)
+
         Svc -> SecSvc : swapForInnerToken(userToken)
         SecSvc --> Svc : InnerToken{claims}
         Svc -> SPI : validate(ProxiedRequest)

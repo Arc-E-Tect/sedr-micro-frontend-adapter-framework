@@ -5,12 +5,10 @@ import com.arc_e_tect.book.sedr.mfeadapter.application.exception.ValidationExcep
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.Session;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ValidationResult;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
@@ -24,7 +22,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -38,44 +35,38 @@ import static org.mockito.Mockito.when;
 class MfeAdapterRequestApplicationServiceTest {
 
     @Mock
-    private SessionStorePort sessionStore;
-    @Mock
     private InnerTokenServicePort innerTokenService;
     @Mock
     private MicroserviceClientPort microserviceClient;
 
     private MfeAdapterRequestApplicationService service;
 
-    private static final String SESSION_ID = "test-session-id";
     private static final UserToken USER_TOKEN = new UserToken(
             "user-token-value", Instant.now().plusSeconds(3600), "user-sub-123");
     private static final InnerToken INNER_TOKEN = new InnerToken(
             "inner-token-value", Map.of("role", "ADMIN"), Instant.now().plusSeconds(300));
-    private static final Session VALID_SESSION = new Session(
-            SESSION_ID, USER_TOKEN, Instant.now().plusSeconds(1800), "user-sub-123");
 
     @BeforeEach
     void setUp() {
         // No SPI implementations registered – framework no-ops
         service = new MfeAdapterRequestApplicationService(
-                sessionStore, innerTokenService, microserviceClient,
+                innerTokenService, microserviceClient,
                 List.of(), List.of(), List.of());
     }
 
     @Test
-    @DisplayName("happy path: valid session → forwards request → returns response")
-    void handle_validSession_forwardsAndReturnsResponse() {
+    @DisplayName("happy path: swaps the user token → forwards request → returns response")
+    void handle_userToken_forwardsAndReturnsResponse() {
         ProxiedRequest request = buildRequest();
         ProxiedResponse expectedResponse = ProxiedResponse.builder()
                 .statusCode(200)
                 .body("{\"id\":1}".getBytes())
                 .build();
 
-        when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
         when(microserviceClient.forward(request, INNER_TOKEN)).thenReturn(expectedResponse);
 
-        ProxiedResponse actual = service.handle(request);
+        ProxiedResponse actual = service.handle(request, USER_TOKEN);
 
         assertThat(actual.getStatusCode()).isEqualTo(200);
         assertThat(actual.getBody()).isEqualTo("{\"id\":1}".getBytes());
@@ -83,29 +74,14 @@ class MfeAdapterRequestApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("missing session → AuthenticationException thrown")
-    void handle_missingSession_throwsAuthenticationException() {
-        when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.handle(buildRequest()))
+    @DisplayName("token exchange on, but no user token → AuthenticationException, and nothing is forwarded")
+    void handle_tokenExchangeWithoutUserToken_throwsAuthenticationException() {
+        assertThatThrownBy(() -> service.handle(buildRequest(), null))
                 .isInstanceOf(AuthenticationException.class)
-                .hasMessageContaining(SESSION_ID);
-
-        verify(microserviceClient, never()).forward(any(), any());
-    }
-
-    @Test
-    @DisplayName("expired session → AuthenticationException thrown")
-    void handle_expiredSession_throwsAuthenticationException() {
-        Session expiredSession = new Session(
-                SESSION_ID, USER_TOKEN, Instant.now().minusSeconds(1), "user-sub");
-
-        when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(expiredSession));
-
-        assertThatThrownBy(() -> service.handle(buildRequest()))
-                .isInstanceOf(AuthenticationException.class);
+                .hasMessage("The session holds no user token");
 
         verify(innerTokenService, never()).swapForInnerToken(any());
+        verify(microserviceClient, never()).forward(any(), any());
     }
 
     @Test
@@ -114,13 +90,12 @@ class MfeAdapterRequestApplicationServiceTest {
         RequestValidator rejectingValidator = request -> ValidationResult.failure("Country code XY not found");
 
         service = new MfeAdapterRequestApplicationService(
-                sessionStore, innerTokenService, microserviceClient,
+                innerTokenService, microserviceClient,
                 List.of(rejectingValidator), List.of(), List.of());
 
-        when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
 
-        assertThatThrownBy(() -> service.handle(buildRequest()))
+        assertThatThrownBy(() -> service.handle(buildRequest(), USER_TOKEN))
                 .isInstanceOf(ValidationException.class)
                 .hasMessageContaining("Country code XY not found");
 
@@ -132,20 +107,19 @@ class MfeAdapterRequestApplicationServiceTest {
     void handle_requestTransformerApplied() {
         ProxiedRequest original = buildRequest();
         ProxiedRequest transformed = ProxiedRequest.builder()
-                .method("GET").path("/api/v2/items").sessionId(SESSION_ID).build();
+                .method("GET").path("/api/v2/items").build();
 
         RequestTransformer transformer = req -> transformed;
         ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
 
         service = new MfeAdapterRequestApplicationService(
-                sessionStore, innerTokenService, microserviceClient,
+                innerTokenService, microserviceClient,
                 List.of(), List.of(transformer), List.of());
 
-        when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
         when(microserviceClient.forward(transformed, INNER_TOKEN)).thenReturn(msResponse);
 
-        ProxiedResponse result = service.handle(original);
+        ProxiedResponse result = service.handle(original, USER_TOKEN);
 
         assertThat(result.getStatusCode()).isEqualTo(200);
         // Verify the transformer's output was forwarded, not the original
@@ -164,32 +138,30 @@ class MfeAdapterRequestApplicationServiceTest {
         ResponseTransformer transformer = (resp, req) -> transformedResponse;
 
         service = new MfeAdapterRequestApplicationService(
-                sessionStore, innerTokenService, microserviceClient,
+                innerTokenService, microserviceClient,
                 List.of(), List.of(), List.of(transformer));
 
-        when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
         when(microserviceClient.forward(request, INNER_TOKEN)).thenReturn(msResponse);
 
-        ProxiedResponse result = service.handle(request);
+        ProxiedResponse result = service.handle(request, USER_TOKEN);
 
         assertThat(new String(result.getBody())).isEqualTo("transformed");
     }
 
     @Test
-    @DisplayName("sessions and token exchange off (no session store, no token service): forwards without a token")
+    @DisplayName("sessions and token exchange off: forwards without a token")
     void handle_sessionsAndTokenExchangeOff_forwardsWithoutToken() {
         service = new MfeAdapterRequestApplicationService(
-                null, null, microserviceClient, List.of(), List.of(), List.of());
+                null, microserviceClient, List.of(), List.of(), List.of());
         ProxiedRequest request = ProxiedRequest.builder()
                 .method("GET")
                 .path("/api/items")
-                .sessionId("anonymous")
                 .build();
         ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
         when(microserviceClient.forward(request, null)).thenReturn(msResponse);
 
-        ProxiedResponse result = service.handle(request);
+        ProxiedResponse result = service.handle(request, null);
 
         assertThat(result).isSameAs(msResponse);
     }
@@ -207,31 +179,29 @@ class MfeAdapterRequestApplicationServiceTest {
         };
 
         service = new MfeAdapterRequestApplicationService(
-                sessionStore, innerTokenService, microserviceClient,
+                innerTokenService, microserviceClient,
                 List.of(nonApplicableValidator), List.of(), List.of());
 
         ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
-        when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
         when(microserviceClient.forward(any(), any())).thenReturn(msResponse);
 
-        ProxiedResponse result = service.handle(buildRequest());
+        ProxiedResponse result = service.handle(buildRequest(), USER_TOKEN);
 
         assertThat(result.getStatusCode()).isEqualTo(200);
     }
 
     @Test
-    @DisplayName("token exchange off (no token service) → session checked, request forwarded without an inner token")
+    @DisplayName("token exchange off (no token service) → request forwarded without an inner token")
     void handle_tokenExchangeOff_forwardsWithoutInnerToken() {
         service = new MfeAdapterRequestApplicationService(
-                sessionStore, null, microserviceClient, List.of(), List.of(), List.of());
+                null, microserviceClient, List.of(), List.of(), List.of());
 
         ProxiedRequest request = buildRequest();
         ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
-        when(sessionStore.findById(SESSION_ID)).thenReturn(Optional.of(VALID_SESSION));
         when(microserviceClient.forward(request, null)).thenReturn(msResponse);
 
-        ProxiedResponse result = service.handle(request);
+        ProxiedResponse result = service.handle(request, USER_TOKEN);
 
         assertThat(result).isSameAs(msResponse);
     }
@@ -261,11 +231,11 @@ class MfeAdapterRequestApplicationServiceTest {
             }
         };
         service = new MfeAdapterRequestApplicationService(
-                null, null, microserviceClient, List.of(), List.of(), List.of(successOnly, errorsOnly));
+                null, microserviceClient, List.of(), List.of(), List.of(successOnly, errorsOnly));
         when(microserviceClient.forward(any(), any())).thenReturn(ProxiedResponse.builder()
                 .statusCode(404).body("{\"message\":\"Not found\"}".getBytes()).build());
 
-        ProxiedResponse result = service.handle(buildRequest());
+        ProxiedResponse result = service.handle(buildRequest(), USER_TOKEN);
 
         assertThat(result.getStatusCode()).isEqualTo(404);
         assertThat(new String(result.getBody())).isEqualTo("{\"melding\":\"Niet gevonden\"}");
@@ -279,7 +249,6 @@ class MfeAdapterRequestApplicationServiceTest {
         return ProxiedRequest.builder()
                 .method("GET")
                 .path("/api/items")
-                .sessionId(SESSION_ID)
                 .build();
     }
 }

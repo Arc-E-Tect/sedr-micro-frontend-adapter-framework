@@ -3,6 +3,7 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -72,12 +73,12 @@ class MfeAdapterPropertiesSupplementTest {
     }
 
     @Test
-    @DisplayName("Session – SameSite defaults to Strict and can be set")
-    void session_sameSite() {
+    @DisplayName("Session – the maximum lifetime defaults to 8 hours and can be set")
+    void session_maxLifetime() {
         MfeAdapterProperties.Session session = new MfeAdapterProperties.Session();
-        assertThat(session.getSameSite()).isEqualTo("Strict");
-        session.setSameSite("Lax");
-        assertThat(session.getSameSite()).isEqualTo("Lax");
+        assertThat(session.getMaxLifetime()).isEqualTo(Duration.ofHours(8));
+        session.setMaxLifetime(Duration.ofHours(1));
+        assertThat(session.getMaxLifetime()).isEqualTo(Duration.ofHours(1));
     }
 
     @Test

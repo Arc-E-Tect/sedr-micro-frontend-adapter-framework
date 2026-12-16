@@ -1,11 +1,8 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.Session;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.AuthenticateUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.IdentityProviderPort;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
-import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +17,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
@@ -27,24 +25,20 @@ import static org.mockito.Mockito.*;
 @DisplayName("AuthenticationController")
 class AuthenticationControllerTest {
 
+    private static final UserToken USER_TOKEN =
+            new UserToken("tok", Instant.now().plusSeconds(300), "user-123");
+
     @Mock
     private AuthenticateUserUseCase authenticateUserUseCase;
 
     @Mock
     private IdentityProviderPort identityProvider;
 
-    private MfeAdapterProperties props;
     private AuthenticationController controller;
 
     @BeforeEach
     void setUp() {
-        props = new MfeAdapterProperties();
-        props.getSession().setCookieName("mfa-session");
-        props.getSession().setHttpOnly(false);
-        props.getSession().setSecure(false);
-        props.getSession().setTtlMinutes(30);
-
-        controller = new AuthenticationController(authenticateUserUseCase, identityProvider, props);
+        controller = new AuthenticationController(authenticateUserUseCase, identityProvider);
     }
 
     private MockHttpServletRequest buildRequest(String scheme, String serverName, int port, String path) {
@@ -93,38 +87,17 @@ class AuthenticationControllerTest {
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("callback – exchanges code, sets session cookie, redirects to /")
-    void callback_validCode_setsCookieAndRedirects() {
-        UserToken userToken = new UserToken("tok", Instant.now().plusSeconds(300), "user-123");
-        Session session = new Session("sess-abc", userToken, Instant.now().plusSeconds(1800), "user-123");
-        when(authenticateUserUseCase.authenticate(anyString(), anyString())).thenReturn(session);
-
+    @DisplayName("callback – exchanges the code, starts the user's session and redirects to /")
+    void callback_startsSessionAndRedirects() {
+        when(authenticateUserUseCase.authenticate(anyString(), anyString())).thenReturn(USER_TOKEN);
         MockHttpServletRequest req = buildRequest("http", "localhost", 8080, "/auth/callback");
-        MockHttpServletResponse resp = new MockHttpServletResponse();
 
-        ResponseEntity<Void> response = controller.callback("auth-code", "state123", req, resp);
+        ResponseEntity<Void> response =
+                controller.callback("auth-code", "state123", req, new MockHttpServletResponse());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FOUND);
         assertThat(response.getHeaders().getLocation()).hasToString("/");
-        Cookie cookie = resp.getCookie("mfa-session");
-        assertThat(cookie).isNotNull();
-        assertThat(cookie.getValue()).isEqualTo("sess-abc");
-    }
-
-    @Test
-    @DisplayName("callback – without state param → still completes successfully")
-    void callback_withoutState_stillWorks() {
-        UserToken userToken = new UserToken("tok", Instant.now().plusSeconds(300), "sub");
-        Session session = new Session("sess-xyz", userToken, Instant.now().plusSeconds(1800), "sub");
-        when(authenticateUserUseCase.authenticate(anyString(), anyString())).thenReturn(session);
-
-        MockHttpServletRequest req = buildRequest("http", "localhost", 8080, "/auth/callback");
-        MockHttpServletResponse resp = new MockHttpServletResponse();
-
-        ResponseEntity<Void> response = controller.callback("auth-code", null, req, resp);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FOUND);
-        assertThat(resp.getCookie("mfa-session")).isNotNull();
+        assertThat(UserSession.userToken(req)).contains(USER_TOKEN);
     }
 
     // -----------------------------------------------------------------
@@ -132,46 +105,27 @@ class AuthenticationControllerTest {
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("logout – with matching session cookie: delegates to use case and expires cookie")
-    void logout_withMatchingCookie_logsOutAndExpiresCookie() {
+    @DisplayName("logout – revokes the session's user token and ends the session")
+    void logout_revokesTokenAndEndsSession() {
         MockHttpServletRequest req = new MockHttpServletRequest();
-        req.setCookies(new Cookie("mfa-session", "sess-abc"));
-        MockHttpServletResponse resp = new MockHttpServletResponse();
+        UserSession.start(req, new MockHttpServletResponse(), USER_TOKEN);
 
-        ResponseEntity<Void> response = controller.logout(req, resp);
+        ResponseEntity<Void> response = controller.logout(req);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        verify(authenticateUserUseCase).logout("sess-abc");
-        Cookie expiredCookie = resp.getCookie("mfa-session");
-        assertThat(expiredCookie).isNotNull();
-        assertThat(expiredCookie.getMaxAge()).isZero();
+        verify(authenticateUserUseCase).logout(USER_TOKEN);
+        assertThat(req.getSession(false)).isNull();
     }
 
     @Test
-    @DisplayName("logout – request has no cookies (null): no logout call, still expires cookie")
-    void logout_noCookies_noLogoutAndExpiresCookie() {
+    @DisplayName("logout – without a session: nothing to revoke, and no session is started")
+    void logout_withoutSession_doesNothing() {
         MockHttpServletRequest req = new MockHttpServletRequest();
-        // no cookies set → getCookies() returns null
-        MockHttpServletResponse resp = new MockHttpServletResponse();
 
-        ResponseEntity<Void> response = controller.logout(req, resp);
+        ResponseEntity<Void> response = controller.logout(req);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        verify(authenticateUserUseCase, never()).logout(anyString());
-        assertThat(resp.getCookie("mfa-session")).isNotNull();
-        assertThat(resp.getCookie("mfa-session").getMaxAge()).isZero();
-    }
-
-    @Test
-    @DisplayName("logout – cookies present but none match session cookie name: no logout call")
-    void logout_cookiesWithNoMatch_noLogoutCall() {
-        MockHttpServletRequest req = new MockHttpServletRequest();
-        req.setCookies(new Cookie("other-cookie", "value"));
-        MockHttpServletResponse resp = new MockHttpServletResponse();
-
-        ResponseEntity<Void> response = controller.logout(req, resp);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        verify(authenticateUserUseCase, never()).logout(anyString());
+        verify(authenticateUserUseCase, never()).logout(any());
+        assertThat(req.getSession(false)).isNull();
     }
 }

@@ -7,11 +7,11 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseC
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.IdentityProviderPort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.AuthenticationController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.GatewayTrustAutoConfiguration;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.LoginAutoConfiguration;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.SessionAutoConfiguration;
@@ -23,7 +23,6 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.X50
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.AuthorizationServiceAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.MicroserviceRestClientAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcProviderAdapter;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.persistence.adapter.SessionStoreAdapter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -33,23 +32,28 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.PropertyPlaceholderAutoConfiguration;
 import org.springframework.boot.autoconfigure.task.TaskSchedulingAutoConfiguration;
 import org.springframework.boot.context.annotation.ImportCandidates;
-import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration;
-import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
+import org.springframework.boot.session.jdbc.autoconfigure.JdbcSessionAutoConfiguration;
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.transaction.autoconfigure.TransactionAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.session.MapSessionRepository;
+import org.springframework.session.SessionRepository;
+import org.springframework.session.config.annotation.web.http.EnableSpringHttpSession;
+import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -77,8 +81,9 @@ class MfeAdapterAutoConfigurationTest {
                     JacksonAutoConfiguration.class,
                     DataSourceAutoConfiguration.class,
                     DataSourceTransactionManagerAutoConfiguration.class,
-                    HibernateJpaAutoConfiguration.class,
-                    DataJpaRepositoriesAutoConfiguration.class,
+                    JdbcTemplateAutoConfiguration.class,
+                    JdbcSessionAutoConfiguration.class,
+                    org.springframework.boot.session.autoconfigure.SessionAutoConfiguration.class,
                     TransactionAutoConfiguration.class,
                     TaskSchedulingAutoConfiguration.class,
                     WebMvcAutoConfiguration.class,
@@ -143,7 +148,7 @@ class MfeAdapterAutoConfigurationTest {
             contextRunner.run(context -> {
                 assertThat(context).hasNotFailed();
                 // session
-                assertThat(context).doesNotHaveBean(SessionStorePort.class);
+                assertThat(context).doesNotHaveBean(SessionController.class);
                 // login
                 assertThat(context).doesNotHaveBean(AuthenticateUserUseCase.class);
                 assertThat(context).doesNotHaveBean(IdentityProviderPort.class);
@@ -166,12 +171,13 @@ class MfeAdapterAutoConfigurationTest {
     class SwitchedOn {
 
         @Test
-        @DisplayName("mfe-adapter.security.session.enabled=true: the session store, without login")
+        @DisplayName("mfe-adapter.security.session.enabled=true: Spring Session with its JDBC store and /auth/session, without login")
         void session() {
             contextRunner.withPropertyValues(SESSION).run(context -> {
                 assertThat(context).hasNotFailed();
-                assertThat(context).getBean(SessionStorePort.class)
-                        .isInstanceOf(SessionStoreAdapter.class);
+                assertThat(context).getBean(SessionRepository.class)
+                        .isInstanceOf(JdbcIndexedSessionRepository.class);
+                assertThat(context).hasSingleBean(SessionController.class);
                 assertThat(context).doesNotHaveBean(AuthenticationController.class);
                 assertThat(context).doesNotHaveBean(IdentityProviderPort.class);
             });
@@ -276,12 +282,15 @@ class MfeAdapterAutoConfigurationTest {
     class UserDefinedBeans {
 
         @Test
-        @DisplayName("SessionStorePort")
-        void sessionStore() {
-            SessionStorePort own = mock(SessionStorePort.class);
+        @DisplayName("Spring Session's SessionRepository, the plug point of the session store")
+        void sessionRepository() {
             contextRunner.withPropertyValues(SESSION)
-                    .withBean(SessionStorePort.class, () -> own).run(context ->
-                            assertThat(context).getBean(SessionStorePort.class).isSameAs(own));
+                    .withUserConfiguration(OwnSessionStore.class).run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context).getBean(SessionRepository.class)
+                                .isInstanceOf(MapSessionRepository.class);
+                        assertThat(context).hasSingleBean(SessionController.class);
+                    });
         }
 
         @Test
@@ -369,11 +378,21 @@ class MfeAdapterAutoConfigurationTest {
 
     /**
      * Stands in for the consuming application's {@code @SpringBootApplication},
-     * which registers the application's own package for JPA and the like.
+     * which registers the application's own package.
      */
     @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
     @AutoConfigurationPackage
     static class ConsumerApplication {
+    }
+
+    @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
+    @EnableSpringHttpSession
+    static class OwnSessionStore {
+
+        @org.springframework.context.annotation.Bean
+        MapSessionRepository sessionRepository() {
+            return new MapSessionRepository(new ConcurrentHashMap<>());
+        }
     }
 
     @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)

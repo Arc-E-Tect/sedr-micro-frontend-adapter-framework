@@ -9,31 +9,28 @@ actor "End User" as User
 participant "Angular MFE" as MFE
 participant "API Gateway\n(AG)" as AG
 participant "GatewayTrustFilter" as Filter
+participant "Spring Security\nand Spring Session" as Session
 participant "MfaProxyController" as Ctrl
 participant "MfaRequestApplicationService" as Svc
-participant "SessionStoreAdapter\n(H2)" as Session
 participant "SecServiceAdapter\n(SecService)" as SecSvc
 participant "MicroserviceRestClientAdapter\n(MS)" as MS
 
 User -> MFE : user action
-MFE -> AG : HTTP request\nCookie: MFESESSION=<id>
+MFE -> AG : HTTP request\nCookie: __Host-MFESESSION=<id>
 AG -> AG : validate API key
-AG -> Filter : HTTP request\n[mTLS, X-API-Key-Validated: true,\nX-API-Key-Scope: <scope>]\nCookie: MFESESSION=<id>
+AG -> Filter : HTTP request\n[mTLS, X-API-Key-Validated: true,\nX-API-Key-Scope: <scope>]\nCookie: __Host-MFESESSION=<id>
 
 Filter -> Filter : check the AG's client certificate,\nthe validated header and the scope
 alt not trusted
     Filter --> MFE : HTTP 401 Unauthorized
 else trusted
-    Filter -> Ctrl : pass through
-
-    Ctrl -> Svc : handle(ProxiedRequest{sessionId})
-
-    Svc -> Session : findById(sessionId)
-    alt session not found or expired
-        Session --> Svc : empty / expired
-        Svc --> MFE : HTTP 401 Unauthorized\n(redirect to login)
+    Filter -> Session : pass through
+    Session -> Session : look up the session\nthat the cookie names
+    alt no session, or it has ended
+        Session --> MFE : HTTP 401 Unauthorized\n(redirect to login)
     else session valid
-        Session --> Svc : Session{userToken}
+        Session -> Ctrl : pass through
+        Ctrl -> Svc : handle(ProxiedRequest, userToken)
 
         Svc -> SecSvc : swapForInnerToken(userToken)
         alt SecService cannot be reached

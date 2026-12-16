@@ -9,7 +9,7 @@
 #
 # Security features demonstrated:
 #   1. OAuth2 Authorization Code flow via WireMock OIDC IdP (Keycloak-style paths)
-#   2. Session management: mfa-session cookie (http-only: false for Angular access)
+#   2. Session management: the __Host-mfa-session cookie is HttpOnly and Secure
 #   3. Authorization Service token swap: user token → inner token with RBAC/ABAC claims
 #   4. API-key validation by the API gateway, which tells the MFA the result in headers
 #      (X-API-Key-Validated, X-API-Key-Scope); the MFA believes them only from the gateway's

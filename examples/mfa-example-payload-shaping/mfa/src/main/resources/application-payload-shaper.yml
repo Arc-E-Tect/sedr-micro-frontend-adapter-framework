@@ -26,9 +26,6 @@ spring:
           issuer-uri: ~
 
 mfe-adapter:
-  session:
-    secure: false
-
   microservice:
     base-url: http://localhost:8081
     context-path: ""

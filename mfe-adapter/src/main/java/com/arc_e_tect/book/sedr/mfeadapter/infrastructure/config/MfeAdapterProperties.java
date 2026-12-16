@@ -2,6 +2,7 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -104,28 +105,17 @@ public class MfeAdapterProperties {
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
     }
 
+    /**
+     * The session setting that Spring has no property for.
+     * The cookie is configured with {@code server.servlet.session.cookie.*}, the idle
+     * timeout with {@code spring.session.timeout}.
+     */
     public static class Session {
-        /** Name of the cookie sent to the MFE. */
-        private String cookieName = "MFESESSION";
-        /** Session lifetime in minutes. */
-        private long ttlMinutes = 30;
-        /** Mark the session cookie as HTTP-only. */
-        private boolean httpOnly = true;
-        /** Mark the session cookie as Secure (HTTPS only). */
-        private boolean secure = true;
-        /** SameSite attribute value for the session cookie. */
-        private String sameSite = "Strict";
+        /** How long after the login a session ends, however active the user is. */
+        private Duration maxLifetime = Duration.ofHours(8);
 
-        public String getCookieName() { return cookieName; }
-        public void setCookieName(String cookieName) { this.cookieName = cookieName; }
-        public long getTtlMinutes() { return ttlMinutes; }
-        public void setTtlMinutes(long ttlMinutes) { this.ttlMinutes = ttlMinutes; }
-        public boolean isHttpOnly() { return httpOnly; }
-        public void setHttpOnly(boolean httpOnly) { this.httpOnly = httpOnly; }
-        public boolean isSecure() { return secure; }
-        public void setSecure(boolean secure) { this.secure = secure; }
-        public String getSameSite() { return sameSite; }
-        public void setSameSite(String sameSite) { this.sameSite = sameSite; }
+        public Duration getMaxLifetime() { return maxLifetime; }
+        public void setMaxLifetime(Duration maxLifetime) { this.maxLifetime = maxLifetime; }
     }
 
     public static class ApiGateway {

@@ -9,7 +9,7 @@
 #
 # Security features demonstrated:
 #   1. OAuth2 Authorization Code flow via a WireMock OIDC IdP
-#   2. Session management (mfa-session cookie, http-only: false for Angular access)
+#   2. Session management (Spring Session; the __Host-mfa-session cookie is HttpOnly and Secure)
 #   3. Authorization Service token swap (user token → inner token with RBAC/ABAC claims)
 #   4. API-key validation by the API gateway, which tells the MFA the result in headers
 #      (X-API-Key-Validated, X-API-Key-Scope); the MFA believes them only from the gateway's
@@ -27,8 +27,16 @@ server:
   port: 8080
   ssl:
     enabled: false
+  servlet:
+    session:
+      cookie:
+        # The MFE gets it as __Host-mfa-session: the framework adds the prefix
+        name: mfa-session
 
 spring:
+  session:
+    # Idle timeout; the maximum lifetime is the framework's default of 8 hours
+    timeout: 60m
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAuth2ClientAutoConfiguration
@@ -62,13 +70,6 @@ mfe-adapter:
       enabled: true
     mtls:
       enabled: false
-
-  session:
-    cookie-name: mfa-session
-    ttl-minutes: 60
-    http-only: false   # Deliberate: Angular reads document.cookie to check session presence
-    secure: false      # HTTP only in this demo environment
-    same-site: Lax
 
   authorization-service:
     base-url: http://wiremock-authz:8080

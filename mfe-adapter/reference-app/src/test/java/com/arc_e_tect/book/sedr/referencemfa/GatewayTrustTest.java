@@ -1,11 +1,7 @@
 package com.arc_e_tect.book.sedr.referencemfa;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.Session;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
-import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -19,13 +15,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import javax.security.auth.x500.X500Principal;
 import java.security.cert.X509Certificate;
-import java.time.Instant;
-import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -33,7 +26,6 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.x509;
-import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -58,8 +50,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class GatewayTrustTest {
 
     private static final String PATH = "/v1/familyties/lastnames/Smith";
-    private static final String COOKIE_NAME = "MFESESSION";
-    private static final String SESSION_ID = "valid-session";
     private static final String SCOPE_DENIED = "The API key's scope does not allow this request";
 
     @Autowired
@@ -68,19 +58,13 @@ class GatewayTrustTest {
     @MockitoBean
     private HandleRequestUseCase handleRequestUseCase;
 
-    @MockitoBean
-    private SessionStorePort sessionStore;
-
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        given(handleRequestUseCase.handle(any()))
+        mockMvc = TestSessions.mockMvc(context);
+        given(handleRequestUseCase.handle(any(), any()))
                 .willReturn(ProxiedResponse.builder().statusCode(200).build());
-        Instant expiresAt = Instant.now().plusSeconds(600);
-        given(sessionStore.findById(SESSION_ID)).willReturn(Optional.of(
-                new Session(SESSION_ID, new UserToken("user-token", expiresAt, "jdoe"), expiresAt, "jdoe")));
     }
 
     @Nested
@@ -94,7 +78,7 @@ class GatewayTrustTest {
             mockMvc.perform(fromGateway(get(PATH), "CN=api-gateway", "READ"))
                     .andExpect(status().isOk());
 
-            then(handleRequestUseCase).should().handle(any());
+            then(handleRequestUseCase).should().handle(any(), any());
         }
 
         @Test
@@ -138,7 +122,7 @@ class GatewayTrustTest {
             mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "WRITE"))
                     .andExpect(status().isOk());
 
-            then(handleRequestUseCase).should().handle(any());
+            then(handleRequestUseCase).should().handle(any(), any());
         }
 
         @Test
@@ -167,17 +151,17 @@ class GatewayTrustTest {
         @DisplayName("a POST with the READ scope and a valid session → 403")
         void postWithReadWithSession_isRejected() throws Exception {
             expectForbidden(mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "READ")
-                    .cookie(new Cookie(COOKIE_NAME, SESSION_ID))), SCOPE_DENIED);
+                    .cookie(TestSessions.startSession(context))), SCOPE_DENIED);
         }
 
         @Test
         @DisplayName("a POST with the WRITE scope and a valid session reaches the proxy")
         void postWithWriteWithSession_isProxied() throws Exception {
             mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "WRITE")
-                            .cookie(new Cookie(COOKIE_NAME, SESSION_ID)))
+                            .cookie(TestSessions.startSession(context)))
                     .andExpect(status().isOk());
 
-            then(handleRequestUseCase).should().handle(any());
+            then(handleRequestUseCase).should().handle(any(), any());
         }
     }
 

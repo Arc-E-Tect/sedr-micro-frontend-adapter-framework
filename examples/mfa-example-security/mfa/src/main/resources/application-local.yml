@@ -10,6 +10,10 @@ server:
   port: 8080
   ssl:
     enabled: false
+  servlet:
+    session:
+      cookie:
+        secure: false   # Allow plain HTTP cookies in local dev
 
 spring:
   h2:
@@ -18,9 +22,6 @@ spring:
       path: /h2-console
 
 mfe-adapter:
-  session:
-    secure: false   # Allow plain HTTP cookies in local dev
-
   security:
     gateway-trust:
       enabled: false
@@ -42,4 +43,3 @@ logging:
   level:
     com.arc_e_tect.examples.mfeadapter: DEBUG
     org.springframework.security: DEBUG
-    org.hibernate.SQL: DEBUG

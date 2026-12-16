@@ -108,8 +108,7 @@ mfe-adapter/
 │   │   │       ├── inbound/
 │   │   │       │   └── web/          # Controllers, filter, DTOs
 │   │   │       └── outbound/
-│   │   │           ├── http/         # WebClient adapters
-│   │   │           └── persistence/  # JPA entities, repos, adapters
+│   │   │           └── http/         # WebClient adapters
 │   │   └── resources/META-INF/spring/
 │   │       └── org.springframework.boot.autoconfigure.AutoConfiguration.imports
 │   └── test/
@@ -162,11 +161,13 @@ When a request arrives from the MFE the following steps occur in order:
   A request whose method the scope does not allow gets HTTP 403 too.
   `/actuator/health` and `/actuator/info` are exempt, and so are the login endpoints (`/auth/**`) when login is on: the browser reaches them through redirects, which carry no proof of the gateway.
   See <<_api_key_validation>>.
-. *Session authentication* — With `mfe-adapter.security.session.enabled=true`, `SessionAuthenticationFilter`, in the Spring Security filter chain, reads the session cookie, looks up the session in the session store, and turns a valid session into an `Authentication`.
-  When the cookie is missing, unknown or expired, the security chain answers HTTP 401 with problem details before the request reaches the proxy.
-  With sessions off, a request without a session is proxied as `anonymous`.
+. *Session authentication* — With `mfe-adapter.security.session.enabled=true`, Spring Security reads the user from the session that the session cookie names, which Spring Session keeps in the session store.
+  When the cookie is missing, or its session is unknown or has ended, the security chain answers HTTP 401 with problem details before the request reaches the proxy.
+  With sessions off, the MFA proxies every request without a user.
   `/actuator/health` and `/actuator/info` never need a session, and neither does `/auth/**` when login is on.
-. *Session resolution* — The stored user token of the session is retrieved for the token exchange.
+  See <<_sessions>>.
+. *User token* — The proxy controller passes the user token in the session to the pipeline, next to the request.
+  The request itself carries no cookies: the session cookie is a credential of the MFA, so validators, transformers and the microservice never see it.
 . *Inner token exchange* — With `mfe-adapter.security.token-exchange.enabled=true`, the user token is sent to the Authorization Service at `mfe-adapter.authorization-service.base-url` + `mfe-adapter.authorization-service.token-swap-path`.
   The Authorization Service returns a short-lived inner token scoped to the target microservice.
 . *Forwarding* — The original request headers, query string, and body are forwarded to the microservice at `mfe-adapter.microservice.base-url`; the inbound `Authorization` header is not.
@@ -203,9 +204,11 @@ After starting the stack with Docker Compose and running the MFE Adapter with th
 [source,bash]
 ----
 curl -v \
-  -H "Cookie: MFESESSION=<session-id>" \
+  -H "Cookie: MFESESSION=<value of the cookie in the browser>" \
   http://localhost:8080/api/your-endpoint
 ----
+
+The cookie is named `MFESESSION` only in the `local` profile, which has no HTTPS; otherwise its name is `__Host-MFESESSION`.
 
 With gateway trust on, send it through the API Gateway instead, with an API key: the MFA itself answers only the gateway.
 
@@ -429,10 +432,10 @@ Its defaults step aside for a bean of the same type that the MFA declares.
 |`IdentityProviderPort`, `AuthenticateUserUseCase`
 
 |`session.enabled`
-|The session store (`SessionStoreAdapter`, H2 through Spring Data JPA).
+|Sessions with Spring Session, by default in H2, a secure session cookie, and `GET /auth/session`; see <<_sessions>>.
 Every proxied request needs a valid session, or gets `401`.
 |—
-|`SessionStorePort`
+|Spring Session's `SessionRepository`
 
 |`token-exchange.enabled`
 |The exchange of the session's user token for an inner token at the Authorization Service (`AuthorizationServiceAdapter`, `authorizationServiceWebClient`).
@@ -488,6 +491,81 @@ Property mfe-adapter.security.login.enabled with value 'true' is invalid: it req
 
 With login off, `/auth/**` is an ordinary path to the microservice: it needs a session when sessions are on, and gateway trust when that is on.
 
+[[_sessions]]
+=== Sessions
+
+With `mfe-adapter.security.session.enabled=true` the MFA keeps the user's session with https://docs.spring.io/spring-session/reference/[Spring Session].
+Spring's own properties configure it; the framework adds secure defaults for the cookie, and one setting that Spring doesn't have, the maximum lifetime:
+
+[source,yaml]
+----
+server:
+  servlet:
+    session:
+      cookie:
+        name: MFESESSION      # the browser gets __Host-MFESESSION
+        same-site: lax
+        secure: true          # false only for plain HTTP on a developer machine
+
+spring:
+  session:
+    timeout: 30m              # the session ends after this time without a request
+
+mfe-adapter:
+  security:
+    session:
+      enabled: true
+  session:
+    max-lifetime: 8h          # the session ends this long after the login, however active the user is
+----
+
+These are the defaults, so an MFA sets only what it wants to be different.
+
+The cookie is always `HttpOnly`, whatever `server.servlet.session.cookie.http-only` says.
+It gets the name prefix `__Host-` when it is `Secure`, has path `/` and has no domain, because browsers refuse the prefix otherwise.
+
+==== Checking for a Session in the MFE
+
+The MFE can't see an `HttpOnly` cookie, so it asks the MFA whether the user has a session, for example in a route guard.
+`GET /auth/session` answers `200` with an empty body, or `401` with problem details.
+It tells nothing about the user.
+
+[source,typescript]
+----
+export const authGuard: CanActivateFn = () =>
+  inject(HttpClient).get('/auth/session').pipe(
+    map(() => true),
+    catchError(() => of(false))
+  );
+----
+
+==== Another Session Store
+
+The sessions are in the MFA's database, H2 unless `spring.datasource.*` says otherwise.
+Another Spring Session module, or a `SessionRepository` bean of the MFA, replaces that store.
+See the link:deployment-guide.adoc#_production_session_store[Deployment Guide].
+
+==== Starting a Session From a Login of Your Own
+
+An MFA that doesn't use the framework's login starts the session itself, once the user has authenticated:
+
+[source,java]
+----
+UserSession.start(request, response, new UserToken(accessToken, expiresAt, subject));
+----
+
+`UserSession.start` deletes a session the browser already has, stores the user token for the token exchange, and makes the user known to Spring Security.
+`UserSession.end(request)` ends the session.
+
+With login off, the framework's security chain asks for a session on every path, including those of your login.
+Declare a `SecurityFilterChain` of your own that permits them, and add the `SessionLifetimeFilter` to keep the maximum lifetime:
+
+[source,java]
+----
+http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.NEVER))
+    .addFilterBefore(new SessionLifetimeFilter(Duration.ofHours(8)), SecurityContextHolderFilter.class);
+----
+
 [[_plugging_in_an_alternative]]
 === Plugging In an Alternative
 
@@ -517,10 +595,10 @@ TokenRelay innerTokenHeaderRelay() {
 ----
 
 The framework's ports are kept where Spring has no plug point of its own.
-Where Spring has one, the capability is moving to it, and that becomes the plug point:
+Where Spring has one, that is the plug point, as Spring Session's `SessionRepository` is for sessions.
+Two capabilities are still moving to theirs:
 
 * login: Spring Security's OAuth 2.0 client (`ClientRegistrationRepository`, `OAuth2UserService`) instead of `IdentityProviderPort`;
-* session: Spring Session's `SessionRepository` instead of `SessionStorePort`;
 * mTLS: Spring Boot SSL bundles.
 
 `InnerTokenServicePort`, `TokenRelay` and `GatewayTrustVerifier` stay.
@@ -641,7 +719,6 @@ public class VersionPrefixTransformer implements RequestTransformer {
                 .queryString(request.getQueryString())
                 .headers(request.getHeaders())
                 .body(request.getBody())
-                .sessionId(request.getSessionId())
                 .build();
     }
 }
@@ -755,7 +832,7 @@ The problem holds no internal details; the exception is logged.
 |A service behind the MFA cannot be reached at all: the connection is refused, the host is unknown, or the connection closes before an answer.
 |===
 
-The handler applies only to the framework's own controllers (`MfeAdapterProxyController` and `AuthenticationController`), so the error handling of the MFA's own controllers stays its own.
+The handler applies only to the framework's own controllers (`MfeAdapterProxyController`, `AuthenticationController` and `SessionController`), so the error handling of the MFA's own controllers stays its own.
 To answer differently, declare a bean of type `MfeAdapterExceptionHandler`; the framework's default then steps aside.
 
 == Configuration Reference
@@ -767,30 +844,10 @@ The following table lists every supported property.
 |===
 | Property | Default | Description
 
-| `mfe-adapter.session.cookie-name`
-| `MFESESSION`
-| Name of the session cookie returned to the MFE.
-
-| `mfe-adapter.session.ttl-minutes`
-| `30`
-| Session time-to-live in minutes.
-
-| `mfe-adapter.session.http-only`
-| `true`
-| If `true`, the cookie is not accessible via JavaScript.
-
-| `mfe-adapter.session.secure`
-| `true`
-| If `true`, the cookie is only sent over HTTPS.
-  Set to `false` in the `local` profile.
-
-| `mfe-adapter.session.same-site`
-| `Strict`
-| `SameSite` cookie attribute.
-
-| `mfe-adapter.session.cleanup-interval-ms`
-| `300000`
-| Interval (ms) between scheduled H2 session-expiry purges.
+| `mfe-adapter.session.max-lifetime`
+| `8h`
+| How long after the login a session ends, however active the user is.
+  The idle timeout and the cookie have Spring properties, `spring.session.timeout` and `server.servlet.session.cookie.*`; see <<_sessions>>.
 
 | `mfe-adapter.api-gateway.trusted-subjects`
 | —

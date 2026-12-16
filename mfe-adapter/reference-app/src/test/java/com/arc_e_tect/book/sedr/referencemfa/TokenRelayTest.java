@@ -1,12 +1,8 @@
 package com.arc_e_tect.book.sedr.referencemfa;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.Session;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.SessionStorePort;
 import com.github.tomakehurst.wiremock.WireMockServer;
-import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -21,12 +17,10 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.time.Instant;
 import java.util.Map;
-import java.util.Optional;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -37,7 +31,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
-import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -54,8 +47,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TokenRelayTest {
 
     private static final WireMockServer microservice = new WireMockServer(wireMockConfig().dynamicPort());
-    private static final String COOKIE_NAME = "MFESESSION";
-    private static final String SESSION_ID = "valid-session";
     private static final String PATH = "/v1/familyties/lastnames/Smith";
 
     @DynamicPropertySource
@@ -77,9 +68,6 @@ class TokenRelayTest {
     private WebApplicationContext context;
 
     @MockitoBean
-    private SessionStorePort sessionStore;
-
-    @MockitoBean
     private InnerTokenServicePort innerTokenService;
 
     private MockMvc mockMvc;
@@ -88,13 +76,9 @@ class TokenRelayTest {
     void setUp() {
         microservice.resetAll();
         microservice.stubFor(get(urlEqualTo(PATH)).willReturn(aResponse().withStatus(200)));
-        mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        Instant expiresAt = Instant.now().plusSeconds(600);
-        UserToken userToken = new UserToken("user-token", expiresAt, "jdoe");
-        given(sessionStore.findById(SESSION_ID))
-                .willReturn(Optional.of(new Session(SESSION_ID, userToken, expiresAt, "jdoe")));
+        mockMvc = TestSessions.mockMvc(context);
         given(innerTokenService.swapForInnerToken(any()))
-                .willReturn(new InnerToken("inner-token", Map.of(), expiresAt));
+                .willReturn(new InnerToken("inner-token", Map.of(), Instant.now().plusSeconds(600)));
     }
 
     @Nested
@@ -105,7 +89,7 @@ class TokenRelayTest {
         @Test
         @DisplayName("the microservice receives the inner token as a Bearer token")
         void innerTokenIsRelayed() throws Exception {
-            mockMvc.perform(MockMvcRequestBuilders.get(PATH).cookie(new Cookie(COOKIE_NAME, SESSION_ID)))
+            mockMvc.perform(MockMvcRequestBuilders.get(PATH).cookie(TestSessions.startSession(context)))
                     .andExpect(status().isOk());
 
             microservice.verify(getRequestedFor(urlEqualTo(PATH))
@@ -121,7 +105,7 @@ class TokenRelayTest {
         @Test
         @DisplayName("the microservice receives no Authorization header")
         void nothingIsRelayed() throws Exception {
-            mockMvc.perform(MockMvcRequestBuilders.get(PATH).cookie(new Cookie(COOKIE_NAME, SESSION_ID)))
+            mockMvc.perform(MockMvcRequestBuilders.get(PATH).cookie(TestSessions.startSession(context)))
                     .andExpect(status().isOk());
 
             microservice.verify(getRequestedFor(urlEqualTo(PATH))

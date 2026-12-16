@@ -124,8 +124,8 @@ The MFE Adapter service boundary contains two containers:
 * *MFE Adapter Spring Boot App* — the main Java 25 process.
   It handles session management, OAuth2 / OIDC flows, inner-token exchange, SPI-based request customisation, and MS proxying.
 * *H2 In-Memory DB* — the embedded relational database used in development and as the default in production.
-  It stores active sessions.
-  In production environments with multiple replicas, H2 must be replaced by a shared store such as Redis or a managed relational database; see the link:deployment-guide.adoc[Deployment Guide].
+  Spring Session keeps the active sessions in it.
+  In production environments with multiple replicas, H2 must be replaced by a shared store that Spring Session supports, such as Redis or a managed relational database; see the link:deployment-guide.adoc[Deployment Guide].
 
 All inbound traffic arrives from the AG over mutual TLS (mTLS).
 All outbound calls to the MS and the Authorization Service also use mTLS.
@@ -150,18 +150,16 @@ It defines domain models (pure Java records and value objects) and port interfac
 The domain layer must not depend on any infrastructure framework.
 
 .Domain models
-* `Session` — represents an authenticated MFE Adapter session tied to an OIDC user token.
-* `UserToken` — wraps the raw OIDC `access_token` with its expiry and subject.
+* `UserToken` — wraps the raw OIDC `access_token` with its expiry and subject; kept in the user's session.
 * `InnerToken` — the Authorization Service-issued inner token carrying RBAC/ABAC claims.
 * `ProxiedRequest` / `ProxiedResponse` — transport-agnostic wrappers for HTTP request/response data forwarded to the MS.
 * `ValidationResult` — carries the outcome of SPI-based request validation.
 
 .Inbound ports (use cases)
 * `HandleRequestUseCase` — entry point for every proxied API call from the MFE.
-* `AuthenticateUserUseCase` — manages OAuth2 login, callback handling, and logout.
+* `AuthenticateUserUseCase` — exchanges the authorization code for the user token, and revokes the token at logout.
 
 .Outbound ports
-* `SessionStorePort` — persist and retrieve sessions.
 * `InnerTokenServicePort` — delegate inner-token acquisition to the Authorization Service.
 * `IdentityProviderPort` — delegate OAuth2 operations to the OIDC Provider.
 * `MicroserviceClientPort` — forward HTTP requests to the target MS.
@@ -193,8 +191,8 @@ The application layer orchestrates domain ports to implement use cases.
 It contains no domain model logic and no framework code.
 
 .Application services
-* `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: session lookup → inner-token swap → SPI validation → SPI request transformation → MS forwarding → SPI response transformation.
-* `AuthenticationApplicationService` — handles the OAuth2 code exchange, session creation with TTL, and logout with token revocation.
+* `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: inner-token swap → SPI validation → SPI request transformation → MS forwarding → SPI response transformation.
+* `AuthenticationApplicationService` — handles the OAuth2 code exchange, and the token revocation at logout.
 
 ==== Infrastructure Layer
 
@@ -203,11 +201,12 @@ It adapts the domain ports to concrete technologies.
 
 .Inbound adapters
 * Spring MVC controllers (`MfeAdapterProxyController`, `AuthenticationController`) translate HTTP to domain use-case calls.
+* `SessionController` answers `GET /auth/session`, with which the MFE checks whether the user has a valid session.
+* `UserSession` starts, reads and ends the user's session, an `HttpSession` that Spring Session keeps in its store.
 * `MfeAdapterExceptionHandler` answers the failures of those controllers with RFC 9457 problem details; see <<_error_propagation>>.
 * `GatewayTrustFilter` lets a request through only when the `GatewayTrustVerifier` trusts it; `X509GatewayTrustVerifier` is the default, which checks the AG's TLS client certificate and then the headers of the API-key handshake.
 
 .Outbound adapters
-* `SessionStoreAdapter` implements `SessionStorePort` using H2 via Spring Data JPA.
 * `MicroserviceRestClientAdapter` implements `MicroserviceClientPort` using a mTLS-capable `WebClient`; a `TokenRelay` adds the inner token to the forwarded request.
 * `OidcProviderAdapter` implements `IdentityProviderPort` using the OIDC Provider's endpoints.
 * `AuthorizationServiceAdapter` implements `InnerTokenServicePort` by calling the Authorization Service token-swap endpoint.
@@ -217,7 +216,7 @@ It adapts the domain ports to concrete technologies.
 Every default steps aside for a bean the MFA defines itself.
 * `LoginAutoConfiguration`, `SessionAutoConfiguration`, `TokenExchangeAutoConfiguration`, `TokenRelayAutoConfiguration` and `GatewayTrustAutoConfiguration` — one auto-configuration per security capability, each active only when its switch under `mfe-adapter.security` is on; see <<_security_capabilities>>.
 * `MfeAdapterProperties` — type-safe `@ConfigurationProperties` aggregating all `mfe-adapter.*` YAML properties.
-* `SecurityConfiguration` — Spring Security filter chain: stateless, the `GatewayTrustFilter` when gateway trust is on, then `SessionAuthenticationFilter` when sessions are on; with sessions on, a session is required for everything except health and info, error dispatches and, with login on, `/auth/**`; 401 without one; with gateway trust on, the API key's scope must allow the HTTP method; 403 otherwise.
+* `SecurityConfiguration` — Spring Security filter chain: the `SessionLifetimeFilter` when sessions are on, then the `GatewayTrustFilter` when gateway trust is on; stateless with sessions off; with sessions on, a session is required for everything except health and info, error dispatches and, with login on, `/auth/**`; 401 without one; with gateway trust on, the API key's scope must allow the HTTP method; 403 otherwise.
 * `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS; Authorization Service with token exchange on; OIDC Provider with login on), each replaceable by a bean of the same name.
 
 For a detailed component view, see <<fig-c4-component>>.
@@ -270,14 +269,29 @@ A `GatewayTrustVerifier` bean of the MFA replaces this behaviour without modifyi
 
 === Session Management
 
-After a successful OAuth2 login, the MFE Adapter creates a `Session` domain object containing the OIDC user token.
-The session is stored in H2 (or a distributed cache in production) and a short, random, opaque session identifier is issued to the MFE as an `HttpOnly`, `Secure`, `SameSite=Strict` cookie.
+After a successful OAuth2 login, the MFE Adapter starts a session that holds the OIDC user token and Spring Security's context.
+Spring Session keeps the session in a relational database (H2 by default) and issues a random, opaque session identifier to the MFE in a cookie.
 The cookie never carries the actual token, which remains server-side only.
+A login always starts a new session and deletes the one the browser already had, so an identifier planted before the login is worth nothing after it (session fixation).
 
-With sessions on (`mfe-adapter.security.session.enabled=true`), `SessionAuthenticationFilter` in the Spring Security filter chain looks up, on every request, the session named by the cookie and, when it exists and hasn't expired, turns it into an `Authentication` with the session's subject as principal.
-The authorization rules then require that `Authentication` for every request except `/actuator/health`, `/actuator/info`, error dispatches and, with login on, `/auth/**` (login, callback, logout).
+The session identifier is a credential: whoever has it is the user.
+The framework therefore never writes it to a log or an answer, doesn't pass the MFE's cookies on to the pipeline or the microservice, and protects the cookie:
+
+* `HttpOnly`, always: JavaScript in the MFE, injected or not, can't read it.
+* `Secure`: the browser sends it only over HTTPS.
+* `SameSite=Lax`: the browser doesn't send it with requests that another site makes, except when the user follows a link.
+  `Strict` would also leave it out of that first navigation, so a user who follows a link to the MFE would have to log in again.
+* the name prefix `__Host-`, whenever the cookie is `Secure`, has path `/` and no domain: the browser refuses such a cookie from a subdomain or over HTTP, so nobody else can set it.
+* no expiry date: the browser drops it when it closes.
+
+A session ends after 30 minutes without a request, and 8 hours after the login however active the user is.
+The second limit bounds how long a stolen session is useful; `SessionLifetimeFilter` enforces it, because Spring Session has only the first.
+
+With sessions on (`mfe-adapter.security.session.enabled=true`), Spring Security reads the user from the session on every request.
+The authorization rules then require that user for every request except `/actuator/health`, `/actuator/info`, error dispatches and, with login on, `/auth/**` (login, callback, logout, session).
 A request without a valid session gets HTTP 401 with problem details.
-With sessions off, requests without a session are let through; they are proxied as `anonymous`.
+Because the MFE can't see the cookie, it asks `GET /auth/session`, which answers 200 with an empty body, or 401.
+With sessions off, the MFA reads and starts no session, and proxies every request without a user.
 
 === Inner Token
 

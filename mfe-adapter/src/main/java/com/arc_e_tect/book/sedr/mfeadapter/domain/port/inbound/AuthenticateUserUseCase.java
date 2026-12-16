@@ -1,42 +1,30 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.Session;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 
 /**
- * Primary port – handles the OAuth2 Authorization Code callback from the OIDC Provider.
+ * Primary port – the user's login and logout at the OIDC Provider.
  *
- * <p>After the user authenticates at the OIDC Provider, the OIDC Provider redirects to the MFA
- * callback URL with an authorization code.  This use case exchanges the code
- * for a user token, stores the token in the session store, and returns a new
- * {@link Session} whose identifier is embedded in the session cookie.
+ * <p>After the user authenticates at the OIDC Provider, the OIDC Provider redirects
+ * to the MFA callback URL with an authorization code.
+ * This use case exchanges the code for a user token.
+ * The web adapter keeps that token in the user's session and hands it back at logout.
  */
 public interface AuthenticateUserUseCase {
 
     /**
-     * Exchange an OAuth2 authorization code for a user token and create a
-     * new session.
+     * Exchange an OAuth2 authorization code for a user token.
      *
      * @param authorizationCode the code received from the OIDC Provider
      * @param redirectUri       the redirect URI that was originally sent to the OIDC Provider
-     * @return a freshly created session
+     * @return the token of the authenticated user
      */
-    Session authenticate(String authorizationCode, String redirectUri);
+    UserToken authenticate(String authorizationCode, String redirectUri);
 
     /**
-     * Invalidate an existing session (logout).
+     * Revoke the user token at the OIDC Provider (logout).
      *
-     * @param sessionId the session identifier taken from the session cookie
+     * @param userToken the token kept in the user's session
      */
-    void logout(String sessionId);
-
-    /**
-     * Retrieve and validate an existing session by its cookie value.
-     *
-     * @param sessionId the session identifier taken from the session cookie
-     * @return the valid session
-     * @throws com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException when
-     *         the session does not exist or has expired
-     */
-    Session getValidSession(String sessionId);
+    void logout(UserToken userToken);
 }
