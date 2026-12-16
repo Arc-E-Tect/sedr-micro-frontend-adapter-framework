@@ -4,6 +4,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
+import com.github.tomakehurst.wiremock.http.Fault;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +33,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
@@ -255,6 +258,36 @@ class SessionTest {
             assertThat(identityProvider.revocationRequests()).hasSize(1);
             assertThat(StubIdentityProvider.form(identityProvider.revocationRequests().getFirst()))
                     .containsEntry("token", StubIdentityProvider.ACCESS_TOKEN);
+            assertThat(storedSessions()).isZero();
+            mockMvc.perform(get(PATH).cookie(cookie)).andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("at logout: the refresh token is revoked too")
+        void atLogout_refreshTokenIsRevoked() throws Exception {
+            identityProvider.loginGrants(600L, "a-refresh-token");
+            Cookie cookie = login().cookie();
+
+            mockMvc.perform(post("/auth/logout").cookie(cookie).with(TestSessions.csrfToken()))
+                    .andExpect(status().isNoContent());
+
+            assertThat(identityProvider.revocationRequests().stream().map(StubIdentityProvider::form))
+                    .extracting(form -> form.get("token_type_hint"), form -> form.get("token"))
+                    .containsExactly(
+                            tuple("refresh_token", "a-refresh-token"),
+                            tuple("access_token", StubIdentityProvider.ACCESS_TOKEN));
+        }
+
+        @Test
+        @DisplayName("at logout, also when the identity provider can't revoke the token")
+        void atLogout_whenRevocationFails() throws Exception {
+            Cookie cookie = login().cookie();
+            identityProvider.revocationAnswers(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER));
+
+            mockMvc.perform(post("/auth/logout").cookie(cookie).with(TestSessions.csrfToken()))
+                    .andExpect(status().isNoContent())
+                    .andExpect(cookie().maxAge(TestSessions.COOKIE_NAME, 0));
+
             assertThat(storedSessions()).isZero();
             mockMvc.perform(get(PATH).cookie(cookie)).andExpect(status().isUnauthorized());
         }

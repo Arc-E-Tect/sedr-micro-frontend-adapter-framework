@@ -3,10 +3,12 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.LogoutApplicationService;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.TokenRevocationPort;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefreshPort;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.AuthenticationController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.OidcLogin;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.PagesAfterLogin;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcTokenRefreshAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcTokenRevocationAdapter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -32,7 +34,8 @@ import org.springframework.web.reactive.function.client.WebClient;
  * the application, which must be iterable and hold one registration, replaces the
  * properties, and the beans that Spring Security's OAuth 2.0 login looks up itself, such
  * as an {@code OAuth2UserService}, work as documented there.
- * A {@link TokenRevocationPort} or {@link LogoutUserUseCase} bean replaces the logout.
+ * A {@link UserTokenRefreshPort} bean replaces the refresh of the user token, and a
+ * {@link TokenRevocationPort} or {@link LogoutUserUseCase} bean the logout.
  */
 @AutoConfiguration(before = OAuth2ClientAutoConfiguration.class)
 @ConditionalOnProperty(prefix = "mfe-adapter.security.login", name = "enabled", havingValue = "true")
@@ -65,6 +68,12 @@ public class LoginAutoConfiguration {
             @Qualifier("oidcProviderWebClient") WebClient oidcProviderWebClient,
             ClientRegistrationRepository clientRegistrations) {
         return new OidcTokenRevocationAdapter(oidcProviderWebClient, clientRegistrations);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public UserTokenRefreshPort userTokenRefreshPort(ClientRegistrationRepository clientRegistrations) {
+        return new OidcTokenRefreshAdapter(clientRegistrations);
     }
 
     @Bean

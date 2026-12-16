@@ -11,6 +11,8 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterExceptionHandler;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.UserSession;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ValidUserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionExtractionStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.MicroserviceRestClientAdapter;
 import org.springframework.beans.factory.ObjectProvider;
@@ -85,9 +87,12 @@ public class MfeAdapterAutoConfiguration {
     @ConditionalOnMissingBean
     public MfeAdapterProxyController mfeAdapterProxyController(
             HandleRequestUseCase handleRequestUseCase,
-            ObjectProvider<VersionExtractionStrategy> versionExtractionStrategy) {
+            ObjectProvider<VersionExtractionStrategy> versionExtractionStrategy,
+            ObjectProvider<ValidUserToken> validUserToken) {
+        ValidUserToken token = validUserToken.getIfAvailable();
         return new MfeAdapterProxyController(handleRequestUseCase,
-                Optional.ofNullable(versionExtractionStrategy.getIfAvailable()));
+                Optional.ofNullable(versionExtractionStrategy.getIfAvailable()),
+                token != null ? token::of : UserSession::userToken);
     }
 
     /**

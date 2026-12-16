@@ -25,12 +25,15 @@ public class AuthenticationController {
     /**
      * Logs the user out: revokes the user token and ends the session, which expires
      * its cookie.
-     * The session is kept when the OIDC Provider can't revoke the token.
+     * The session ends whatever happens to the token.
      */
     @PostMapping("/auth/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
-        UserSession.userToken(request).ifPresent(logoutUserUseCase::logout);
-        UserSession.end(request);
+        try {
+            UserSession.userToken(request).ifPresent(logoutUserUseCase::logout);
+        } finally {
+            UserSession.end(request);
+        }
         return ResponseEntity.noContent().build();
     }
 }

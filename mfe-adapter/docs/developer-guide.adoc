@@ -465,7 +465,7 @@ Its defaults step aside for a bean of the same type that the MFA declares.
 |Login with OpenID Connect through Spring Security's OAuth 2.0 client, and the `/auth/**` endpoints (login, callback, logout); see <<_login>>.
 `/auth/**` is public.
 |`session`
-|Spring Security's `ClientRegistrationRepository` and OAuth 2.0 login beans; `TokenRevocationPort`, `LogoutUserUseCase`
+|Spring Security's `ClientRegistrationRepository` and OAuth 2.0 login beans; `UserTokenRefreshPort`, `TokenRevocationPort`, `LogoutUserUseCase`
 
 |`session.enabled`
 |Sessions with Spring Session, by default in H2, a secure session cookie, protection against CSRF, and `GET /auth/session`; see <<_sessions>> and <<_csrf_protection>>.
@@ -475,6 +475,7 @@ Every proxied request needs a valid session, or gets `401`.
 
 |`token-exchange.enabled`
 |The exchange of the session's user token for an inner token at the Authorization Service (`AuthorizationServiceAdapter`, `authorizationServiceWebClient`).
+The user token is refreshed when it expires; see <<_token_refresh>>.
 |`session`
 |`InnerTokenServicePort`
 
@@ -567,7 +568,7 @@ The MFE sends the browser to `GET /auth/login`:
 . The MFA redirects it to the provider, with a `state`, a nonce and a PKCE challenge that are new for every login.
 . The provider sends the browser back to `/auth/callback`.
 . The MFA checks the `state`, exchanges the code with the PKCE verifier, and validates the ID token: its signature, issuer, audience, expiry and nonce.
-. It starts a new session with the access token and the ID token's subject, and redirects the browser to the page after the login.
+. It starts a new session with the access token, the refresh token if there is one, and the ID token's subject, and redirects the browser to the page after the login.
 
 Until the callback, a session that isn't logged in holds the `state`, nonce and PKCE verifier; the new session replaces it.
 
@@ -637,10 +638,12 @@ The `csrf` line gives the chain the CSRF protection of the framework's chain; se
 
 ==== Logout
 
-`POST /auth/logout` revokes the access token at the `revocation_endpoint` of the discovery document, and then ends the session.
+`POST /auth/logout` revokes the refresh token and the access token at the `revocation_endpoint` of the discovery document, and then ends the session.
 Like every write it needs the CSRF token, so another site can't log the user out; see <<_csrf_protection>>.
-A provider without that endpoint is skipped: the token stays valid until it expires.
-When the provider can't revoke the token, the session is kept and the answer is `502` or `503`.
+A provider without that endpoint is skipped: the tokens stay valid until they expire.
+
+Nothing keeps a user from logging out.
+When the provider can't revoke the tokens, the session still ends and the answer is still `204`; the MFA logs a warning, and the tokens stay valid at the provider until they expire.
 A `TokenRevocationPort` bean replaces the revocation, a `LogoutUserUseCase` bean the whole use case.
 
 ==== Moving From `mfe-adapter.oidc-provider`
@@ -747,6 +750,50 @@ http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationP
 
 Renew the CSRF token at such a login too, as the framework's login does: `csrfTokens.saveToken(csrfTokens.generateToken(request), request, response)`.
 
+With token exchange on, the token's expiry matters: when it has passed, the session ends.
+Give the token its refresh token and declare a `UserTokenRefreshPort` bean, and the MFA refreshes it instead; see <<_token_refresh>>.
+
+[source,java]
+----
+UserSession.start(request, response, new UserToken(accessToken, expiresAt, subject, refreshToken));
+----
+
+[[_token_refresh]]
+=== Token Refresh
+
+A user token usually expires long before the session does.
+With token exchange on, the MFA checks the token before each proxied request, so no expired token reaches the Authorization Service.
+A token that has expired, or will within a minute, is refreshed at the OIDC provider with the session's refresh token.
+
+[cols="2,3"]
+|===
+|When the token expires and … |Then
+
+|the provider gives a new token
+|the request continues with it, and the session keeps it
+
+|the provider refuses the refresh token, or there is none
+|the token is used until it has expired; then the session ends and the request gets `401`, so the user logs in again
+
+|the provider can't be reached, or answers with an error
+|the token is used until it has expired; then the request gets `503` or `502`, and the session is kept
+
+|the provider never said when it expires
+|the token is used as long as the session lasts
+|===
+
+The refresh doesn't make a session last longer: its idle timeout and maximum lifetime stay as they are.
+
+There is nothing to configure in the MFA, but the provider has to hand out a refresh token.
+Some do so for every login, others only for the scope `offline_access`; add it to the `scope` of the client registration then.
+
+Requests that arrive together share one refresh, because many providers accept a refresh token only once.
+
+A `UserTokenRefreshPort` bean replaces the call to the provider.
+It throws an `AuthenticationException` when the user has to log in again.
+
+With token exchange off, the MFA doesn't use the user token, so it doesn't refresh it and its expiry has no effect.
+
 [[_csrf_protection]]
 === CSRF Protection
 
@@ -833,7 +880,7 @@ The framework's ports are kept where Spring has no plug point of its own.
 Where Spring has one, that is the plug point, as Spring Session's `SessionRepository` is for sessions and Spring Security's `ClientRegistrationRepository` for the login.
 mTLS is still moving to its own, Spring Boot's SSL bundles.
 
-`InnerTokenServicePort`, `TokenRelay`, `TokenRevocationPort` and `GatewayTrustVerifier` stay.
+`InnerTokenServicePort`, `TokenRelay`, `UserTokenRefreshPort`, `TokenRevocationPort` and `GatewayTrustVerifier` stay.
 
 === Leaving Out a Capability's Auto-Configuration
 

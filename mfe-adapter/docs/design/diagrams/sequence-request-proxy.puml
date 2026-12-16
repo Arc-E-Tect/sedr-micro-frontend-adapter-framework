@@ -15,6 +15,7 @@ participant "MfaRequestApplicationService" as Svc
 participant "SecServiceAdapter\n(SecService)" as SecSvc
 participant "SPI (Validator /\nTransformer)" as SPI
 participant "MicroserviceRestClientAdapter\n(MS)" as MS
+participant "Identity Provider\n(IdP)" as IdP
 
 User -> MFE : user action (e.g., load customer list)
 MFE -> AG : GET /api/customers\nCookie: __Host-MFESESSION=<id>
@@ -32,6 +33,10 @@ else trusted
         AG --> MFE : 401 → redirect to login
     else session valid
         Session -> Ctrl : pass through
+        opt the user token has expired, or will within a minute
+            Ctrl -> IdP : POST {token_endpoint}\n[grant_type=refresh_token]
+            IdP --> Ctrl : new user token, kept in the session\n(refused and expired: end the session, 401)
+        end
         Ctrl -> Svc : handle(ProxiedRequest, userToken)
 
         Svc -> SecSvc : swapForInnerToken(userToken)

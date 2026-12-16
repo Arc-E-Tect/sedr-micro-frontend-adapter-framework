@@ -187,8 +187,8 @@ class MfeAdapterExceptionHandlerTest {
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("/auth/logout when the OIDC provider cannot be reached → 503 problem details, and the session is kept")
-    void logoutOidcProviderUnavailable_is503() throws Exception {
+    @DisplayName("/auth/logout with a use case of the MFA's own that fails → 503 problem details, and the session has ended")
+    void logoutUseCaseFails_is503AndSessionHasEnded() throws Exception {
         willThrow(new UpstreamUnavailableException("OIDC provider", new ConnectException()))
                 .given(logoutUserUseCase).logout(any());
         MockHttpServletRequest login = new MockHttpServletRequest();
@@ -199,7 +199,7 @@ class MfeAdapterExceptionHandlerTest {
         expectProblem(mockMvc.perform(post("/auth/logout").session(session)),
                 503, "Service Unavailable", "The OIDC provider is unavailable", "/auth/logout");
 
-        assertThat(session.isInvalid()).isFalse();
+        assertThat(session.isInvalid()).isTrue();
     }
 
     @Test

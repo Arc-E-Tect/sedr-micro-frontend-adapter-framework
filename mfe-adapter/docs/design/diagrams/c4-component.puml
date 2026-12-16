@@ -21,9 +21,11 @@ Container_Boundary(mfaApp, "MFA Spring Boot App") {
     Component(sessionCtrl, "SessionController", "Spring MVC Controller", "With sessions on: GET /auth/session tells the MFE whether the user has a valid session.")
     Component(session, "Spring Session", "Servlet Filter", "With sessions on: keeps the user's session and its cookie. The proxied request needs a valid session.")
 
+    Component(validToken, "ValidUserToken", "Spring Bean", "With token exchange on: gives the session's user token, refreshed when it expires.")
+
     ' ── Application ─────────────────────────────────────────────────────
     Component(handleSvc, "MfaRequestApplicationService", "Spring Service",  "Orchestrates: inner-token swap → SPI validation → transform → forward.")
-    Component(logoutSvc, "LogoutApplicationService", "Spring Service", "Revokes the user token at logout.")
+    Component(logoutSvc, "LogoutApplicationService", "Spring Service", "Revokes the user token and its refresh token at logout.")
 
     ' ── Domain SPI ──────────────────────────────────────────────────────
     Component(spi, "SPI Extension Points", "Interfaces", "RequestValidator, RequestTransformer, ResponseTransformer —\nimplemented by the consuming team.")
@@ -31,6 +33,7 @@ Container_Boundary(mfaApp, "MFA Spring Boot App") {
     ' ── Infrastructure – Outbound ────────────────────────────────────────
     Component(msAdapter, "MicroserviceRestClientAdapter", "WebClient Adapter", "Forwards proxied requests to the MS with mTLS and inner-token Bearer.")
     Component(secServiceAdapter, "SecServiceAdapter", "WebClient Adapter", "Calls SecService to swap user token for inner token.")
+    Component(refreshAdapter, "OidcTokenRefreshAdapter", "Spring Security OAuth 2.0 client", "Gets a new user token with the refresh token.")
     Component(revocationAdapter, "OidcTokenRevocationAdapter", "WebClient Adapter", "Revokes tokens at the Identity Provider (IdP).")
 }
 
@@ -44,6 +47,9 @@ Rel(filter, sessionCtrl, "passes through")
 
 ' Controller → Service
 Rel(proxyCtrl, handleSvc, "handle(ProxiedRequest, userToken)")
+Rel(proxyCtrl, validToken, "of(request)")
+Rel(validToken, session, "reads and replaces the user token")
+Rel(validToken, refreshAdapter, "refresh(userToken)")
 Rel(authCtrl, logoutSvc, "logout(userToken)")
 Rel(oidcLogin, session, "starts the session")
 Rel(authCtrl, session, "ends the session")
@@ -60,6 +66,7 @@ Rel(logoutSvc, revocationAdapter, "revoke(userToken)")
 Rel(msAdapter, ms, "REST mTLS", "HTTPS")
 Rel(secServiceAdapter, secservice, "token swap", "HTTPS mTLS")
 Rel(oidcLogin, idp, "OpenID Connect", "HTTPS")
+Rel(refreshAdapter, idp, "token refresh", "HTTPS")
 Rel(revocationAdapter, idp, "token revocation", "HTTPS")
 Rel(session, h2, "Reads and writes sessions", "JDBC")
 @enduml

@@ -91,7 +91,8 @@ The framework's security capabilities are off until switched on under `mfe-adapt
 - [ ] A write without the header `X-XSRF-TOKEN` gets `403`, the logout included, and the token's cookie has the `__Host-` prefix in the browser.
 - [ ] A `SecurityFilterChain` of the MFA's own keeps the CSRF protection on (`csrf.spa()` with the `CsrfTokenRepository` bean).
 - [ ] The idle timeout (`spring.session.timeout`) and the maximum lifetime (`mfe-adapter.session.max-lifetime`) fit the sensitivity of the data.
-- [ ] The session store is shared by all replicas, and access to it is restricted: it holds user tokens and session identifiers.
+- [ ] The session store is shared by all replicas, and access to it is restricted: it holds user tokens, refresh tokens and session identifiers.
+- [ ] The OIDC provider's access tokens live for minutes, and it hands out a refresh token, so a user who is blocked there is soon out of the MFA too.
 - [ ] Token exchange and token relay are on (`token-exchange.enabled`, `token-relay.enabled`) when the MS expects an inner token.
 - [ ] mTLS is on for outbound connections (`mtls.enabled`).
 - [ ] Every default replaced by a bean of the MFA (a `GatewayTrustVerifier`, `TokenRelay`, `SessionRepository`, …) is reviewed with the same care as the default it replaces.

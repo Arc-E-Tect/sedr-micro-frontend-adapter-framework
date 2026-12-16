@@ -7,6 +7,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.TokenRevocationPort;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefreshPort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.AuthenticationController;
@@ -384,6 +385,15 @@ class MfeAdapterAutoConfigurationTest {
             contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
                     .withBean(TokenRevocationPort.class, () -> own).run(context ->
                             assertThat(context).getBean(TokenRevocationPort.class).isSameAs(own));
+        }
+
+        @Test
+        @DisplayName("UserTokenRefreshPort")
+        void userTokenRefresh() {
+            UserTokenRefreshPort own = mock(UserTokenRefreshPort.class);
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withBean(UserTokenRefreshPort.class, () -> own).run(context ->
+                            assertThat(context).getBean(UserTokenRefreshPort.class).isSameAs(own));
         }
 
         @Test

@@ -4,6 +4,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.Api
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,23 @@ class ModelClassesTest {
         UserToken token = new UserToken("raw-jwt", Instant.now().plusSeconds(600), "user@example.com");
         assertThat(token.isExpired()).isFalse();
         assertThat(token.subject()).isEqualTo("user@example.com");
+        assertThat(token.refreshToken()).as("no refresh token given").isNull();
+    }
+
+    @Test
+    @DisplayName("UserToken – expiresWithin looks ahead")
+    void userToken_expiresWithin() {
+        UserToken token = new UserToken("raw-jwt", Instant.now().plusSeconds(60), "jdoe", "refresh");
+        assertThat(token.expiresWithin(Duration.ofSeconds(90))).isTrue();
+        assertThat(token.expiresWithin(Duration.ofSeconds(30))).isFalse();
+    }
+
+    @Test
+    @DisplayName("UserToken – without a known expiry it never expires")
+    void userToken_unknownExpiry() {
+        UserToken token = new UserToken("raw-jwt", null, "jdoe");
+        assertThat(token.isExpired()).isFalse();
+        assertThat(token.expiresWithin(Duration.ofDays(1))).isFalse();
     }
 
     // -----------------------------------------------------------------

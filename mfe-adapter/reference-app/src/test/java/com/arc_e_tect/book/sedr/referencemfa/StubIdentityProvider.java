@@ -35,6 +35,7 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -70,6 +71,8 @@ final class StubIdentityProvider {
 
     private final WireMockServer server = new WireMockServer(wireMockConfig().dynamicPort());
     private final RSAKey signingKey = newKey();
+    private String lifetime = "";
+    private String refreshToken = "";
 
     /** Starts the provider, when it isn't running, and points the MFA's login to it. */
     void register(DynamicPropertyRegistry registry) {
@@ -97,6 +100,7 @@ final class StubIdentityProvider {
     /** Every endpoint works, and no request has been made. */
     void reset() {
         server.resetAll();
+        loginGrants(600L, null);
         discoveryNames(issuerUri());
         server.stubFor(get(urlPathEqualTo(KEYS)).willReturn(okJson(new JWKSet(signingKey.toPublicJWK()).toString())));
         server.stubFor(get(urlPathEqualTo(USER_INFO)).willReturn(okJson("{\"sub\":\"" + SUBJECT + "\"}")));
@@ -128,6 +132,10 @@ final class StubIdentityProvider {
                 url(KEYS), url(USER_INFO), url(REVOKE)))));
     }
 
+    void revocationAnswers(ResponseDefinitionBuilder answer) {
+        server.stubFor(post(urlPathEqualTo(REVOKE)).willReturn(answer));
+    }
+
     void tokenEndpointAnswers(ResponseDefinitionBuilder answer) {
         server.stubFor(post(urlPathEqualTo(TOKEN)).willReturn(answer));
     }
@@ -156,6 +164,30 @@ final class StubIdentityProvider {
         grantsTokens(nonce, claims -> claims, another);
     }
 
+    /**
+     * What a login gets next to the access token.
+     *
+     * @param expiresIn    the access token's lifetime in seconds; {@code null} when the provider doesn't say
+     * @param refreshToken the refresh token; {@code null} for none
+     */
+    void loginGrants(Long expiresIn, String refreshToken) {
+        this.lifetime = expiresIn == null ? "" : "\"expires_in\":" + expiresIn + ",";
+        this.refreshToken = refreshToken == null ? "" : "\"refresh_token\":\"" + refreshToken + "\",";
+    }
+
+    /** The token endpoint's answer to a refresh, whatever the answer to a login is. */
+    void refreshAnswers(ResponseDefinitionBuilder answer) {
+        server.stubFor(post(urlPathEqualTo(TOKEN)).atPriority(1)
+                .withFormParam("grant_type", equalTo("refresh_token")).willReturn(answer));
+    }
+
+    /** A refresh gets this access token, and this refresh token unless it is {@code null}. */
+    static ResponseDefinitionBuilder refreshedTokens(String accessToken, long expiresIn, String refreshToken) {
+        return okJson("""
+                {"access_token":"%s","token_type":"Bearer","expires_in":%d%s}""".formatted(accessToken, expiresIn,
+                refreshToken == null ? "" : ",\"refresh_token\":\"" + refreshToken + "\""));
+    }
+
     private void grantsTokens(String nonce, UnaryOperator<JWTClaimsSet.Builder> change, RSAKey key) {
         Instant now = Instant.now();
         JWTClaimsSet claims = change.apply(new JWTClaimsSet.Builder()
@@ -166,8 +198,8 @@ final class StubIdentityProvider {
                 .expirationTime(Date.from(now.plusSeconds(300)))
                 .claim("nonce", nonce)).build();
         tokenEndpointAnswers(okJson("""
-                {"access_token":"%s","token_type":"Bearer","expires_in":600,"scope":"openid","id_token":"%s"}"""
-                .formatted(ACCESS_TOKEN, sign(claims, key))));
+                {"access_token":"%s","token_type":"Bearer",%s%s"scope":"openid","id_token":"%s"}"""
+                .formatted(ACCESS_TOKEN, lifetime, refreshToken, sign(claims, key))));
     }
 
     private static String sign(JWTClaimsSet claims, RSAKey key) {
@@ -194,6 +226,11 @@ final class StubIdentityProvider {
 
     List<LoggedRequest> tokenRequests() {
         return server.findAll(postRequestedFor(urlPathEqualTo(TOKEN)));
+    }
+
+    List<LoggedRequest> refreshRequests() {
+        return server.findAll(postRequestedFor(urlPathEqualTo(TOKEN))
+                .withFormParam("grant_type", equalTo("refresh_token")));
     }
 
     List<LoggedRequest> revocationRequests() {
