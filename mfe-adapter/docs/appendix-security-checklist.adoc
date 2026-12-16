@@ -81,6 +81,8 @@ The checklist is organized by architectural layer.
 The framework's security capabilities are off until switched on under `mfe-adapter.security`.
 
 - [ ] Gateway trust is on (`gateway-trust.enabled`), so the MFA rejects requests that don't come through the AG.
+- [ ] `mfe-adapter.api-gateway.trusted-subjects` names only the AG's client certificates, and `server.ssl.client-auth` is `need` or `want`.
+- [ ] A `GatewayTrustVerifier` that checks only headers is used only when the platform guarantees that nothing but the AG reaches the MFA.
 - [ ] Sessions and login are on (`session.enabled`, `login.enabled`) for MFEs with signed-in users.
 - [ ] Token exchange and token relay are on (`token-exchange.enabled`, `token-relay.enabled`) when the MS expects an inner token.
 - [ ] mTLS is on for outbound connections (`mtls.enabled`).

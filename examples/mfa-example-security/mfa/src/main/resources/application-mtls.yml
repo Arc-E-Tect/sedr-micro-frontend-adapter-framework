@@ -1,0 +1,23 @@
+# The connection from the API gateway over mutual TLS, next to the security-mfa profile:
+# a client without a certificate from the example's CA gets no connection.
+# Docker Compose uses this profile and mounts the certificates in /certs.
+server:
+  port: 8443
+  ssl:
+    enabled: true
+    bundle: mfa-server
+    client-auth: need
+  # The gateway passes on the address the browser uses in X-Forwarded headers, for the login's
+  # callback URL. Safe here, because only the gateway can connect.
+  forward-headers-strategy: framework
+
+spring:
+  ssl:
+    bundle:
+      pem:
+        mfa-server:
+          keystore:
+            certificate: file:/certs/tls.crt
+            private-key: file:/certs/tls.key
+          truststore:
+            certificate: file:/certs/ca.crt

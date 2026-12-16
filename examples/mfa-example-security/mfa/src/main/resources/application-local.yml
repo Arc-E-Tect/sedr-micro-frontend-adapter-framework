@@ -2,6 +2,9 @@
 # Activate with: --spring.profiles.active=security-mfa,local
 # This profile overrides Docker service URLs with localhost equivalents for
 # running the MFA outside of Docker Compose during development.
+#
+# There is no API gateway in front of the MFA here: the MFE calls it directly over plain HTTP,
+# so gateway trust is off and nobody checks the API key. Docker Compose runs the whole chain.
 
 server:
   port: 8080
@@ -19,6 +22,8 @@ mfe-adapter:
     secure: false   # Allow plain HTTP cookies in local dev
 
   security:
+    gateway-trust:
+      enabled: false
     mtls:
       enabled: false
 

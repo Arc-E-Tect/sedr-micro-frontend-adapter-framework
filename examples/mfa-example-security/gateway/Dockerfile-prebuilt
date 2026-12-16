@@ -1,0 +1,31 @@
+# Pre-built image for the security example's API gateway
+# Requires: build/libs/security-gateway-*.jar must exist on the host before building.
+# Build locally first: ./gradlew bootJar -x test --no-daemon  (run inside gateway/)
+# Then run: docker compose -f docker-compose.prebuilt.yml up --build  (from example root)
+FROM eclipse-temurin:25-jre AS runtime
+WORKDIR /app
+
+# Install curl for health checks
+RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
+
+# Create a non-root user
+RUN groupadd -r security-gateway && useradd -r -g security-gateway security-gateway
+
+# Copy the pre-built jar from the host build output
+COPY build/libs/security-gateway-*-SNAPSHOT.jar app.jar
+
+# Change ownership
+RUN chown -R security-gateway:security-gateway /app
+
+# Switch to non-root user
+USER security-gateway
+
+# Expose port
+EXPOSE 8080
+
+# Health check, on the management port
+HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
+  CMD curl -f http://localhost:9080/actuator/health || exit 1
+
+# Run the gateway with mutual TLS to the MFA
+ENTRYPOINT ["java", "-Dspring.profiles.active=mtls", "-jar", "/app/app.jar"]

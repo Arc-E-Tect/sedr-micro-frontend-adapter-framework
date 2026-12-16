@@ -17,7 +17,7 @@ System_Ext(idp, "Identity Provider (IdP)", "Identity Provider — OIDC / OAuth2 
 
 Rel(user, mfe, "Uses", "HTTPS")
 Rel(mfe, ag, "HTTP calls", "HTTPS / REST")
-Rel(ag, mfa, "Forwards requests", "HTTPS mTLS + X-API-Key-Validated")
+Rel(ag, mfa, "Forwards requests", "HTTPS mTLS + X-API-Key-Validated + X-API-Key-Scope")
 Rel(mfa, ms, "Proxies requests", "HTTPS mTLS + inner-token Bearer")
 Rel(mfa, secservice, "Token swap", "HTTPS mTLS")
 Rel(mfa, idp, "OAuth2 code exchange / revoke", "HTTPS")

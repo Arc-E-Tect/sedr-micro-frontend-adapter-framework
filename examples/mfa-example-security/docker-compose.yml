@@ -2,8 +2,8 @@
 #
 # Topology:
 #
-#   Browser → mfe (ng serve :4200) → mfa (Spring Boot :8080) → ms (Spring Boot :8081)
-#                                           ↕
+#   Browser → mfe (ng serve :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443, not published) → ms (:8081)
+#                                                              ↕
 #                               wiremock-idp (:8082) – OIDC IdP (Keycloak-style)
 #                               wiremock-authz (:8083) – Authorization Service (token swap)
 #
@@ -11,7 +11,9 @@
 #   1. OAuth2 Authorization Code flow via WireMock OIDC IdP (Keycloak-style paths)
 #   2. Session management: mfa-session cookie (http-only: false for Angular access)
 #   3. Authorization Service token swap: user token → inner token with RBAC/ABAC claims
-#   4. API-key validation via gateway headers (X-API-Key-Validated, X-API-Key-Scope)
+#   4. API-key validation by the API gateway, which tells the MFA the result in headers
+#      (X-API-Key-Validated, X-API-Key-Scope); the MFA believes them only from the gateway's
+#      TLS client certificate
 #
 # Start:  docker compose up --build
 # Stop:   docker compose down -v
@@ -73,6 +75,15 @@ services:
       start_period: 20s
       retries: 3
 
+  # ── Certificates for mutual TLS between the gateway and the MFA ──────────────
+  certs:
+    image: alpine/openssl:3.5.10
+    entrypoint: ["/bin/sh", "/create-certs.sh"]
+    volumes:
+      - ./certs/create-certs.sh:/create-certs.sh:ro
+      - gateway-certs:/certs/gateway
+      - mfa-certs:/certs/mfa
+
   # ── Micro-Frontend Adapter (security-mfa proxy) ──────────────────────────────
   mfa:
     build:
@@ -81,7 +92,7 @@ services:
       dockerfile: examples/mfa-example-security/mfa/Dockerfile
     image: security-mfa/mfa:latest
     environment:
-      SPRING_PROFILES_ACTIVE: security-mfa
+      SPRING_PROFILES_ACTIVE: security-mfa,mtls
       MFE_ADAPTER_MICROSERVICE_BASE_URL: http://ms:8081
       MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI: http://wiremock-idp:8080/realms/mfa
       # Public URL used in the browser redirect to the IdP (port 8082 is the published port for wiremock-idp)
@@ -89,9 +100,12 @@ services:
       MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID: security-mfa-client
       MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET: security-mfa-secret
       MFE_ADAPTER_AUTHZ_BASE_URL: http://wiremock-authz:8080
-    ports:
-      - "8080:8080"
+    volumes:
+      - mfa-certs:/certs:ro
+    # No published port: only the gateway reaches the MFA, over mutual TLS on port 8443
     depends_on:
+      certs:
+        condition: service_completed_successfully
       ms:
         condition: service_healthy
       wiremock-idp:
@@ -99,8 +113,31 @@ services:
       wiremock-authz:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
-      interval: 30s
+      # The MFA answers nobody without a client certificate, so the check presents the MFA's own
+      test: ["CMD", "curl", "-f", "--cacert", "/certs/ca.crt", "--cert", "/certs/tls.crt", "--key", "/certs/tls.key", "https://localhost:8443/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 3
+
+  # ── API gateway (Spring Cloud Gateway): the only way in to the MFA ───────────
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    image: security-mfa/gateway:latest
+    volumes:
+      - gateway-certs:/certs:ro
+    ports:
+      - "8080:8080"
+    depends_on:
+      certs:
+        condition: service_completed_successfully
+      mfa:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9080/actuator/health"]
+      interval: 10s
       timeout: 5s
       start_period: 45s
       retries: 3
@@ -118,5 +155,9 @@ services:
     ports:
       - "4200:4200"
     depends_on:
-      mfa:
+      gateway:
         condition: service_healthy
+
+volumes:
+  gateway-certs:
+  mfa-certs:

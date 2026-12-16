@@ -21,11 +21,12 @@ RUN chown -R security-mfa:security-mfa /app
 USER security-mfa
 
 # Expose port
-EXPOSE 8080
+EXPOSE 8443
 
-# Health check
+# Health check, with the MFA's own certificate: it answers nobody without one
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
-  CMD curl -f http://localhost:8080/actuator/health || exit 1
+  CMD curl -f --cacert /certs/ca.crt --cert /certs/tls.crt --key /certs/tls.key \
+    https://localhost:8443/actuator/health || exit 1
 
-# Run the application with the security-mfa profile
-ENTRYPOINT ["java", "-Dspring.profiles.active=security-mfa", "-jar", "/app/app.jar"]
+# Run the application with the security-mfa profile, behind the gateway (mtls)
+ENTRYPOINT ["java", "-Dspring.profiles.active=security-mfa,mtls", "-jar", "/app/app.jar"]

@@ -7,7 +7,7 @@
 
 A working example of an MFA (Micro-Frontend Adapter) that implements a complete OAuth2 Authorization Code flow, session management, Authorization Service token swap, and API-key validation.
 
-The example uses WireMock to simulate both the OIDC Identity Provider (Keycloak-style paths) and the Authorization Service, so the entire five-service topology runs locally with no external dependencies.
+The example uses WireMock to simulate both the OIDC Identity Provider (Keycloak-style paths) and the Authorization Service, so the entire topology, with an API gateway in front of the MFA, runs locally with no external dependencies.
 
 This example is derived from the route-mapping example.
 The route-rewriting and field-name-translation behaviours are preserved unchanged.
@@ -19,8 +19,9 @@ The additions are:
 . An `AuthorizationServiceAdapter` that swaps the user token for an inner token enriched with RBAC/ABAC claims.
 . A `SecurityMfaProperties` `@ConfigurationProperties` class that carries the routing pattern, OIDC provider coordinates, and session settings from YAML configuration.
 . An Angular `authGuard` (functional `CanActivateFn`) that checks for the `mfa-session` cookie before allowing route activation.
-. An Angular `apiKeyInterceptor` (functional `HttpInterceptorFn`) that attaches gateway API-key headers to every outbound request.
-. An OpenAPI contract, `openapi/mfa-api.yaml`, that documents the `mfa-session` cookie as a security scheme, the `/auth` endpoints, and the API-key headers with the `403` without them.
+. An API gateway (Spring Cloud Gateway) that checks the MFE's API key and is the only one the MFA answers, over mutual TLS.
+. An Angular `apiKeyInterceptor` (functional `HttpInterceptorFn`) that sends the MFE's API key with every outbound request.
+. An OpenAPI contract, `openapi/mfa-api.yaml`, that documents the `mfa-session` cookie as a security scheme, the `/auth` endpoints, and the gateway headers with the `403` without them.
 
 == Architecture
 
@@ -30,12 +31,16 @@ Browser (Angular SPA)
   │  GET /auth/login          → redirect to OIDC IdP
   │  GET /auth/callback?code= → creates mfa-session cookie
   │  POST /auth/logout        → expires mfa-session cookie
-  │  API calls + X-API-Key-Validated: true
+  │  API calls + X-API-Key
   ▼
-MFA (:8080, security-mfa profile)
+API gateway (:8080, Spring Cloud Gateway)
+  │  checks the API key, replaces it with X-API-Key-Validated and X-API-Key-Scope
+  │  mutual TLS with the gateway's client certificate (CN=api-gateway)
+  ▼
+MFA (:8443, not published; security-mfa and mtls profiles)
   │  OidcProviderAdapter  ─── OIDC authorization code exchange ──▶ WireMock IdP (:8082)
   │  AuthorizationServiceAdapter ─ token swap ─────────────────▶ WireMock Authz (:8083)
-  │  GatewayTrustVerifier ─── validates forwarded gateway headers
+  │  GatewayTrustVerifier ─── checks the gateway's certificate, then its headers
   │  RegexRoutingStrategy ─── /v1/dutch/… → /v1/…
   │  DutchToEnglishRequestTransformer / EnglishToDutchResponseTransformer
   ▼
@@ -49,7 +54,7 @@ No MFA framework code was modified; the beans are injected via the SPI.
 
 [source,text]
 ----
-Browser             MFA                        WireMock IdP
+Browser             MFA (through the gateway)  WireMock IdP
   │                 │                              │
   ├─GET /auth/login▶│                              │
   │                 ├──redirect to /auth?code=────▶│
@@ -63,9 +68,9 @@ Browser             MFA                        WireMock IdP
   │◀─mfa-session cookie (set-cookie header)────────┤
   │                 │                              │
   ├─API request     │                              │
-  │ +X-API-Key-Validated: true                     │
+  │ +X-API-Key (the gateway checks it)             │
   │────────────────▶│                              │
-  │                 ├─validate API key headers     │
+  │                 ├─check gateway and scope      │
   │                 ├─forward to MS (inner token)  │
   │◀──response──────┤                              │
 ----
@@ -108,19 +113,19 @@ SERVER_PORT=8081 ./gradlew bootRun
 The MS is the Family Ties microservice in `family-ties/` at the repository root.
 It starts on `http://localhost:8081`.
 
-=== 3. Start the MFA (security-mfa profile)
+=== 3. Start the MFA (security-mfa and local profiles)
 
 [source,bash]
 ----
 cd mfa
-./gradlew bootRun \
-  -Dspring.profiles.active=security-mfa \
-  -Dmfe-adapter.oidc-provider.issuer-uri=http://localhost:8082/realms/mfa \
-  -Dmfe-adapter.authorization-service.base-url=http://localhost:8083 \
-  -Dmfe-adapter.microservice.base-url=http://localhost:8081
+SPRING_PROFILES_ACTIVE=security-mfa,local ./gradlew bootRun
 ----
 
 The MFA starts on `http://localhost:8080`.
+
+NOTE: This run has no API gateway: the MFE calls the MFA directly, and the `local` profile switches gateway trust off.
+Nobody checks the API key, so the Relationships tab shows no `403`.
+Use Docker Compose to see the whole trust chain.
 
 === 4. Start the MFE (dev server)
 
@@ -144,7 +149,7 @@ cd examples/mfa-example-security
 docker compose up --build
 ----
 
-This builds and starts all five services in dependency order:
+This builds and starts all services in dependency order:
 
 [cols="1,1,2", options="header"]
 |===
@@ -152,7 +157,9 @@ This builds and starts all five services in dependency order:
 |`ms`             |8081          |Family Ties microservice (H2 in-memory)
 |`wiremock-idp`   |8082          |WireMock OIDC IdP (Keycloak-style `/realms/mfa` paths)
 |`wiremock-authz` |8083          |WireMock Authorization Service (token swap)
-|`mfa`            |8080          |MFA proxy (security-mfa profile)
+|`certs`          |—             |Creates the certificates for mutual TLS, then exits
+|`mfa`            |—             |MFA proxy (security-mfa and mtls profiles), reachable only for the gateway
+|`gateway`        |8080          |API gateway (Spring Cloud Gateway)
 |`mfe`            |4200          |Angular SPA served by `ng serve` (Angular dev server)
 |===
 
@@ -168,7 +175,7 @@ docker compose down -v
 === Running offline (pre-built artifacts)
 
 Use `docker-compose.prebuilt.yml` when Docker cannot reach external registries or package repositories during the build (e.g., behind a corporate firewall).
-Pre-build the `ms` and `mfa` jars locally, then Docker copies the jars instead of running Gradle.
+Pre-build the `ms`, `mfa` and `gateway` jars locally, then Docker copies the jars instead of running Gradle.
 
 [source,bash]
 ----
@@ -178,7 +185,10 @@ cd examples/mfa-example-security
 (cd ../../family-ties && ./gradlew :app:bootJar -x test --no-daemon)
 
 # Build mfa
-cd mfa && ./gradlew bootJar -x test --no-daemon       && cd ..
+(cd mfa && ./gradlew bootJar -x test --no-daemon)
+
+# Build gateway
+(cd gateway && ./gradlew bootJar -x test --no-daemon)
 
 # Start the stack using pre-built jars
 docker compose -f docker-compose.prebuilt.yml up --build
@@ -200,6 +210,23 @@ See `family-ties/README.md`.
 ----
 cd mfa
 ./gradlew check
+----
+
+=== API gateway (100 % JaCoCo line coverage)
+
+[source,bash]
+----
+cd gateway
+./gradlew check
+----
+
+=== Trust chain (end to end)
+
+`smoke-test.sh` starts the example with Docker Compose, checks that only the gateway reaches the MFA, and stops it again.
+
+[source,bash]
+----
+./smoke-test.sh
 ----
 
 === MFE (Angular unit tests)
@@ -235,14 +262,30 @@ The `AuthenticationApplicationService` manages the session lifecycle:
 The `AuthorizationServiceAdapter` calls `POST /authz/token/swap` with the user token and receives an inner token enriched with RBAC/ABAC claims.
 With token relay on, the inner token is forwarded as a Bearer token in the `Authorization` header to the microservice.
 
-=== 4. API-Key Validation
+=== 4. API Key and Gateway Trust
 
-With gateway trust on (`mfe-adapter.security.gateway-trust.enabled=true`), the framework's default `HeaderGatewayTrustVerifier` checks for the presence and value of the `X-API-Key-Validated: true` header on every inbound request.
-The MFE's `apiKeyInterceptor` adds this header (and `X-API-Key-Scope: READ_WRITE`) to every `HttpClient` request, simulating what an API gateway would inject.
-The login endpoints (`/auth/**`) are exempt, because the browser reaches them through redirects, which carry no such header.
+The trust chain has two links: the gateway checks the MFE, and the MFA checks the gateway.
+
+. The MFE's `apiKeyInterceptor` sends the API key from `environment.ts` in `X-API-Key` with every `HttpClient` request.
+. The gateway looks the key up in `gateway.api-keys`.
+  A missing or unknown key gets `403 Forbidden`.
+  For a known key the gateway removes `X-API-Key` and sets `X-API-Key-Validated: true` and `X-API-Key-Scope` with the key's scope; whatever a caller sends in those headers is dropped.
+. The gateway connects to the MFA with its client certificate.
+  The MFA's server refuses every connection without a certificate of the example's CA (`server.ssl.client-auth: need`).
+. With gateway trust on (`mfe-adapter.security.gateway-trust.enabled=true`), the framework's `X509GatewayTrustVerifier` accepts only the common name in `mfe-adapter.api-gateway.trusted-subjects`, and only then reads the two headers.
+. The framework lets a request through only when the scope allows its method: `WRITE` for anything but `GET`, `HEAD` and `OPTIONS`.
+
+The login endpoints (`/auth/**`) need no API key, because the browser reaches them through redirects, which can't carry one.
+
+NOTE: The API key is public: everybody can read it in the JavaScript the browser gets.
+It identifies the calling application, for example to limit or block it, and says nothing about the user.
+The session protects the data.
+
+The `certs` container creates a CA, the gateway's client certificate and the MFA's server certificate when the example starts, and keeps them as long as they are valid.
+Each service gets a Docker volume with only its own private key, and `docker compose down -v` removes them.
 
 The Relationships tab (`RelationshipsService`) deliberately uses the native `fetch()` API instead of `HttpClient`, which bypasses the `apiKeyInterceptor`.
-As a result, the MFA receives requests to `/v1/dutch/familyties/relationships/…` with no `X-API-Key-Validated` header and immediately returns `403 Forbidden`.
+As a result, the gateway receives requests to `/v1/dutch/familyties/relationships/…` without an API key and answers `403 Forbidden`; they never reach the MFA.
 Opening the Relaties tab fires this probe automatically so the forbidden response is visible without any manual form submission.
 
 === 5. Angular Route Guard
@@ -296,7 +339,15 @@ Field _values_ are not translated; only JSON key names are renamed.
 [source,text]
 ----
 mfa-example-security/
-├── docker-compose.yml                   # orchestrates MFE + MFA + MS + WireMock IdP + WireMock Authz
+├── docker-compose.yml                   # orchestrates MFE + gateway + MFA + MS + WireMock IdP + WireMock Authz
+├── smoke-test.sh                        # end-to-end check of the trust chain
+├── certs/
+│   └── create-certs.sh                  # creates the certificates for mutual TLS
+├── gateway/                             # API gateway (Spring Cloud Gateway)
+│   └── src/main/java/.../
+│       ├── ApiKeyFilter.java            # checks the API key, sets the gateway headers
+│       ├── GatewayProperties.java       # API keys with their scopes, address of the MFA
+│       └── GatewayRoutes.java           # what the gateway forwards
 ├── mfa/                                 # Micro-Frontend Adapter (security-mfa profile)
 │   ├── settings.gradle                  # includes ../../../mfe-adapter (composite build)
 │   └── src/main/java/.../
@@ -309,10 +360,10 @@ mfa-example-security/
 │           └── SecurityMfaProperties.java              # NEW: @ConfigurationProperties
 ├── mfe/                                 # Angular SPA
 │   ├── proxy.conf.json                  # dev-server proxy for local run (target: localhost:8080)
-│   ├── proxy.conf.docker.json           # dev-server proxy for Docker run (target: mfa:8080)
+│   ├── proxy.conf.docker.json           # dev-server proxy for Docker run (target: gateway:8080)
 │   └── src/app/
 │       ├── auth.guard.ts                # NEW: session-cookie guard (CanActivateFn)
-│       ├── api-key.interceptor.ts       # NEW: gateway header interceptor (HttpInterceptorFn)
+│       ├── api-key.interceptor.ts       # NEW: sends the MFE's API key (HttpInterceptorFn)
 │       └── app.config.ts               # updated: registers guard + interceptor
 ├── wiremock/
 │   ├── idp/mappings/                   # NEW: WireMock stubs for OIDC IdP
@@ -322,7 +373,7 @@ mfa-example-security/
 │   └── authz/mappings/
 │       └── token-swap.json             # NEW: POST /authz/token/swap
 └── openapi/
-    ├── mfa-api.yaml                    # updated: session cookie, /auth endpoints, API-key headers
+    ├── mfa-api.yaml                    # updated: session cookie, /auth endpoints, gateway headers
     ├── ms-api.yaml                     # the microservice's API
     └── components/                     # Dutch-named and shared schemas
 ----
@@ -345,15 +396,15 @@ Under `spring.profiles.active=security-mfa`:
 |`AuthenticationApplicationService` |`login.enabled=true`
 |`AuthorizationServiceAdapter`      |`token-exchange.enabled=true`
 |`BearerTokenRelay`                 |`token-relay.enabled=true`
-|`GatewayTrustFilter`, `HeaderGatewayTrustVerifier` |`gateway-trust.enabled=true`
+|`GatewayTrustFilter`, `X509GatewayTrustVerifier` |`gateway-trust.enabled=true`
 |===
 
 .Disabled (not on classpath in this example)
-* mTLS (`mfe-adapter.security.mtls.enabled=false`) — plain HTTP to keep the topology simple
+* mTLS to the microservice (`mfe-adapter.security.mtls.enabled=false`) — plain HTTP to keep the topology simple; the gateway's connection to the MFA does use mutual TLS
 * Spring Security OAuth2 client auto-configuration — the MFA manages its own OIDC flow
 
 == Further Reading
 
 * link:../../mfe-adapter/docs/micro-frontend-adapter.adoc[MFE Adapter Architecture Guide] — the canonical reference for the MFA framework.
-* link:../../mfe-adapter/docs/examples/mfa-example-security.md[Implementation Instructions] — the original specification for this example, including design decisions and implementation notes.
+* link:../../mfe-adapter/docs/examples/mfa-example-security.md[Implementation Instructions] — the original specification for this example, including design decisions and implementation notes; it predates the API gateway.
 * link:../mfa-example-route-mapping/README.adoc[Route-Mapping MFA Example] — the immediate predecessor from which this example is derived.

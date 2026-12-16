@@ -31,7 +31,7 @@ import java.util.Optional;
  * is verified like any other.
  *
  * @see GatewayTrustVerifier
- * @see HeaderGatewayTrustVerifier
+ * @see X509GatewayTrustVerifier
  */
 @Order(1)
 public class GatewayTrustFilter extends OncePerRequestFilter {

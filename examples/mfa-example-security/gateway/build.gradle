@@ -1,0 +1,68 @@
+plugins {
+    id 'org.springframework.boot' version '4.2.0'
+    id 'java'
+    id 'jacoco'
+}
+
+group = 'com.arc_e_tect.examples.gateway'
+version = '1.0.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // BOMs – Spring Boot, and the Spring Cloud release train that targets it
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+    implementation platform('org.springframework.cloud:spring-cloud-dependencies:2026.0.0')
+
+    // The API gateway in front of the MFA: Spring Cloud Gateway on the servlet stack
+    implementation 'org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+    // Testing
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // A real HTTP server standing in for the MFA behind the gateway
+    testImplementation 'org.wiremock:wiremock-standalone:4.0.0-beta.44'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(Test) {
+    useJUnitPlatform()
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn(tasks.named('test'))
+    // Only the main class is excluded
+    classDirectories.setFrom(
+        fileTree(layout.buildDirectory.dir('classes/java/main')) {
+            exclude '**/GatewayApplication.class'
+        }
+    )
+    sourceDirectories.setFrom(layout.projectDirectory.dir('src/main/java'))
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+        }
+    }
+}
+
+tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) }
