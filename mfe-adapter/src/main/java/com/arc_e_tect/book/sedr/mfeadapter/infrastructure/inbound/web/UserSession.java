@@ -8,6 +8,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.session.Session;
 
 import java.util.List;
 import java.util.Optional;
@@ -51,6 +52,14 @@ public final class UserSession {
     public static Optional<UserToken> userToken(HttpServletRequest request) {
         return Optional.ofNullable(request.getSession(false))
                 .map(session -> (UserToken) session.getAttribute(USER_TOKEN));
+    }
+
+    static Optional<UserToken> userToken(Session session) {
+        return Optional.ofNullable(session.getAttribute(USER_TOKEN));
+    }
+
+    static void replaceUserToken(Session session, UserToken userToken) {
+        session.setAttribute(USER_TOKEN, userToken);
     }
 
     /**

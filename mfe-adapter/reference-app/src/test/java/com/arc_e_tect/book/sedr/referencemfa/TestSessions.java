@@ -42,7 +42,11 @@ final class TestSessions {
 
     /** Starts a session for user {@code jdoe} and returns its cookie. */
     static Cookie startSession(WebApplicationContext context) throws Exception {
-        UserToken token = new UserToken("user-token", Instant.now().plusSeconds(600), "jdoe");
+        return startSession(context, new UserToken("user-token", Instant.now().plusSeconds(600), "jdoe"));
+    }
+
+    /** Starts a session with this user token and returns its cookie. */
+    static Cookie startSession(WebApplicationContext context, UserToken token) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         sessionFilter(context).doFilter(new MockHttpServletRequest(), response, (req, res) ->
                 UserSession.start((HttpServletRequest) req, (HttpServletResponse) res, token));

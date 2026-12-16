@@ -37,7 +37,7 @@ MFE -> AG : GET /auth/callback?code&state
 AG -> MFA : GET /auth/callback?code&state
 MFA -> MFA : does the state belong to this\nbrowser's login? (no: 401)
 MFA -> IdP : POST {token_endpoint}\n[grant_type=authorization_code, code,\nredirect_uri, code_verifier, client credentials]
-IdP --> MFA : { access_token, id_token, expires_in }
+IdP --> MFA : { access_token, id_token, expires_in,\nrefresh_token (optional) }
 MFA -> IdP : GET {jwks_uri}
 IdP --> MFA : signing keys
 MFA -> MFA : validate the ID token: signature, issuer,\naudience, expiry, nonce (not valid: 401)

@@ -150,18 +150,19 @@ It defines domain models (pure Java records and value objects) and port interfac
 The domain layer must not depend on any infrastructure framework.
 
 .Domain models
-* `UserToken` — wraps the raw OIDC `access_token` with its expiry and subject; kept in the user's session.
+* `UserToken` — wraps the raw OIDC `access_token` with its expiry, its subject and its refresh token; kept in the user's session.
 * `InnerToken` — the Authorization Service-issued inner token carrying RBAC/ABAC claims.
 * `ProxiedRequest` / `ProxiedResponse` — transport-agnostic wrappers for HTTP request/response data forwarded to the MS.
 * `ValidationResult` — carries the outcome of SPI-based request validation.
 
 .Inbound ports (use cases)
 * `HandleRequestUseCase` — entry point for every proxied API call from the MFE.
-* `LogoutUserUseCase` — revokes the user token at logout.
+* `LogoutUserUseCase` — revokes the user token and its refresh token at logout.
 
 .Outbound ports
 * `InnerTokenServicePort` — delegate inner-token acquisition to the Authorization Service.
-* `TokenRevocationPort` — revoke a user token at the OIDC Provider.
+* `UserTokenRefreshPort` — get a new user token from the OIDC Provider with the refresh token.
+* `TokenRevocationPort` — revoke a user token and its refresh token at the OIDC Provider.
 * `MicroserviceClientPort` — forward HTTP requests to the target MS.
 
 ==== SPI (Extension Points)
@@ -192,7 +193,7 @@ It contains no domain model logic and no framework code.
 
 .Application services
 * `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: inner-token swap → SPI validation → SPI request transformation → MS forwarding → SPI response transformation.
-* `LogoutApplicationService` — revokes the user token at logout.
+* `LogoutApplicationService` — revokes the user token and its refresh token at logout; a revocation that fails is logged and doesn't stop the logout.
 
 ==== Infrastructure Layer
 
@@ -204,11 +205,13 @@ It adapts the domain ports to concrete technologies.
 * `OidcLogin` adds the login to the security filter chain: Spring Security's OAuth 2.0 client at `/auth/login` and `/auth/callback`, the check of the page after the login, and the start of the user's session; see <<_login>>.
 * `SessionController` answers `GET /auth/session`, with which the MFE checks whether the user has a valid session.
 * `UserSession` starts, reads and ends the user's session, an `HttpSession` that Spring Session keeps in its store.
+* `ValidUserToken` gives the proxy controller the session's user token, refreshed when it expires; see <<_token_lifecycle>>.
 * `MfeAdapterExceptionHandler` answers the failures of those controllers with RFC 9457 problem details; see <<_error_propagation>>.
 * `GatewayTrustFilter` lets a request through only when the `GatewayTrustVerifier` trusts it; `X509GatewayTrustVerifier` is the default, which checks the AG's TLS client certificate and then the headers of the API-key handshake.
 
 .Outbound adapters
 * `MicroserviceRestClientAdapter` implements `MicroserviceClientPort` using a mTLS-capable `WebClient`; a `TokenRelay` adds the inner token to the forwarded request.
+* `OidcTokenRefreshAdapter` implements `UserTokenRefreshPort` with Spring Security's OAuth 2.0 client.
 * `OidcTokenRevocationAdapter` implements `TokenRevocationPort` with the revocation endpoint of the OIDC Provider's discovery document.
 * `AuthorizationServiceAdapter` implements `InnerTokenServicePort` by calling the Authorization Service token-swap endpoint.
 
@@ -291,7 +294,7 @@ The MFA therefore starts while the provider is down, and users with a session ke
 
 === Session Management
 
-After a successful login, the MFE Adapter starts a session that holds the OIDC user token and Spring Security's context.
+After a successful login, the MFE Adapter starts a session that holds the OIDC user token, its refresh token and Spring Security's context.
 Spring Session keeps the session in a relational database (H2 by default) and issues a random, opaque session identifier to the MFE in a cookie.
 The cookie never carries the actual token, which remains server-side only.
 A login always starts a new session and deletes the one the browser already had, so an identifier planted before the login is worth nothing after it (session fixation).
@@ -320,6 +323,25 @@ The authorization rules then require that user for every request except `/actuat
 A request without a valid session gets HTTP 401 with problem details.
 Because the MFE can't see the cookie, it asks `GET /auth/session`, which answers 200 with an empty body, or 401.
 With sessions off, the MFA reads and starts no session, and proxies every request without a user.
+
+[[_token_lifecycle]]
+=== User Token Lifecycle
+
+The OIDC user token expires within minutes at most providers, the session after hours.
+With token exchange on, the MFE Adapter therefore refreshes the user token with its refresh token (RFC 6749, section 6), from one minute before it expires.
+
+* The session ends, and the request gets HTTP 401, when the token has expired and can't be refreshed: the OIDC Provider refuses the refresh token, or never gave one.
+  A user who is blocked at the OIDC Provider is thus out of the MFA when the current token expires.
+* The session is kept while the OIDC Provider fails; a request that finds the token expired gets 502 or 503.
+* A refresh token may be valid only once.
+  Requests of one session that arrive together at one replica wait for one refresh, and the new tokens go straight to the session store.
+  When two replicas refresh at the same moment, the one that is refused looks in the store for the tokens of the other.
+
+A logout revokes the refresh token first and then the access token, and always ends the session.
+When the OIDC Provider can't revoke them, the MFA logs a warning: keeping the session open would leave the user logged in, which is worse than tokens that live on at the provider until they expire.
+
+The session holds only the tokens.
+The client's secret stays in the configuration and never reaches the session store.
 
 === Inner Token
 

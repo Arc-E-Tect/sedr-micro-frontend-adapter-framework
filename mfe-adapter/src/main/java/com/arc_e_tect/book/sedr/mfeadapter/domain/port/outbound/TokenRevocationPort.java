@@ -8,7 +8,8 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 public interface TokenRevocationPort {
 
     /**
-     * Revokes the token, when the provider supports that.
+     * Revokes the token, and its refresh token if there is one, when the provider
+     * supports that.
      *
      * @param userToken the token to revoke
      */

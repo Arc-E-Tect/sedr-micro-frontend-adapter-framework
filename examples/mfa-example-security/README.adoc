@@ -14,7 +14,8 @@ The route-rewriting and field-name-translation behaviours are preserved unchange
 The additions are:
 
 . Login at Keycloak with Spring Security's OAuth 2.0 client, at `GET /auth/login` and `GET /auth/callback`.
-. Logout with `POST /auth/logout`, which revokes the user token at Keycloak.
+. Logout with `POST /auth/logout`, which revokes the user's tokens at Keycloak.
+. A refresh of the user token at Keycloak when it expires, so a user stays logged in as long as the session lasts.
 . Sessions with Spring Session, in a cookie that JavaScript can't read, and `GET /auth/session`, which tells the MFE whether there is one.
 . Protection against cross-site request forgery: every write, the logout included, needs the CSRF token from the cookie `__Host-XSRF-TOKEN`.
 . An `AuthorizationServiceAdapter` that swaps the user token for an inner token enriched with RBAC/ABAC claims.
@@ -285,7 +286,8 @@ The framework uses Spring Security's OAuth 2.0 client; the example only configur
 * Every login has its own `state`, nonce and PKCE challenge, and Keycloak refuses a login without PKCE.
 * The MFA validates the ID token: signature, issuer, audience, expiry and nonce.
 * A login returns only to the MFE's own pages (`mfe-adapter.login.allowed-redirect-uris`).
-* At logout the MFA revokes the access token at Keycloak.
+* Keycloak's access token expires after five minutes; the MFA then gets a new one with the refresh token.
+* At logout the MFA revokes the refresh token and the access token at Keycloak.
 
 Keycloak imports the realm from `keycloak/mfa-realm.json`: the MFA's client and the demo user `jan`.
 Their secrets are in the environment variables `SECURITY_MFA_CLIENT_SECRET` and `SECURITY_MFA_USER_PASSWORD`, never in a file.
@@ -299,9 +301,10 @@ With a real host name for the identity provider it isn't needed.
 
 Spring Session keeps the sessions, in the MFA's in-memory H2 database:
 
-* On callback: the MFA starts a new session that holds the user token, and deletes the one the browser already had.
+* On callback: the MFA starts a new session that holds the user token and the refresh token, and deletes the one the browser already had.
 * On every other request: Spring Security reads the user from the session; without a valid session the answer is `401`.
-* On logout: the MFA revokes the token at Keycloak, deletes the session and expires the cookie.
+* When the user token has expired and Keycloak refuses the refresh token: the MFA ends the session, and the answer is `401`.
+* On logout: the MFA revokes the tokens at Keycloak, deletes the session and expires the cookie, also when Keycloak can't revoke them.
 * `GET /auth/session` answers `200` or `401`, without any data about the user.
 
 === 3. CSRF Protection
@@ -449,8 +452,8 @@ Under `spring.profiles.active=security-mfa`:
 |Bean / Class                       |Switch (`mfe-adapter.security.…`)
 |Spring Session, `SessionController`, `CsrfTokenRepository` |`session.enabled=true`
 |`OidcLogin` (Spring Security's OAuth 2.0 client) |`login.enabled=true`
-|`AuthenticationController`, `LogoutApplicationService`, `OidcTokenRevocationAdapter` |`login.enabled=true`
-|`AuthorizationServiceAdapter`      |`token-exchange.enabled=true`
+|`AuthenticationController`, `LogoutApplicationService`, `OidcTokenRevocationAdapter`, `OidcTokenRefreshAdapter` |`login.enabled=true`
+|`AuthorizationServiceAdapter`, `ValidUserToken` |`token-exchange.enabled=true`
 |`BearerTokenRelay`                 |`token-relay.enabled=true`
 |`GatewayTrustFilter`, `X509GatewayTrustVerifier` |`gateway-trust.enabled=true`
 |===

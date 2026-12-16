@@ -17,7 +17,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Revokes a user token (RFC 7009) at the {@code revocation_endpoint} of the OIDC
+ * Revokes a user token, and its refresh token if there is one (RFC 7009), at the {@code revocation_endpoint} of the OIDC
  * Provider's discovery document, as the client that the user logged in with.
  *
  * <p>The endpoint is optional: without one the token stays valid until it expires.
@@ -47,19 +47,31 @@ public class OidcTokenRevocationAdapter implements TokenRevocationPort {
             log.debug("The OIDC provider has no revocation endpoint; the token stays valid until it expires");
             return;
         }
-        UpstreamCalls.call("OIDC provider", () -> request(endpoint.toString(), client, userToken)
-                .retrieve()
-                .toBodilessEntity()
-                .block());
+        try {
+            // First, because with it somebody could get new tokens
+            if (userToken.refreshToken() != null) {
+                revoke(endpoint.toString(), client, "refresh_token", userToken.refreshToken());
+            }
+        } finally {
+            revoke(endpoint.toString(), client, "access_token", userToken.tokenValue());
+        }
         log.debug("Token revoked for subject '{}'", userToken.subject());
     }
 
+    private void revoke(String endpoint, ClientRegistration client, String type, String token) {
+        UpstreamCalls.call("OIDC provider", () -> request(endpoint, client, type, token)
+                .retrieve()
+                .toBodilessEntity()
+                .block());
+    }
+
     // The client authenticates as it does at the token endpoint
-    private WebClient.RequestHeadersSpec<?> request(String endpoint, ClientRegistration client, UserToken userToken) {
+    private WebClient.RequestHeadersSpec<?> request(String endpoint, ClientRegistration client,
+                                                    String type, String token) {
         ClientAuthenticationMethod method = client.getClientAuthenticationMethod();
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
-        form.add("token", userToken.tokenValue());
-        form.add("token_type_hint", "access_token");
+        form.add("token", token);
+        form.add("token_type_hint", type);
 
         WebClient.RequestBodySpec request = webClient.post().uri(endpoint);
         if (ClientAuthenticationMethod.CLIENT_SECRET_BASIC.equals(method)) {

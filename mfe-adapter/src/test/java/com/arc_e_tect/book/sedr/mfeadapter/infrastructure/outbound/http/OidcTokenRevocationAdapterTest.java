@@ -17,6 +17,7 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -28,6 +29,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -41,6 +43,8 @@ class OidcTokenRevocationAdapterTest {
     private static final String CREDENTIAL = "a-credential";
     private static final UserToken USER_TOKEN =
             new UserToken("user-token", Instant.now().plusSeconds(300), "jdoe");
+    private static final UserToken WITH_REFRESH_TOKEN =
+            new UserToken("user-token", Instant.now().plusSeconds(300), "jdoe", "a-refresh-token");
 
     private final WireMockServer provider = new WireMockServer(wireMockConfig().dynamicPort());
 
@@ -93,6 +97,36 @@ class OidcTokenRevocationAdapterTest {
                 .withHeader("Authorization", absent())
                 .withFormParam("client_id", equalTo(CLIENT))
                 .withFormParam("client_secret", absent()));
+    }
+
+    @Test
+    @DisplayName("revokes the refresh token too, and first: with it, somebody could get new tokens")
+    void refreshToken() {
+        provider.stubFor(post(REVOKE).willReturn(ok()));
+
+        adapter(ClientAuthenticationMethod.CLIENT_SECRET_BASIC).revoke(WITH_REFRESH_TOKEN);
+
+        assertThat(revokedTokens()).containsExactly("refresh_token a-refresh-token", "access_token user-token");
+    }
+
+    @Test
+    @DisplayName("tries to revoke the access token when revoking the refresh token fails, and then raises that failure")
+    void refreshTokenFails() {
+        provider.stubFor(post(REVOKE).willReturn(ok()));
+        provider.stubFor(post(REVOKE).withFormParam("token_type_hint", equalTo("refresh_token"))
+                .willReturn(aResponse().withStatus(503)));
+        OidcTokenRevocationAdapter adapter = adapter(ClientAuthenticationMethod.CLIENT_SECRET_BASIC);
+
+        assertThatThrownBy(() -> adapter.revoke(WITH_REFRESH_TOKEN)).isInstanceOf(BadUpstreamResponseException.class);
+
+        assertThat(revokedTokens()).containsExactly("refresh_token a-refresh-token", "access_token user-token");
+    }
+
+    private List<String> revokedTokens() {
+        return provider.findAll(postRequestedFor(urlEqualTo(REVOKE))).stream()
+                .map(request -> request.formParameter("token_type_hint").firstValue()
+                        + " " + request.formParameter("token").firstValue())
+                .toList();
     }
 
     @Test

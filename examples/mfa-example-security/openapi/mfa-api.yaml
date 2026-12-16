@@ -14,7 +14,7 @@ info:
       The MFE sends its API key to the gateway in `X-API-Key`; the gateway checks it and replaces it with the headers `X-API-Key-Validated: true` and `X-API-Key-Scope`.
       Without them, or with a scope that doesn't allow the HTTP method, the answer is `403`.
     * **Session**: every proxied request carries the `__Host-mfa-session` cookie of a valid MFA session.
-      Without it the MFA answers `401`.
+      Without it the MFA answers `401`, and so it does when the user's token has expired and the OIDC provider doesn't refresh it; the session has then ended.
       The MFE gets a session by sending the browser to `GET /auth/login`, which starts the authorization-code flow of OpenID Connect at the OIDC provider; `GET /auth/callback` creates the session and sets the cookie, and `POST /auth/logout` ends it.
       The cookie is `HttpOnly`, so the MFE asks `GET /auth/session` whether the user has a session.
 
@@ -111,13 +111,13 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '502':
-          description: The Authorization Service answered with an error or an unusable body (answered by the MFA)
+          description: The Authorization Service, or the OIDC provider when the user token has to be refreshed, answered with an error or an unusable body (answered by the MFA)
           content:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
-          description: The microservice or the Authorization Service cannot be reached (answered by the MFA)
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -188,13 +188,13 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '502':
-          description: The Authorization Service answered with an error or an unusable body (answered by the MFA)
+          description: The Authorization Service, or the OIDC provider when the user token has to be refreshed, answered with an error or an unusable body (answered by the MFA)
           content:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
-          description: The microservice or the Authorization Service cannot be reached (answered by the MFA)
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -248,13 +248,13 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '502':
-          description: The Authorization Service answered with an error or an unusable body (answered by the MFA)
+          description: The Authorization Service, or the OIDC provider when the user token has to be refreshed, answered with an error or an unusable body (answered by the MFA)
           content:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
-          description: The microservice or the Authorization Service cannot be reached (answered by the MFA)
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -320,13 +320,13 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '502':
-          description: The Authorization Service answered with an error or an unusable body (answered by the MFA)
+          description: The Authorization Service, or the OIDC provider when the user token has to be refreshed, answered with an error or an unusable body (answered by the MFA)
           content:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
-          description: The microservice or the Authorization Service cannot be reached (answered by the MFA)
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -389,13 +389,13 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '502':
-          description: The Authorization Service answered with an error or an unusable body (answered by the MFA)
+          description: The Authorization Service, or the OIDC provider when the user token has to be refreshed, answered with an error or an unusable body (answered by the MFA)
           content:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
-          description: The microservice or the Authorization Service cannot be reached (answered by the MFA)
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -532,7 +532,8 @@ paths:
       operationId: logout
       summary: End the MFA session
       description: |
-        Revokes the session's user token at the OIDC provider, deletes the session, and expires the `__Host-mfa-session` cookie.
+        Revokes the session's tokens at the OIDC provider, deletes the session, and expires the `__Host-mfa-session` cookie.
+        The session also ends when the OIDC provider can't revoke the tokens.
         Without a session there is nothing to end, and the answer is the same.
       security: []
       parameters:
@@ -560,18 +561,6 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
         '500':
           description: An unexpected failure inside the MFA (answered by the MFA)
-          content:
-            application/problem+json:
-              schema:
-                $ref: './components/shared/ProblemDetail.yaml'
-        '502':
-          description: The OIDC provider answered the token revocation with an error (answered by the MFA); the session is kept
-          content:
-            application/problem+json:
-              schema:
-                $ref: './components/shared/ProblemDetail.yaml'
-        '503':
-          description: The OIDC provider cannot be reached for the token revocation (answered by the MFA); the session is kept
           content:
             application/problem+json:
               schema:

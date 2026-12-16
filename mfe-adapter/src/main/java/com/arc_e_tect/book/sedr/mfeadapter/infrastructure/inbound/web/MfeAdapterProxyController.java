@@ -2,6 +2,7 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
@@ -23,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * Catch-all controller that proxies every inbound HTTP request to the
@@ -50,10 +52,24 @@ public class MfeAdapterProxyController {
 
     private final HandleRequestUseCase handleRequestUseCase;
     private final VersionExtractionStrategy versionExtractionStrategy;
+    private final Function<HttpServletRequest, Optional<UserToken>> userToken;
 
+    /** A proxy that passes on the user token as it is in the session. */
     public MfeAdapterProxyController(HandleRequestUseCase handleRequestUseCase,
                                Optional<VersionExtractionStrategy> versionExtractionStrategy) {
+        this(handleRequestUseCase, versionExtractionStrategy, UserSession::userToken);
+    }
+
+    /**
+     * @param handleRequestUseCase      the request pipeline
+     * @param versionExtractionStrategy reads the API version; empty for none
+     * @param userToken                 finds the user token of a request, such as {@link ValidUserToken#of}
+     */
+    public MfeAdapterProxyController(HandleRequestUseCase handleRequestUseCase,
+                               Optional<VersionExtractionStrategy> versionExtractionStrategy,
+                               Function<HttpServletRequest, Optional<UserToken>> userToken) {
         this.handleRequestUseCase = handleRequestUseCase;
+        this.userToken = userToken;
         this.versionExtractionStrategy = versionExtractionStrategy.orElse(null);
         if (this.versionExtractionStrategy == null) {
             log.info("No VersionExtractionStrategy bean configured – version extraction is disabled");
@@ -96,7 +112,7 @@ public class MfeAdapterProxyController {
         log.debug("Proxying {} {}", request.getMethod(), request.getPath());
 
         ProxiedResponse response = handleRequestUseCase.handle(
-                request, UserSession.userToken(httpRequest).orElse(null));
+                request, userToken.apply(httpRequest).orElse(null));
 
         HttpHeaders responseHeaders = new HttpHeaders();
         response.getHeaders().forEach(responseHeaders::addAll);
