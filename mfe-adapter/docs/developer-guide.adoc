@@ -167,6 +167,8 @@ When a request arrives from the MFE the following steps occur in order:
   With sessions off, the MFA proxies every request without a user.
   `/actuator/health` and `/actuator/info` never need a session, and neither does `/auth/**` when login is on.
   See <<_sessions>>.
+  With sessions on, a `POST`, `PUT`, `PATCH` or `DELETE` also needs the CSRF token, or gets HTTP 403; that is checked before everything else.
+  See <<_csrf_protection>>.
 . *User token* — The proxy controller passes the user token in the session to the pipeline, next to the request.
   The request itself carries no cookies: the session cookie is a credential of the MFA, so validators, transformers and the microservice never see it.
 . *Inner token exchange* — With `mfe-adapter.security.token-exchange.enabled=true`, the user token is sent to the Authorization Service at `mfe-adapter.authorization-service.base-url` + `mfe-adapter.authorization-service.token-swap-path`.
@@ -433,10 +435,10 @@ Its defaults step aside for a bean of the same type that the MFA declares.
 |Spring Security's `ClientRegistrationRepository` and OAuth 2.0 login beans; `TokenRevocationPort`, `LogoutUserUseCase`
 
 |`session.enabled`
-|Sessions with Spring Session, by default in H2, a secure session cookie, and `GET /auth/session`; see <<_sessions>>.
+|Sessions with Spring Session, by default in H2, a secure session cookie, protection against CSRF, and `GET /auth/session`; see <<_sessions>> and <<_csrf_protection>>.
 Every proxied request needs a valid session, or gets `401`.
 |—
-|Spring Session's `SessionRepository`
+|Spring Session's `SessionRepository`, Spring Security's `CsrfTokenRepository`
 
 |`token-exchange.enabled`
 |The exchange of the session's user token for an inner token at the Authorization Service (`AuthorizationServiceAdapter`, `authorizationServiceWebClient`).
@@ -585,10 +587,12 @@ An MFA with a `SecurityFilterChain` of its own adds the framework's login to it:
 [source,java]
 ----
 @Bean
-SecurityFilterChain securityFilterChain(HttpSecurity http, OidcLogin oidcLogin) throws Exception {
+SecurityFilterChain securityFilterChain(HttpSecurity http, OidcLogin oidcLogin,
+                                        CsrfTokenRepository csrfTokens) throws Exception {
     http.authorizeHttpRequests(auth -> auth
-            .requestMatchers("/auth/**").permitAll()
-            .anyRequest().authenticated());
+                    .requestMatchers("/auth/**").permitAll()
+                    .anyRequest().authenticated())
+            .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens));
     oidcLogin.customize(http);
     return http.build();
 }
@@ -596,10 +600,12 @@ SecurityFilterChain securityFilterChain(HttpSecurity http, OidcLogin oidcLogin) 
 
 With such a chain, Spring Security redirects a request without a session to `/auth/login`.
 An MFE that expects `401`, as it gets from the framework's chain, needs an `authenticationEntryPoint` in `http.exceptionHandling(…)`.
+The `csrf` line gives the chain the CSRF protection of the framework's chain; see <<_csrf_protection>>.
 
 ==== Logout
 
 `POST /auth/logout` revokes the access token at the `revocation_endpoint` of the discovery document, and then ends the session.
+Like every write it needs the CSRF token, so another site can't log the user out; see <<_csrf_protection>>.
 A provider without that endpoint is skipped: the token stays valid until it expires.
 When the provider can't revoke the token, the session is kept and the answer is `502` or `503`.
 A `TokenRevocationPort` bean replaces the revocation, a `LogoutUserUseCase` bean the whole use case.
@@ -702,8 +708,65 @@ Declare a `SecurityFilterChain` of your own that permits them, and add the `Sess
 [source,java]
 ----
 http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.NEVER))
+    .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens))   // the CsrfTokenRepository bean
     .addFilterBefore(new SessionLifetimeFilter(Duration.ofHours(8)), SecurityContextHolderFilter.class);
 ----
+
+Renew the CSRF token at such a login too, as the framework's login does: `csrfTokens.saveToken(csrfTokens.generateToken(request), request, response)`.
+
+[[_csrf_protection]]
+=== CSRF Protection
+
+The browser sends the session cookie by itself, also with a request that another site makes it send: cross-site request forgery (CSRF).
+With sessions on, the framework therefore asks for a second proof that only the MFE can give.
+The MFA puts a random token in a cookie that the MFE's JavaScript can read, and the MFE repeats the token in a header of every write.
+Another site can't read the cookie, so it can't send the header.
+
+[cols="1,2"]
+|===
+|What |Value
+
+|Cookie
+|`__Host-XSRF-TOKEN`, or `XSRF-TOKEN` when the session cookie's settings don't allow the prefix
+
+|Header
+|`X-XSRF-TOKEN`, with the value of the cookie
+
+|Needed for
+|Every method but `GET`, `HEAD`, `OPTIONS` and `TRACE`, on every path, so for `POST /auth/logout` too
+
+|Without it
+|`403` with the detail `A valid CSRF token is required`
+|===
+
+There is no switch: the protection is on when sessions are on.
+Without sessions there is no cookie to abuse, so the MFA sends no token and asks for none.
+
+The token cookie has the `Secure`, `SameSite`, path and domain settings of the session cookie (`server.servlet.session.cookie.*`), but is not `HttpOnly`.
+The `__Host-` prefix matters here: without it, an attacker who controls another subdomain of your domain can plant a token in the browser.
+
+==== What the MFE Must Do
+
+Angular's `HttpClient` repeats the token by itself once it knows the cookie's name:
+
+[source,typescript]
+----
+provideHttpClient(withXsrfConfiguration({ cookieName: '__Host-XSRF-TOKEN' }))
+----
+
+It does so only for writes to the MFE's own origin, so use relative URLs, such as `/v1/familyties`.
+
+Code that doesn't use `HttpClient`, for example `fetch()`, adds the header itself.
+In Angular, `inject(HttpXsrfTokenExtractor).getToken()` gives the token.
+
+The MFE gets the token with the MFA's answer to its first request, whatever the status, for example that of `GET /auth/session`.
+The MFA renews it at login, so read the cookie for every write and don't keep the value.
+The check comes before the one for a session: a write without a token gets `403`, one with a token but without a session `401`.
+
+==== Keeping the Token Elsewhere
+
+A `CsrfTokenRepository` bean of the MFA replaces the cookie and the names.
+The framework passes neither the cookie nor the `X-XSRF-TOKEN` header on to the microservice; a header with another name is passed on like any other.
 
 [[_plugging_in_an_alternative]]
 === Plugging In an Alternative

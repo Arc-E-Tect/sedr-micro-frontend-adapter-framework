@@ -39,6 +39,7 @@ import static org.mockito.BDDMockito.then;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -179,7 +180,7 @@ class SessionTest {
                     .andExpect(status().isUnauthorized())
                     .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                     .andExpect(jsonPath("$.detail").value("A valid session is required"))
-                    .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+                    .andExpect(cookie().doesNotExist(TestSessions.COOKIE_NAME));
 
             assertThat(storedSessions()).isZero();
         }
@@ -220,6 +221,18 @@ class SessionTest {
             mockMvc.perform(get(PATH).cookie(before)).andExpect(status().isUnauthorized());
             mockMvc.perform(get(PATH).cookie(after)).andExpect(status().isOk());
         }
+
+        @Test
+        @DisplayName("a CSRF token that was known before the login is replaced by a new one")
+        void csrfTokenIsReplaced() throws Exception {
+            Cookie before = new Cookie(TestSessions.CSRF_COOKIE_NAME, "known-before-the-login");
+
+            Cookie after = TestSessions.cookie(identityProvider.login(mockMvc, null, before),
+                    TestSessions.CSRF_COOKIE_NAME);
+
+            assertThat(after).isNotNull();
+            assertThat(after.getValue()).isNotBlank().isNotEqualTo(before.getValue());
+        }
     }
 
     @Nested
@@ -231,7 +244,7 @@ class SessionTest {
         void atLogout() throws Exception {
             Cookie cookie = login().cookie();
 
-            mockMvc.perform(post("/auth/logout").cookie(cookie))
+            mockMvc.perform(post("/auth/logout").cookie(cookie).with(TestSessions.csrfToken()))
                     .andExpect(status().isNoContent())
                     .andExpect(header().string(HttpHeaders.SET_COOKIE,
                             org.hamcrest.Matchers.allOf(
@@ -247,9 +260,22 @@ class SessionTest {
         }
 
         @Test
+        @DisplayName("not at a logout without a CSRF token: another site can't log the user out")
+        void notAtLogoutWithoutCsrfToken() throws Exception {
+            Cookie cookie = login().cookie();
+
+            mockMvc.perform(post("/auth/logout").cookie(cookie))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.detail").value("A valid CSRF token is required"));
+
+            assertThat(identityProvider.revocationRequests()).isEmpty();
+            mockMvc.perform(get(PATH).cookie(cookie)).andExpect(status().isOk());
+        }
+
+        @Test
         @DisplayName("logout without a session does nothing")
         void logoutWithoutSession() throws Exception {
-            mockMvc.perform(post("/auth/logout")).andExpect(status().isNoContent());
+            mockMvc.perform(post("/auth/logout").with(TestSessions.csrfToken())).andExpect(status().isNoContent());
 
             assertThat(identityProvider.revocationRequests()).isEmpty();
             assertThat(storedSessions()).isZero();
@@ -316,7 +342,8 @@ class SessionTest {
             assertThat(new String(Base64.getDecoder().decode(cookie.getValue()), StandardCharsets.UTF_8)).isEqualTo(id);
 
             mockMvc.perform(get(PATH).cookie(cookie)).andExpect(status().isOk());
-            mockMvc.perform(post("/auth/logout").cookie(cookie)).andExpect(status().isNoContent());
+            mockMvc.perform(post("/auth/logout").cookie(cookie).with(TestSessions.csrfToken()))
+                    .andExpect(status().isNoContent());
             String body = mockMvc.perform(get(PATH).cookie(cookie))
                     .andExpect(status().isUnauthorized())
                     .andReturn().getResponse().getContentAsString();
@@ -337,9 +364,8 @@ class SessionTest {
     private Login login(String cookieName, Cookie... cookies) throws Exception {
         var response = identityProvider.login(mockMvc, null, cookies);
         assertThat(response.getStatus()).isEqualTo(302);
-        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).hasSize(1);
         assertThat(response.getCookie(cookieName)).isNotNull();
-        return new Login(response.getHeader(HttpHeaders.SET_COOKIE), response.getCookie(cookieName));
+        return new Login(TestSessions.setCookie(response, cookieName), response.getCookie(cookieName));
     }
 
     private static String[] attributes(String setCookie) {

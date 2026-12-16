@@ -15,7 +15,9 @@
 #   5. the MFE answers, and a user who signs in at the identity provider (Keycloak) gets
 #      a session and the page they asked for,
 #   6. a callback that belongs to no login is refused,
-#   7. a logout, which revokes the token at the identity provider, ends the session,
+#   7. the signed-in user can add a person, but only with the CSRF token,
+#   8. a logout, which needs the CSRF token too and revokes the token at the identity
+#      provider, ends the session,
 # and stops the example again, with its volumes and network.
 #
 # The demo user's password and the MFA's client secret come from SECURITY_MFA_USER_PASSWORD
@@ -45,6 +47,13 @@ check() {
 
 status_of() {
   curl -s -o /dev/null -w '%{http_code}' "$@" || true
+}
+
+# The status and, for an error, the detail of its problem details
+answer_of() {
+  curl -s -w '\n%{http_code}' "$@" \
+    | awk '{ if (match($0, /"detail":"[^"]*"/)) detail = " " substr($0, RSTART + 10, RLENGTH - 11); status = $0 }
+           END { print status detail }' || true
 }
 
 # Without the secrets Compose must stop and say which one is missing
@@ -97,7 +106,18 @@ check "the MFE can ask for the session: there is none" 401 "$(status_of "$MFE/au
 check "a callback that belongs to no login is refused" 401 "$(status_of "$MFE/auth/callback?code=stolen&state=guessed")"
 check "a login that asks for a page elsewhere is refused" 400 "$(status_of "$MFE/auth/login?redirect_uri=https://evil.example/")"
 
-check "a logout is accepted" 204 "$(status_of -X POST -b "$cookies" "$MFE/auth/logout")"
+# The token is in a cookie that JavaScript can read; the MFE repeats it in a header
+csrf_token=$(awk '$6 == "__Host-XSRF-TOKEN" { print $7 }' "$cookies")
+person='{"voornaam":"Smoke","achternaam":"Test"}'
+check "adding a person without the CSRF token is refused" "403 A valid CSRF token is required" "$(answer_of \
+  -b "$cookies" -H "X-API-Key: $API_KEY" --json "$person" "$MFE/v1/dutch/familyties")"
+check "adding a person with the CSRF token works" 201 "$(answer_of \
+  -b "$cookies" -H "X-API-Key: $API_KEY" -H "X-XSRF-TOKEN: $csrf_token" --json "$person" "$MFE/v1/dutch/familyties")"
+
+check "a logout without the CSRF token is refused" "403 A valid CSRF token is required" "$(answer_of \
+  -X POST -b "$cookies" "$MFE/auth/logout")"
+check "a logout with the CSRF token is accepted" 204 "$(answer_of \
+  -X POST -b "$cookies" -H "X-XSRF-TOKEN: $csrf_token" "$MFE/auth/logout")"
 check "after the logout there is no session, even with the old cookie" 401 "$(status_of -b "$cookies" "$MFE/auth/session")"
 
 if (( failures > 0 )); then

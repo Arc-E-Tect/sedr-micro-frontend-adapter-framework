@@ -28,9 +28,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -208,7 +210,7 @@ final class StubIdentityProvider {
     // -----------------------------------------------------------------
 
     /**
-     * The start of a login: where the MFA sends the browser, and the cookie that the browser keeps.
+     * The start of a login: where the MFA sends the browser, and the cookies that the browser keeps.
      *
      * @param location   the redirect to the provider
      * @param parameters the redirect's query parameters, decoded
@@ -234,9 +236,12 @@ final class StubIdentityProvider {
         MockHttpServletResponse response = mockMvc.perform(withCookies(request, cookies)).andReturn().getResponse();
         assertThat(response.getStatus()).as("status of /auth/login").isEqualTo(302);
         String location = response.getHeader(HttpHeaders.LOCATION);
-        Cookie[] kept = response.getCookies().length > 0 ? response.getCookies() : cookies;
+        // As a browser does: what the response sets replaces what it had, and the rest stays
+        Map<String, Cookie> kept = new LinkedHashMap<>();
+        Stream.of(cookies, response.getCookies()).flatMap(Stream::of)
+                .forEach(cookie -> kept.put(cookie.getName(), cookie));
         return new Start(location,
-                decoded(UriComponentsBuilder.fromUriString(location).build().getQueryParams()), kept);
+                decoded(UriComponentsBuilder.fromUriString(location).build().getQueryParams()), kept.values().toArray(Cookie[]::new));
     }
 
     /** Logs in as {@link #SUBJECT} and returns the MFA's answer to the callback. */

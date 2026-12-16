@@ -234,6 +234,7 @@ class MicroserviceRestClientAdapterTest {
         headers.put("Authorization", List.of("Bearer user-token"));
         headers.put("X-API-Key", List.of("key123"));
         headers.put("X-API-Key-Validated", List.of("true"));
+        headers.put("X-XSRF-TOKEN", List.of("csrf-token"));
         headers.put("Connection", List.of("keep-alive"));
         headers.put(null, List.of("a header without a name"));
         ProxiedRequest request = ProxiedRequest.builder()
@@ -246,7 +247,8 @@ class MicroserviceRestClientAdapterTest {
                 .withHeader("Cookie", absent())
                 .withHeader("Authorization", absent())
                 .withHeader("X-API-Key", absent())
-                .withHeader("X-API-Key-Validated", absent()));
+                .withHeader("X-API-Key-Validated", absent())
+                .withHeader("X-XSRF-TOKEN", absent()));
     }
 
     @Test

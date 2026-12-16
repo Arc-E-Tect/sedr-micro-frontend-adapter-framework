@@ -44,6 +44,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -461,7 +462,7 @@ class LoginTest {
             expectProblem(mockMvc.perform(get("/auth/login").queryParam("redirect_uri", page)),
                     400, "The redirect_uri is not allowed")
                     .andExpect(header().doesNotExist(HttpHeaders.LOCATION))
-                    .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
+                    .andExpect(cookie().doesNotExist(TestSessions.COOKIE_NAME));
         }
     }
 

@@ -23,6 +23,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -53,6 +55,12 @@ import java.util.List;
  * with RFC 9457 problem details ({@code application/problem+json}); one whose
  * scope doesn't allow its method gets {@code 403 Forbidden} in the same format.
  *
+ * <p>With sessions on, the chain also protects against cross-site request forgery (CSRF):
+ * every method but GET, HEAD, OPTIONS and TRACE needs the token from the
+ * {@link CsrfTokenRepository}, repeated in a header, on every path, so for the logout too.
+ * A request without it gets {@code 403 Forbidden}, before its session and scope are checked.
+ * With sessions off there is no cookie that another site could abuse, and no token.
+ *
  * <p>Imported by {@link MfeAdapterAutoConfiguration}.
  * The chain steps aside when the application defines its own
  * {@link SecurityFilterChain}.
@@ -65,13 +73,16 @@ public class SecurityConfiguration {
 
     private final ObjectProvider<GatewayTrustFilter> gatewayTrustFilter;
     private final ObjectProvider<OidcLogin> oidcLogin;
+    private final ObjectProvider<CsrfTokenRepository> csrfTokenRepository;
     private final MfeAdapterProperties mfeAdapterProperties;
 
     public SecurityConfiguration(ObjectProvider<GatewayTrustFilter> gatewayTrustFilter,
                                  ObjectProvider<OidcLogin> oidcLogin,
+                                 ObjectProvider<CsrfTokenRepository> csrfTokenRepository,
                                  MfeAdapterProperties mfeAdapterProperties) {
         this.gatewayTrustFilter = gatewayTrustFilter;
         this.oidcLogin = oidcLogin;
+        this.csrfTokenRepository = csrfTokenRepository;
         this.mfeAdapterProperties = mfeAdapterProperties;
     }
 
@@ -91,8 +102,14 @@ public class SecurityConfiguration {
                 // A rejected request gets 401 and is not replayed after the login.
                 .requestCache(cache -> cache.disable())
 
-                // CSRF is not applicable for a stateless API gateway layer.
-                .csrf(csrf -> csrf.disable())
+                // Only a request with a session cookie can be forged by another site
+                .csrf(csrf -> {
+                    if (sessionEnabled) {
+                        csrf.spa().csrfTokenRepository(csrfTokenRepository.getObject());
+                    } else {
+                        csrf.disable();
+                    }
+                })
 
                 // Authorisation rules
                 .authorizeHttpRequests(auth -> {
@@ -129,7 +146,14 @@ public class SecurityConfiguration {
                                 writeScopeDenied(request, response);
                             }
                         })
-                        .accessDeniedHandler((request, response, e) -> writeScopeDenied(request, response)));
+                        .accessDeniedHandler((request, response, e) -> {
+                            if (e instanceof CsrfException) {
+                                ProblemDetailWriter.write(request, response,
+                                        HttpStatus.FORBIDDEN, "A valid CSRF token is required");
+                            } else {
+                                writeScopeDenied(request, response);
+                            }
+                        }));
 
         // Gateway trust: reject requests that don't come through the API Gateway
         if (gatewayTrust != null) {
