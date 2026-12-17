@@ -3,11 +3,16 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 /**
@@ -26,12 +31,25 @@ public class OidcLogin implements Customizer<HttpSecurity> {
     private final ClientRegistrationRepository clientRegistrations;
     private final CsrfTokenRepository csrfTokens;
     private final PagesAfterLogin pages;
+    private final OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> codeExchange;
+    private final OAuth2UserService<OidcUserRequest, OidcUser> users;
 
+    /**
+     * @param clientRegistrations the login's registration
+     * @param csrfTokens          the CSRF tokens, of which a login gets a new one
+     * @param pages               the pages that a login may end on
+     * @param codeExchange        exchanges the code of a login for the user's tokens
+     * @param users               gets the user of a login
+     */
     public OidcLogin(ClientRegistrationRepository clientRegistrations, CsrfTokenRepository csrfTokens,
-                     PagesAfterLogin pages) {
+                     PagesAfterLogin pages,
+                     OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> codeExchange,
+                     OAuth2UserService<OidcUserRequest, OidcUser> users) {
         this.clientRegistrations = clientRegistrations;
         this.csrfTokens = csrfTokens;
         this.pages = pages;
+        this.codeExchange = codeExchange;
+        this.users = users;
     }
 
     @Override
@@ -48,6 +66,8 @@ public class OidcLogin implements Customizer<HttpSecurity> {
                 .loginProcessingUrl(CALLBACK_PATH)
                 .authorizationEndpoint(endpoint -> endpoint
                         .authorizationRequestResolver(new LoginRequestResolver(clientRegistrations, pages)))
+                .tokenEndpoint(endpoint -> endpoint.accessTokenResponseClient(codeExchange))
+                .userInfoEndpoint(endpoint -> endpoint.oidcUserService(users))
                 .successHandler(new LoginSuccessHandler(authorizedClients))
                 .failureHandler(failureHandler)
                 // The filter that starts a login doesn't get the failure handler from the line above

@@ -1,8 +1,10 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ProblemDetailWriter;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.UpstreamFailures;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -20,7 +22,7 @@ import java.util.stream.Stream;
 
 /**
  * Answers a login that fails with problem details: {@code 400} for a page that isn't
- * allowed, {@code 503} or {@code 502} when the OIDC Provider fails, and {@code 401} for
+ * allowed, {@code 504}, {@code 503} or {@code 502} when the OIDC Provider fails, and {@code 401} for
  * everything else.
  *
  * <p>The answer doesn't say which check a callback failed, nor repeat what the request
@@ -37,6 +39,10 @@ class LoginFailureHandler implements AuthenticationFailureHandler {
         if (has(failure, PageNotAllowedException.class)) {
             log.warn("Login rejected: the page after login is not allowed");
             ProblemDetailWriter.write(request, response, HttpStatus.BAD_REQUEST, "The redirect_uri is not allowed");
+        } else if (UpstreamFailures.isTimeout(failure)) {
+            log.warn("Login failed: the OIDC provider did not respond in time", failure);
+            ProblemDetailWriter.write(request, response, HttpStatus.GATEWAY_TIMEOUT,
+                    new UpstreamTimeoutException(OIDC_PROVIDER, failure).getMessage());
         } else if (has(failure, UpstreamUnavailableException.class) || has(failure, ResourceAccessException.class)) {
             log.warn("Login failed: the OIDC provider is unavailable", failure);
             ProblemDetailWriter.write(request, response, HttpStatus.SERVICE_UNAVAILABLE,

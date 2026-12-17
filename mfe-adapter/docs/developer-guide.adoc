@@ -589,7 +589,7 @@ Registrations with another grant type than `authorization_code`, the default, ar
 The `redirect-uri` can't contain `{baseUrl}`, because that follows the request's `Host` header.
 
 The provider's discovery document is fetched at the first login, so the MFA also starts while the provider is down.
-Until the provider answers, a login gets `503`; a wrong `issuer-uri` therefore shows at the first login, not at startup.
+Until the provider answers, a login gets `503`, or `504` when it doesn't respond in time; a wrong `issuer-uri` therefore shows at the first login, not at startup.
 
 With login _off_ and a client registration still configured, Spring Boot sets up the client itself and fetches the discovery document at startup.
 Remove the registration, or exclude Spring Boot's auto-configuration as the reference MFA does:
@@ -645,7 +645,7 @@ Like every write it needs the CSRF token, so another site can't log the user out
 A provider without that endpoint is skipped: the tokens stay valid until they expire.
 
 Nothing keeps a user from logging out.
-When the provider can't revoke the tokens, the session still ends and the answer is still `204`; the MFA logs a warning, and the tokens stay valid at the provider until they expire.
+When the provider can't revoke the tokens, or doesn't respond in time, the session still ends and the answer is still `204`; the MFA logs a warning, and the tokens stay valid at the provider until they expire.
 A `TokenRevocationPort` bean replaces the revocation, a `LogoutUserUseCase` bean the whole use case.
 
 ==== Moving From `mfe-adapter.oidc-provider`
@@ -778,8 +778,8 @@ A token that has expired, or will within a minute, is refreshed at the OIDC prov
 |the provider refuses the refresh token, or there is none
 |the token is used until it has expired; then the session ends and the request gets `401`, so the user logs in again
 
-|the provider can't be reached, or answers with an error
-|the token is used until it has expired; then the request gets `503` or `502`, and the session is kept
+|the provider can't be reached, doesn't respond in time, or answers with an error
+|the token is used until it has expired; then the request gets `503`, `504` or `502`, and the session is kept
 
 |the provider never said when it expires
 |the token is used as long as the session lasts
@@ -860,6 +860,9 @@ Its claims are in `InnerToken.claims()`, for a `TokenRelay` of your own for exam
 
 |the Authorization Service, or its `jwk-set-uri`, can't be reached
 |the request gets `503`
+
+|the Authorization Service, or its `jwk-set-uri`, doesn't respond in time
+|the request gets `504`
 |===
 
 The session is kept in every case.
@@ -1273,10 +1276,49 @@ The problem holds no internal details; the exception is logged.
 |`503`
 |`The microservice is unavailable`, or the same for the authorization service or the OIDC provider
 |A service behind the MFA cannot be reached at all: the connection is refused, the host is unknown, or the connection closes before an answer.
+
+|`504`
+|`The microservice did not respond in time`, or the same for the authorization service or the OIDC provider
+|A service behind the MFA didn't accept the connection or didn't send its answer before the timeout; see <<_timeouts>>.
+The service may have handled the request all the same, so an MFE shouldn't repeat a write without looking first.
 |===
 
 The handler applies only to the framework's own controllers (`MfeAdapterProxyController`, `AuthenticationController` and `SessionController`), so the error handling of the MFA's own controllers stays its own.
 To answer differently, declare a bean of type `MfeAdapterExceptionHandler`; the framework's default then steps aside.
+
+[[_timeouts]]
+== Timeouts
+
+A service that doesn't respond may not hold the MFA's threads, so every call that the MFA makes has a timeout.
+A call that takes too long gives the MFE a `504`; see <<_error_handling>>.
+
+By default a service has 2 seconds to accept a connection and 10 seconds to answer.
+Spring Boot's properties change that, for all services together or for one:
+
+[source,yaml]
+----
+spring:
+  http:
+    clients:                   # every service
+      connect-timeout: 1s
+      read-timeout: 5s
+    serviceclient:
+      microservice:            # only this service
+        read-timeout: 30s
+----
+
+The services are `microservice`, `authorization-service` and `oidc-provider`.
+A timeout that a service doesn't have under `serviceclient` is the one under `clients`, and otherwise the default.
+The framework uses only the timeouts from these properties.
+
+The read timeout is the longest wait for data, not for the whole answer: a service that keeps sending data may take longer.
+Choose it a little above the slowest normal answer, and below the timeout of the API Gateway in front of the MFA.
+
+Two calls to the OIDC Provider have Spring Security's own timeouts, 30 seconds to connect and 30 seconds to read, because it has no setting for them: the discovery document, and the keys that check the ID token.
+They are rare, because the MFA keeps what it gets.
+
+A `WebClient` bean of the MFA's own, which replaces one of the framework's, brings its own timeouts; see <<_replacing_other_defaults>>.
+So do beans for the login's code exchange, `OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest>`, and for the user, `OAuth2UserService<OidcUserRequest, OidcUser>`.
 
 == Configuration Reference
 
@@ -1341,6 +1383,15 @@ The following table lists every supported property.
 | `mfe-adapter.microservice.context-path`
 | `/api`
 | Context path prefix used by `PrefixStrippingRoutingStrategy`.
+
+| `spring.http.clients.connect-timeout`, `spring.http.serviceclient.<service>.connect-timeout`
+| `2s`
+| How long a service has to accept a connection, for every service or for one.
+  See <<_timeouts>>.
+
+| `spring.http.clients.read-timeout`, `spring.http.serviceclient.<service>.read-timeout`
+| `10s`
+| How long the MFA waits for data from a service, for every service or for one.
 
 | `mfe-adapter.versioning.version-header`
 | `X-API-Version`

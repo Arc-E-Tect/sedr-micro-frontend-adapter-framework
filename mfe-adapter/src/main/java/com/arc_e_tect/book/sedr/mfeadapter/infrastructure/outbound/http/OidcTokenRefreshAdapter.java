@@ -3,6 +3,7 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.MfeAdapterException;
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefreshPort;
@@ -10,7 +11,6 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.LoginC
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.UserTokens;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
 import org.springframework.security.oauth2.client.endpoint.OAuth2RefreshTokenGrantRequest;
-import org.springframework.security.oauth2.client.endpoint.RestClientRefreshTokenTokenResponseClient;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
@@ -32,11 +32,16 @@ public class OidcTokenRefreshAdapter implements UserTokenRefreshPort {
     private static final String OIDC_PROVIDER = "OIDC provider";
 
     private final ClientRegistrationRepository clientRegistrations;
-    private final OAuth2AccessTokenResponseClient<OAuth2RefreshTokenGrantRequest> tokenEndpoint =
-            new RestClientRefreshTokenTokenResponseClient();
+    private final OAuth2AccessTokenResponseClient<OAuth2RefreshTokenGrantRequest> tokenEndpoint;
 
-    public OidcTokenRefreshAdapter(ClientRegistrationRepository clientRegistrations) {
+    /**
+     * @param clientRegistrations the login's registration
+     * @param tokenEndpoint       Spring Security's client for the provider's token endpoint
+     */
+    public OidcTokenRefreshAdapter(ClientRegistrationRepository clientRegistrations,
+                                   OAuth2AccessTokenResponseClient<OAuth2RefreshTokenGrantRequest> tokenEndpoint) {
         this.clientRegistrations = clientRegistrations;
+        this.tokenEndpoint = tokenEndpoint;
     }
 
     @Override
@@ -57,6 +62,9 @@ public class OidcTokenRefreshAdapter implements UserTokenRefreshPort {
     private static MfeAdapterException failure(OAuth2AuthorizationException e) {
         if (OAuth2ErrorCodes.INVALID_GRANT.equals(e.getError().getErrorCode())) {
             return new AuthenticationException("The OIDC provider no longer accepts the refresh token", e);
+        }
+        if (UpstreamFailures.isTimeout(e)) {
+            return new UpstreamTimeoutException(OIDC_PROVIDER, e);
         }
         return e.getCause() instanceof ResourceAccessException
                 ? new UpstreamUnavailableException(OIDC_PROVIDER, e)

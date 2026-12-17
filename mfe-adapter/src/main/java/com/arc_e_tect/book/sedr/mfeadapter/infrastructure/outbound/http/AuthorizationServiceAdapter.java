@@ -1,7 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.MfeAdapterException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
@@ -9,7 +8,6 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServic
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.UserTokens;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.NestedExceptionUtils;
 import org.springframework.security.oauth2.client.endpoint.TokenExchangeGrantRequest;
 import org.springframework.security.oauth2.client.endpoint.WebClientReactiveTokenExchangeTokenResponseClient;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -27,7 +25,6 @@ import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientException;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -47,7 +44,7 @@ import java.util.stream.Stream;
  * {@link WebClient}, which has mTLS when that is on.
  *
  * <p>When the Authorization Service cannot be reached, the adapter raises an
- * {@link UpstreamUnavailableException}; when it answers with anything but a valid
+ * {@link UpstreamUnavailableException}, or its subclass for a timeout; when it answers with anything but a valid
  * inner token, a {@link BadUpstreamResponseException}.
  */
 public class AuthorizationServiceAdapter implements InnerTokenServicePort {
@@ -88,7 +85,7 @@ public class AuthorizationServiceAdapter implements InnerTokenServicePort {
                     Collections.unmodifiableMap(new LinkedHashMap<>(jwt.getClaims())), expiry(token, jwt));
         } catch (OAuth2AuthorizationException | JwtException | WebClientException | IllegalStateException e) {
             // The decoder raises an IllegalStateException when it can't get the keys
-            throw failure(e);
+            throw UpstreamFailures.of(AUTHORIZATION_SERVICE, e);
         }
     }
 
@@ -110,11 +107,5 @@ public class AuthorizationServiceAdapter implements InnerTokenServicePort {
         type.setAllowEmpty(true);
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(new JwtTimestampValidator(), type));
         return decoder;
-    }
-
-    private static MfeAdapterException failure(RuntimeException e) {
-        return NestedExceptionUtils.getMostSpecificCause(e) instanceof IOException
-                ? new UpstreamUnavailableException(AUTHORIZATION_SERVICE, e)
-                : new BadUpstreamResponseException(AUTHORIZATION_SERVICE, e);
     }
 }

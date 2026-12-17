@@ -125,6 +125,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/dutch/familyties/lastnames/{lastName}:
     parameters:
@@ -202,6 +208,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
 
     delete:
       tags: [persons]
@@ -258,6 +270,12 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA), or the microservice can't check the inner token (the microservice's answer, forwarded)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, did not respond in time (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -334,6 +352,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/dutch/familyties/relationships/{type}/lastnames/{lastName}:
     parameters:
@@ -403,6 +427,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /auth/login:
     get:
@@ -454,6 +484,12 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The OIDC provider cannot be reached (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The OIDC provider did not respond in time (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -524,6 +560,12 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The OIDC provider cannot be reached (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The OIDC provider did not respond in time (answered by the MFA)
           content:
             application/problem+json:
               schema:

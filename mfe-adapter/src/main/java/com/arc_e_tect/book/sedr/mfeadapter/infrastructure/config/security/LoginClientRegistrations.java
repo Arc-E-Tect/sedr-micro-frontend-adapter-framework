@@ -1,13 +1,10 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.MfeAdapterException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.WebAddress;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.UpstreamFailures;
 import org.springframework.boot.context.properties.source.InvalidConfigurationPropertyValueException;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientProperties;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientPropertiesMapper;
-import org.springframework.core.NestedExceptionUtils;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
@@ -15,7 +12,6 @@ import org.springframework.security.oauth2.client.registration.SupplierClientReg
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.oidc.OidcScopes;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -96,13 +92,7 @@ public final class LoginClientRegistrations {
             return new InMemoryClientRegistrationRepository(List.copyOf(
                     new OAuth2ClientPropertiesMapper(properties).asClientRegistrations().values()));
         } catch (RuntimeException e) {
-            throw failure(e);
+            throw UpstreamFailures.of("OIDC provider", e);
         }
-    }
-
-    private static MfeAdapterException failure(RuntimeException e) {
-        return NestedExceptionUtils.getMostSpecificCause(e) instanceof IOException
-                ? new UpstreamUnavailableException("OIDC provider", e)
-                : new BadUpstreamResponseException("OIDC provider", e);
     }
 }

@@ -5,11 +5,13 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.TokenRevocationPort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefreshPort;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.OutboundHttpClients;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.AuthenticationController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.OidcLogin;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.PagesAfterLogin;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcTokenRefreshAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcTokenRevocationAdapter;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -18,7 +20,12 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -58,8 +65,13 @@ public class LoginAutoConfiguration {
     @ConditionalOnMissingBean
     public OidcLogin oidcLogin(ClientRegistrationRepository clientRegistrations,
                                CsrfTokenRepository csrfTokens,
-                               MfeAdapterProperties mfeAdapterProperties) {
-        return new OidcLogin(clientRegistrations, csrfTokens, new PagesAfterLogin(mfeAdapterProperties.getLogin()));
+                               MfeAdapterProperties mfeAdapterProperties,
+                               OutboundHttpClients httpClients,
+                               ObjectProvider<OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest>> codeExchange,
+                               ObjectProvider<OAuth2UserService<OidcUserRequest, OidcUser>> users) {
+        return new OidcLogin(clientRegistrations, csrfTokens, new PagesAfterLogin(mfeAdapterProperties.getLogin()),
+                codeExchange.getIfAvailable(() -> OidcProviderClients.codeExchange(httpClients)),
+                users.getIfAvailable(() -> OidcProviderClients.users(httpClients)));
     }
 
     @Bean
@@ -72,8 +84,9 @@ public class LoginAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public UserTokenRefreshPort userTokenRefreshPort(ClientRegistrationRepository clientRegistrations) {
-        return new OidcTokenRefreshAdapter(clientRegistrations);
+    public UserTokenRefreshPort userTokenRefreshPort(ClientRegistrationRepository clientRegistrations,
+                                                     OutboundHttpClients httpClients) {
+        return new OidcTokenRefreshAdapter(clientRegistrations, OidcProviderClients.refresh(httpClients));
     }
 
     @Bean

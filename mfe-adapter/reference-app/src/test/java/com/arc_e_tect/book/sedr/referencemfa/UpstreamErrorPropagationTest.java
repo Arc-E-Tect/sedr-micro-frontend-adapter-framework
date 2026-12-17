@@ -103,6 +103,18 @@ class UpstreamErrorPropagationTest {
     }
 
     @Test
+    @DisplayName("the microservice's redirect reaches the MFE: the MFA doesn't follow it")
+    void redirect_isForwarded() throws Exception {
+        microservice.stubFor(get(urlEqualTo("/v1/familyties/old")).willReturn(aResponse()
+                .withStatus(302).withHeader("Location", "/v1/familyties/new")));
+        microservice.stubFor(get(urlEqualTo("/v1/familyties/new")).willReturn(aResponse().withStatus(200)));
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties/old"))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", "/v1/familyties/new"));
+    }
+
+    @Test
     @DisplayName("the microservice's 409 reaches the MFE as 409, with its body")
     void conflict_isForwarded() throws Exception {
         microservice.stubFor(post(urlEqualTo("/v1/familyties")).willReturn(aResponse()
