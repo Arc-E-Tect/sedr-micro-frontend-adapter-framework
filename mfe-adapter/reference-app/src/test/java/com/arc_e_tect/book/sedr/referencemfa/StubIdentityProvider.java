@@ -140,6 +140,10 @@ final class StubIdentityProvider {
         server.stubFor(post(urlPathEqualTo(TOKEN)).willReturn(answer));
     }
 
+    void userInfoAnswers(ResponseDefinitionBuilder answer) {
+        server.stubFor(get(urlPathEqualTo(USER_INFO)).willReturn(answer));
+    }
+
     void keysAnswer(ResponseDefinitionBuilder answer) {
         server.stubFor(get(urlPathEqualTo(KEYS)).willReturn(answer));
     }

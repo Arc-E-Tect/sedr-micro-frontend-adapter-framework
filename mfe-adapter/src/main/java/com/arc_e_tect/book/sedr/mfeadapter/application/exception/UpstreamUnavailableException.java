@@ -15,6 +15,10 @@ public class UpstreamUnavailableException extends MfeAdapterException {
      * @param cause    the failure to reach it
      */
     public UpstreamUnavailableException(String upstream, Throwable cause) {
-        super("The " + upstream + " is unavailable", cause);
+        this(cause, "The " + upstream + " is unavailable");
+    }
+
+    UpstreamUnavailableException(Throwable cause, String message) {
+        super(message, cause);
     }
 }

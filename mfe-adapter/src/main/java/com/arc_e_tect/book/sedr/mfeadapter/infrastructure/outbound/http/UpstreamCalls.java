@@ -1,7 +1,9 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import io.netty.handler.timeout.TimeoutException;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
@@ -23,14 +25,18 @@ final class UpstreamCalls {
      * @param call     the call
      * @param <T>      the call's result
      * @return the call's result
+     * @throws UpstreamTimeoutException     when the service doesn't respond in time
      * @throws UpstreamUnavailableException when the service cannot be reached
      * @throws BadUpstreamResponseException when the service answers with an error status
      */
     static <T> T call(String upstream, Supplier<T> call) {
         try {
             return call.get();
-        } catch (WebClientRequestException e) {
-            throw new UpstreamUnavailableException(upstream, e);
+        } catch (WebClientRequestException | TimeoutException e) {
+            // A timeout halfway through the answer isn't wrapped in a WebClientRequestException
+            throw UpstreamFailures.isTimeout(e)
+                    ? new UpstreamTimeoutException(upstream, e)
+                    : new UpstreamUnavailableException(upstream, e);
         } catch (WebClientResponseException e) {
             throw new BadUpstreamResponseException(upstream, e);
         }

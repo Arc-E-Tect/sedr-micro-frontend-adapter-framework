@@ -16,9 +16,18 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
+import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
+import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -32,8 +41,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -305,6 +316,43 @@ class LoginTest {
             expectProblem(result, 401, "The login failed");
             mockMvc.perform(StubIdentityProvider.withCookies(get("/auth/session"), start.cookies()))
                     .andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Nested
+    @DisplayName("uses the application's own beans for Spring Security's plug points:")
+    class PlugPoints {
+
+        @Test
+        @DisplayName("the client that exchanges the code, and the service that gets the user")
+        void ownClients() throws Exception {
+            assertThat(identityProvider.login(mockMvc, null).getStatus()).isEqualTo(302);
+
+            assertThat(OwnClients.used).containsExactly("code exchange", "user service");
+        }
+
+        @TestConfiguration
+        static class OwnClients {
+
+            private static final List<String> used = new ArrayList<>();
+
+            @Bean
+            OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest> ownCodeExchange() {
+                RestClientAuthorizationCodeTokenResponseClient client = new RestClientAuthorizationCodeTokenResponseClient();
+                return request -> {
+                    used.add("code exchange");
+                    return client.getTokenResponse(request);
+                };
+            }
+
+            @Bean
+            OAuth2UserService<OidcUserRequest, OidcUser> ownUserService() {
+                OidcUserService service = new OidcUserService();
+                return request -> {
+                    used.add("user service");
+                    return service.loadUser(request);
+                };
+            }
         }
     }
 

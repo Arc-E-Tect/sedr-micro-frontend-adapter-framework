@@ -37,6 +37,9 @@ dependencies {
     // Reactive HTTP client (WebClient) used for outbound calls to MS / SecService / Identity Provider (IdP)
     api 'org.springframework.boot:spring-boot-starter-webflux'
 
+    // The settings of the outbound clients, such as their timeouts: spring.http.*
+    api 'org.springframework.boot:spring-boot-http-client'
+
     // Spring Session, with its JDBC store on an embedded H2 database by default
     api 'org.springframework.boot:spring-boot-starter-session-jdbc'
     runtimeOnly 'com.h2database:h2'

@@ -2,6 +2,7 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.ValidationException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,6 +28,8 @@ import java.util.Map;
  *       unusable body ({@link BadUpstreamResponseException});</li>
  *   <li>{@code 503} – a service behind the MFA cannot be reached
  *       ({@link UpstreamUnavailableException});</li>
+ *   <li>{@code 504} – a service behind the MFA doesn't respond in time
+ *       ({@link UpstreamTimeoutException});</li>
  *   <li>the status of a Spring MVC error, such as {@code 400} for a missing request
  *       parameter;</li>
  *   <li>{@code 500} – any other exception: a failure inside the MFA itself, answered
@@ -68,6 +71,12 @@ public class MfeAdapterExceptionHandler {
     public ProblemDetail handleUpstreamUnavailable(UpstreamUnavailableException ex, HttpServletRequest request) {
         log.warn("{} while handling '{}'", ex.getMessage(), request.getRequestURI(), ex);
         return problem(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(UpstreamTimeoutException.class)
+    public ProblemDetail handleUpstreamTimeout(UpstreamTimeoutException ex, HttpServletRequest request) {
+        log.warn("{} while handling '{}'", ex.getMessage(), request.getRequestURI(), ex);
+        return problem(HttpStatus.GATEWAY_TIMEOUT, ex.getMessage(), request);
     }
 
     @ExceptionHandler(BadUpstreamResponseException.class)

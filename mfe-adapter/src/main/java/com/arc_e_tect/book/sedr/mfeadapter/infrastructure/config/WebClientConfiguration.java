@@ -34,6 +34,8 @@ import java.security.KeyStore;
  *       {@code mfe-adapter.security.login.enabled} is {@code true}.</li>
  * </ol>
  *
+ * <p>Each client has the timeouts that {@link OutboundHttpClients} gives its service.
+ *
  * <p>Imported by {@link MfeAdapterAutoConfiguration}.
  */
 public class WebClientConfiguration {
@@ -43,15 +45,17 @@ public class WebClientConfiguration {
             "mTLS keystore loading needs keystores; it is tested with issue #22 (F-15, mTLS)";
 
     private final MfeAdapterProperties mfeAdapterProperties;
+    private final OutboundHttpClients httpClients;
 
-    public WebClientConfiguration(MfeAdapterProperties mfeAdapterProperties) {
+    public WebClientConfiguration(MfeAdapterProperties mfeAdapterProperties, OutboundHttpClients httpClients) {
+        this.httpClients = httpClients;
         this.mfeAdapterProperties = mfeAdapterProperties;
     }
 
     @Bean("microserviceWebClient")
     @ConditionalOnMissingBean(name = "microserviceWebClient")
     public WebClient microserviceWebClient() {
-        HttpClient httpClient = buildHttpClient();
+        HttpClient httpClient = buildHttpClient(OutboundHttpClients.MICROSERVICE);
         return WebClient.builder()
                 .baseUrl(mfeAdapterProperties.getMicroservice().getBaseUrl())
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
@@ -63,7 +67,7 @@ public class WebClientConfiguration {
     @ConditionalOnProperty(prefix = "mfe-adapter.security.token-exchange", name = "enabled",
             havingValue = "true")
     public WebClient authorizationServiceWebClient() {
-        HttpClient httpClient = buildHttpClient();
+        HttpClient httpClient = buildHttpClient(OutboundHttpClients.AUTHORIZATION_SERVICE);
         return WebClient.builder()
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .build();
@@ -74,23 +78,27 @@ public class WebClientConfiguration {
     @ConditionalOnProperty(prefix = "mfe-adapter.security.login", name = "enabled",
             havingValue = "true")
     public WebClient oidcProviderWebClient() {
-        return WebClient.create();
+        return WebClient.builder()
+                .clientConnector(new ReactorClientHttpConnector(
+                        httpClients.client(OutboundHttpClients.OIDC_PROVIDER)))
+                .build();
     }
 
     // -----------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------
 
-    private HttpClient buildHttpClient() {
+    private HttpClient buildHttpClient(String service) {
+        HttpClient client = httpClients.client(service);
         boolean mtlsEnabled = mfeAdapterProperties.getSecurity().getMtls().isEnabled();
         if (!mtlsEnabled) {
             log.warn("mTLS is DISABLED – outbound connections will use plain TLS");
         }
-        return mtlsEnabled ? buildMtlsHttpClient(mfeAdapterProperties.getMtls()) : HttpClient.create();
+        return mtlsEnabled ? withMtls(client, mfeAdapterProperties.getMtls()) : client;
     }
 
     @ExcludeFromJacocoGeneratedCodeCoverage(justification = MTLS_JUSTIFICATION)
-    private HttpClient buildMtlsHttpClient(MfeAdapterProperties.Mtls mtls) {
+    private HttpClient withMtls(HttpClient client, MfeAdapterProperties.Mtls mtls) {
         try {
             KeyManagerFactory kmf = loadKeyManagerFactory(mtls);
             TrustManagerFactory tmf = loadTrustManagerFactory(mtls);
@@ -98,8 +106,7 @@ public class WebClientConfiguration {
                     .keyManager(kmf)
                     .trustManager(tmf)
                     .build();
-            return HttpClient.create()
-                    .secure(SslProvider.builder().sslContext(sslContext).build());
+            return client.secure(SslProvider.builder().sslContext(sslContext).build());
         } catch (Exception e) {
             throw new IllegalStateException("Failed to configure mTLS for outbound WebClient", e);
         }

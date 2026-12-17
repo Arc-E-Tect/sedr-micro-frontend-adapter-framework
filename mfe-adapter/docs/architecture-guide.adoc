@@ -224,6 +224,7 @@ Every default steps aside for a bean the MFA defines itself.
 * `MfeAdapterProperties` — type-safe `@ConfigurationProperties` aggregating all `mfe-adapter.*` YAML properties.
 * `SecurityConfiguration` — Spring Security filter chain: the `SessionLifetimeFilter` when sessions are on, then the `GatewayTrustFilter` when gateway trust is on, and the `OidcLogin` when login is on; stateless with sessions off; with sessions on, a session is required for everything except health and info, error dispatches and, with login on, `/auth/**`; 401 without one; with gateway trust on, the API key's scope must allow the HTTP method; 403 otherwise.
 * `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS; Authorization Service with token exchange on; OIDC Provider with login on), each replaceable by a bean of the same name.
+* `OutboundHttpClients` — the HTTP clients under those `WebClient` beans and under Spring Security's clients for the OIDC Provider, with the timeouts of each service.
 
 For a detailed component view, see <<fig-c4-component>>.
 
@@ -289,7 +290,7 @@ Each step has its own protection:
 * The page after the login must be on an allow-list, so the login can't send a user to another site (open redirect).
 
 A login that fails gets one answer, `401` with `The login failed`, whichever check it failed; the log has the reason.
-A failing OIDC Provider is `502` or `503`.
+A failing OIDC Provider is `502`, `503` or `504`.
 
 The provider's addresses and signing keys come from its discovery document, which the MFA fetches at the first login.
 The MFA therefore starts while the provider is down, and users with a session keep working.
@@ -334,7 +335,7 @@ When the user token leaves the MFE Adapter, for the token exchange or for the MS
 
 * The session ends, and the request gets HTTP 401, when the token has expired and can't be refreshed: the OIDC Provider refuses the refresh token, or never gave one.
   A user who is blocked at the OIDC Provider is thus out of the MFA when the current token expires.
-* The session is kept while the OIDC Provider fails; a request that finds the token expired gets 502 or 503.
+* The session is kept while the OIDC Provider fails; a request that finds the token expired gets 502, 503 or 504.
 * A refresh token may be valid only once.
   Requests of one session that arrive together at one replica wait for one refresh, and the new tokens go straight to the session store.
   When two replicas refresh at the same moment, the one that is refused looks in the store for the tokens of the other.
@@ -411,11 +412,15 @@ The MFE can therefore tell "not found" from "invalid input" from "already exists
 Only failures are answered by the MFA itself, by `MfeAdapterExceptionHandler`, with RFC 9457 problem details (`application/problem+json`), the format the microservices answer their errors in too:
 
 * a service behind the MFA that cannot be reached at all is `503 Service Unavailable`: the outbound adapters raise `UpstreamUnavailableException`;
+* a service behind the MFA that doesn't respond in time is `504 Gateway Timeout`: the adapters raise `UpstreamTimeoutException`, a subclass;
 * the Authorization Service or the OIDC Provider answering with an error status or an unusable body is `502 Bad Gateway`: the adapters raise `BadUpstreamResponseException`;
 * a failure inside the MFA itself is `500 Internal Server Error`, without internal details, so it is not mistaken for an upstream failure;
 * a missing session is `401`, a request that does not come through the AG or exceeds its API key's scope `403`, a rejected request `422`.
 
-Timeouts (`504`) and an open circuit breaker are not part of the framework yet.
+Every outbound call has a timeout, so a service that hangs can't use up the MFA's threads.
+`OutboundHttpClients` gives each service's HTTP client its timeouts, from Spring Boot's `spring.http` properties or the framework's defaults.
+
+A circuit breaker is not part of the framework yet.
 
 == Deployment Overview
 

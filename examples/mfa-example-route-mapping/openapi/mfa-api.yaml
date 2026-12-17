@@ -75,6 +75,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/dutch/familyties/lastnames/{lastName}:
     get:
@@ -131,6 +137,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
 
     delete:
       tags: [persons]
@@ -168,6 +180,12 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The microservice cannot be reached (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice did not respond in time (answered by the MFA)
           content:
             application/problem+json:
               schema:
@@ -221,6 +239,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
 
   /v1/dutch/familyties/relationships/{type}/lastnames/{lastName}:
     get:
@@ -265,6 +289,12 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
           description: The microservice cannot be reached (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice did not respond in time (answered by the MFA)
           content:
             application/problem+json:
               schema:

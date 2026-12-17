@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.MfeAdapterException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
@@ -11,6 +12,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
 import com.github.tomakehurst.wiremock.WireMockServer;
+import io.netty.channel.ConnectTimeoutException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +22,8 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
+import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -426,6 +430,21 @@ class MicroserviceRestClientAdapterTest {
         assertThatThrownBy(() -> unreachable.forward(get("/v1/familyties"), null))
                 .isInstanceOf(UpstreamUnavailableException.class)
                 .hasMessage("The microservice is unavailable");
+    }
+
+    @Test
+    @DisplayName("forward – the microservice doesn't accept a connection in time → it did not respond in time")
+    void forward_connectTimeout_isReportedAsTimeout() {
+        props.getMicroservice().setBaseUrl("http://ms.example.com");
+        WebClient webClient = WebClient.builder().exchangeFunction(request -> Mono.error(new WebClientRequestException(
+                new ConnectTimeoutException("connection timed out"), request.method(), request.url(), request.headers())))
+                .build();
+        MicroserviceRestClientAdapter slow = new MicroserviceRestClientAdapter(
+                webClient, props, Optional.empty(), Optional.empty());
+
+        assertThatThrownBy(() -> slow.forward(get("/v1/familyties"), null))
+                .isInstanceOf(MfeAdapterException.class)
+                .hasMessage("The microservice did not respond in time");
     }
 
     private static int closedPort() throws IOException {

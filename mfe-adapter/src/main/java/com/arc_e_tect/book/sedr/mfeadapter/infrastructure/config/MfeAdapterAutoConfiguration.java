@@ -23,6 +23,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.http.client.autoconfigure.service.HttpServiceClientProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -58,6 +60,13 @@ import java.util.function.Function;
 @EnableConfigurationProperties(MfeAdapterProperties.class)
 @Import({WebClientConfiguration.class, SecurityConfiguration.class})
 public class MfeAdapterAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    public OutboundHttpClients outboundHttpClients(ObjectProvider<HttpClientSettings> allClients,
+                                                   ObjectProvider<HttpServiceClientProperties> serviceClients) {
+        return new OutboundHttpClients(allClients, serviceClients);
+    }
 
     @Bean
     @ConditionalOnMissingBean

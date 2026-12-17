@@ -37,7 +37,8 @@ import java.util.Optional;
  * error answer of the microservice, such as {@code 404} or {@code 409}, reaches
  * the MFE as it is.
  * Only a microservice that cannot be reached raises an
- * {@link UpstreamUnavailableException}.
+ * {@link UpstreamUnavailableException}, or its subclass {@code UpstreamTimeoutException}
+ * when it doesn't respond in time.
  *
  * <p>When a {@link RoutingStrategy} bean is present, the forwarding path is
  * resolved through it; otherwise {@link PassThroughRoutingStrategy} is used.
