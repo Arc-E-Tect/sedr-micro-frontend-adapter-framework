@@ -9,7 +9,7 @@ Person(user, "End User", "Uses the web application via a browser.")
 System(mfe, "Angular MFE", "Single-page application running in the browser.")
 System_Boundary(platform, "Platform") {
     System(ag, "API Gateway", "Edge proxy: rate limiting, TLS termination, API-key validation.")
-    System(mfa, "MFA", "Micro-Frontend Adapter: session management, token swap, MS routing.")
+    System(mfa, "MFA", "Micro-Frontend Adapter: session management, token exchange, MS routing.")
     System(ms, "Microservice", "Domain business logic exposed via REST API.")
     System(secservice, "SecService\n(Security Service)", "Issues inner tokens with RBAC/ABAC claims.")
 }
@@ -19,7 +19,7 @@ Rel(user, mfe, "Uses", "HTTPS")
 Rel(mfe, ag, "HTTP calls", "HTTPS / REST")
 Rel(ag, mfa, "Forwards requests", "HTTPS mTLS + X-API-Key-Validated + X-API-Key-Scope")
 Rel(mfa, ms, "Proxies requests", "HTTPS mTLS + inner-token Bearer")
-Rel(mfa, secservice, "Token swap", "HTTPS mTLS")
+Rel(mfa, secservice, "Token exchange", "HTTPS mTLS")
 Rel(mfa, idp, "OAuth2 code exchange / revoke", "HTTPS")
 Rel(mfe, idp, "Login redirect", "HTTPS")
 @enduml

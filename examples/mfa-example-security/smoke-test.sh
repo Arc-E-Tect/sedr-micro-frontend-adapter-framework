@@ -16,12 +16,14 @@
 #      a session and the page they asked for,
 #   6. a callback that belongs to no login is refused,
 #   7. the signed-in user can add a person, but only with the CSRF token,
-#   8. a logout, which needs the CSRF token too and revokes the token at the identity
+#   8. the MFA gets the inner token at the Authorization Service once for the whole session,
+#   9. a logout, which needs the CSRF token too and revokes the token at the identity
 #      provider, ends the session,
 # and stops the example again, with its volumes and network.
 #
-# The demo user's password and the MFA's client secret come from SECURITY_MFA_USER_PASSWORD
-# and SECURITY_MFA_CLIENT_SECRET; without them the test makes random ones.
+# The demo user's password and the MFA's client secrets come from SECURITY_MFA_USER_PASSWORD,
+# SECURITY_MFA_CLIENT_SECRET and SECURITY_MFA_AUTHZ_CLIENT_SECRET; without them the test makes
+# random ones.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -32,6 +34,7 @@ GATEWAY=http://localhost:8080
 API_KEY=security-example-mfe
 PATH_UNDER_TEST=/v1/dutch/familyties/lastnames/Smit
 IDP=http://localhost:8082
+AUTHZ=http://localhost:8083
 DEMO_USER=jan
 failures=0
 
@@ -57,11 +60,12 @@ answer_of() {
 }
 
 # Without the secrets Compose must stop and say which one is missing
-for secret in SECURITY_MFA_CLIENT_SECRET SECURITY_MFA_USER_PASSWORD; do
-  message=$(SECURITY_MFA_CLIENT_SECRET=x SECURITY_MFA_USER_PASSWORD=x env -u "$secret" docker compose config -q 2>&1 || true)
+for secret in SECURITY_MFA_CLIENT_SECRET SECURITY_MFA_AUTHZ_CLIENT_SECRET SECURITY_MFA_USER_PASSWORD; do
+  message=$(SECURITY_MFA_CLIENT_SECRET=x SECURITY_MFA_AUTHZ_CLIENT_SECRET=x SECURITY_MFA_USER_PASSWORD=x env -u "$secret" docker compose config -q 2>&1 || true)
   check "Compose names the missing $secret" yes "$(grep -q "$secret" <<<"$message" && echo yes || echo no)"
 done
 export SECURITY_MFA_CLIENT_SECRET=${SECURITY_MFA_CLIENT_SECRET:-$(openssl rand -hex 24)}
+export SECURITY_MFA_AUTHZ_CLIENT_SECRET=${SECURITY_MFA_AUTHZ_CLIENT_SECRET:-$(openssl rand -hex 24)}
 export SECURITY_MFA_USER_PASSWORD=${SECURITY_MFA_USER_PASSWORD:-$(openssl rand -hex 24)}
 
 cookies=$(mktemp)
@@ -113,6 +117,14 @@ check "adding a person without the CSRF token is refused" "403 A valid CSRF toke
   -b "$cookies" -H "X-API-Key: $API_KEY" --json "$person" "$MFE/v1/dutch/familyties")"
 check "adding a person with the CSRF token works" 201 "$(answer_of \
   -b "$cookies" -H "X-API-Key: $API_KEY" -H "X-XSRF-TOKEN: $csrf_token" --json "$person" "$MFE/v1/dutch/familyties")"
+
+check "the added person can be found" 200 "$(status_of \
+  -b "$cookies" -H "X-API-Key: $API_KEY" "$MFE/v1/dutch/familyties/lastnames/Test")"
+# WireMock, the simulated Authorization Service, counts the token exchanges (RFC 8693)
+check "both requests used the same inner token" 1 "$(curl -s "$AUTHZ/__admin/requests/count" --json '{
+  "method": "POST", "urlPath": "/authz/oauth2/token",
+  "formParameters": { "grant_type": { "equalTo": "urn:ietf:params:oauth:grant-type:token-exchange" } } }' \
+  | grep -o '"count"[^,}]*' | tr -dc '0-9')"
 
 check "a logout without the CSRF token is refused" "403 A valid CSRF token is required" "$(answer_of \
   -X POST -b "$cookies" "$MFE/auth/logout")"

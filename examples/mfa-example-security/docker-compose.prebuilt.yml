@@ -7,7 +7,8 @@
 #   (cd mfa && ./gradlew bootJar -x test --no-daemon)
 #   (cd gateway && ./gradlew bootJar -x test --no-daemon)
 #
-# Then set SECURITY_MFA_CLIENT_SECRET and SECURITY_MFA_USER_PASSWORD and start the stack:
+# Then set SECURITY_MFA_CLIENT_SECRET, SECURITY_MFA_AUTHZ_CLIENT_SECRET and
+# SECURITY_MFA_USER_PASSWORD and start the stack:
 #
 #   docker compose -f docker-compose.prebuilt.yml up --build
 #
@@ -60,13 +61,30 @@ services:
       start_period: 90s
       retries: 3
 
-  # ── WireMock Authorization Service (token swap) ──────────────────────────────
+  # ── The inner token and the key to check it, for the Authorization Service ───
+  authz-token:
+    image: alpine/openssl:3.5.10
+    entrypoint: ["/bin/sh", "/create-inner-token.sh"]
+    environment:
+      SECURITY_MFA_AUTHZ_CLIENT_SECRET: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:?set SECURITY_MFA_AUTHZ_CLIENT_SECRET to a client secret of your own}
+    volumes:
+      - ./wiremock/authz/create-inner-token.sh:/create-inner-token.sh:ro
+      - ./wiremock/authz/mappings/token-exchange.json:/token-exchange.json:ro
+      - authz-mappings:/authz/mappings
+
+  # ── WireMock Authorization Service (token exchange, RFC 8693) ────────────────
   wiremock-authz:
     image: wiremock/wiremock:4.0.0-beta.44-1
     command:
       - "--port=8080"
     volumes:
-      - ./wiremock/authz:/home/wiremock
+      - authz-mappings:/home/wiremock/mappings:ro
+    environment:
+      # WireMock doesn't read it; with another secret Compose then restarts it with the new mappings
+      SECURITY_MFA_AUTHZ_CLIENT_SECRET: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:?set SECURITY_MFA_AUTHZ_CLIENT_SECRET to a client secret of your own}
+    depends_on:
+      authz-token:
+        condition: service_completed_successfully
     ports:
       - "8083:8080"
     healthcheck:
@@ -95,7 +113,7 @@ services:
       SPRING_PROFILES_ACTIVE: security-mfa,mtls
       MFE_ADAPTER_MICROSERVICE_BASE_URL: http://ms:8081
       SECURITY_MFA_CLIENT_SECRET: ${SECURITY_MFA_CLIENT_SECRET:?set SECURITY_MFA_CLIENT_SECRET to a client secret of your own}
-      MFE_ADAPTER_AUTHZ_BASE_URL: http://wiremock-authz:8080
+      SECURITY_MFA_AUTHZ_CLIENT_SECRET: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:?set SECURITY_MFA_AUTHZ_CLIENT_SECRET to a client secret of your own}
     volumes:
       - mfa-certs:/certs:ro
     # No published port: only the gateway reaches the MFA, over mutual TLS on port 8443
@@ -172,3 +190,4 @@ services:
 volumes:
   gateway-certs:
   mfa-certs:
+  authz-mappings:

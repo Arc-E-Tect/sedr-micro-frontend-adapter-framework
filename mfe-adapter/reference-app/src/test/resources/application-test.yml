@@ -14,9 +14,16 @@ spring:
             client-secret: ""   # StubIdentityProvider sets one
             scope: openid
             redirect-uri: https://mfe.example.com/auth/callback
+          authorization-service:
+            authorization-grant-type: urn:ietf:params:oauth:grant-type:token-exchange
+            client-id: mfe-adapter-test
+            client-secret: ""   # StubAuthorizationService sets one
         provider:
           oidc:
             issuer-uri: http://localhost:8090/realms/test
+          authorization-service:
+            token-uri: http://localhost:8181/oauth2/token
+            jwk-set-uri: http://localhost:8181/oauth2/keys
 
 server:
   port: 0   # Random port for tests
@@ -27,10 +34,6 @@ mfe-adapter:
   api-gateway:
     validated-header: X-API-Key-Validated
     validated-value: "true"
-
-  authorization-service:
-    base-url: http://localhost:8181
-    token-swap-path: /token/swap
 
   microservice:
     base-url: http://localhost:8082

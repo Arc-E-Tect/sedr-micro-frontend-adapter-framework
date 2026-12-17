@@ -20,15 +20,20 @@ spring:
       enabled: true
       path: /h2-console
 
+  security:
+    oauth2:
+      client:
+        provider:
+          authorization-service:
+            token-uri: http://localhost:8083/authz/oauth2/token
+            jwk-set-uri: http://localhost:8083/authz/oauth2/jwks
+
 mfe-adapter:
   security:
     gateway-trust:
       enabled: false
     mtls:
       enabled: false
-
-  authorization-service:
-    base-url: http://localhost:8083
 
   microservice:
     base-url: http://localhost:8081

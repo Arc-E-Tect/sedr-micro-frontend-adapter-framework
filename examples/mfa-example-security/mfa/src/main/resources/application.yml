@@ -42,10 +42,6 @@ mfe-adapter:
     validated-header: X-API-Key-Validated
     validated-value: "true"
 
-  authorization-service:
-    base-url: ${MFE_ADAPTER_AUTHZ_BASE_URL:http://localhost:9999}
-    token-swap-path: /token/swap
-
   microservice:
     base-url: ${MFE_ADAPTER_MS_BASE_URL:http://localhost:8081}
     context-path: /api

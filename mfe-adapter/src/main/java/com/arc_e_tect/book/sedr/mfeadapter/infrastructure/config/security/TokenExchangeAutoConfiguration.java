@@ -1,16 +1,19 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefreshPort;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionInnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ValidUserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.AuthorizationServiceAdapter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.session.SessionRepository;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -19,15 +22,19 @@ import java.util.Optional;
 
 /**
  * The token-exchange capability, {@code mfe-adapter.security.token-exchange.enabled=true}:
- * swaps the session's user token for an inner token at the Authorization Service
- * before each proxied request, and refreshes the user token when it expires.
+ * exchanges the session's user token for an inner token at the Authorization Service
+ * (RFC 8693), keeps that in the session until shortly before it expires, and refreshes
+ * the user token when it expires.
+ *
+ * <p>The client is configured with Spring Boot's {@code spring.security.oauth2.client.*}:
+ * the registration with the grant type of RFC 8693, next to the login's.
  *
  * <p>Requires the session capability; without it the application does not start.
  * An {@link InnerTokenServicePort} bean of the application replaces the default.
  */
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "mfe-adapter.security.token-exchange", name = "enabled", havingValue = "true")
-@EnableConfigurationProperties(MfeAdapterProperties.class)
+@EnableConfigurationProperties({MfeAdapterProperties.class, OAuth2ClientProperties.class})
 public class TokenExchangeAutoConfiguration {
 
     public TokenExchangeAutoConfiguration(MfeAdapterProperties mfeAdapterProperties) {
@@ -39,8 +46,18 @@ public class TokenExchangeAutoConfiguration {
     @ConditionalOnMissingBean
     public InnerTokenServicePort innerTokenServicePort(
             @Qualifier("authorizationServiceWebClient") WebClient authorizationServiceWebClient,
+            OAuth2ClientProperties oAuth2ClientProperties,
             MfeAdapterProperties mfeAdapterProperties) {
-        return new AuthorizationServiceAdapter(authorizationServiceWebClient, mfeAdapterProperties);
+        return new AuthorizationServiceAdapter(authorizationServiceWebClient,
+                TokenExchangeClientRegistration.of(oAuth2ClientProperties),
+                mfeAdapterProperties.getAuthorizationService().getAudience());
+    }
+
+    /** Keeps the inner token in the session, whichever {@link InnerTokenServicePort} it comes from. */
+    @Bean
+    @ConditionalOnMissingBean
+    public SessionInnerToken sessionInnerToken(SessionRepository<?> sessions, HttpServletRequest currentRequest) {
+        return new SessionInnerToken(sessions, currentRequest);
     }
 
     /** Keeps an expired user token from reaching the Authorization Service. */

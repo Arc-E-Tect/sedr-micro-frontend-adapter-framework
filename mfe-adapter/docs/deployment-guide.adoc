@@ -74,10 +74,23 @@ The following table lists all required and optional variables.
   For local development: `mfe-adapter-secret` (matches the Compose default).
   Retrieve from your OIDC Provider's client credentials in production.
 
-| `MFE_ADAPTER_AUTHZ_BASE_URL`
+| `MFE_ADAPTER_AUTHZ_TOKEN_URI`
 | Yes
-| Base URL of the Authorization Service.
-  Example: `https://authz.internal.example.com`.
+| Token endpoint of the Authorization Service, for the token exchange (RFC 8693).
+  Example: `https://authz.internal.example.com/oauth2/token`.
+
+| `MFE_ADAPTER_AUTHZ_JWK_SET_URI`
+| Yes
+| Address of the Authorization Service's public keys, with which the MFA checks the inner token.
+  Example: `https://authz.internal.example.com/oauth2/jwks`.
+
+| `MFE_ADAPTER_AUTHZ_CLIENT_ID`
+| Yes
+| OAuth2 client ID of the MFA at the Authorization Service.
+
+| `MFE_ADAPTER_AUTHZ_CLIENT_SECRET`
+| Yes
+| OAuth2 client secret of the MFA at the Authorization Service; not the one for the OIDC Provider.
 
 | `MFE_ADAPTER_MS_BASE_URL`
 | Yes
@@ -344,7 +357,10 @@ docker run -p 8443:8443 \
   -e MFE_ADAPTER_OIDC_PROVIDER_REDIRECT_URI=https://mfe.example.com/auth/callback \
   -e MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID=my-mfe-adapter \
   -e MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET=<secret> \
-  -e MFE_ADAPTER_AUTHZ_BASE_URL=https://authz.internal.example.com \
+  -e MFE_ADAPTER_AUTHZ_TOKEN_URI=https://authz.internal.example.com/oauth2/token \
+  -e MFE_ADAPTER_AUTHZ_JWK_SET_URI=https://authz.internal.example.com/oauth2/jwks \
+  -e MFE_ADAPTER_AUTHZ_CLIENT_ID=my-mfe-adapter \
+  -e MFE_ADAPTER_AUTHZ_CLIENT_SECRET=<secret> \
   -e MFE_ADAPTER_MS_BASE_URL=https://customer-ms.internal.example.com \
   -e MFE_ADAPTER_KEYSTORE_PASSWORD=<password> \
   -e MFE_ADAPTER_TRUSTSTORE_PASSWORD=<password> \
@@ -366,6 +382,7 @@ metadata:
 type: Opaque
 stringData:
   MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET: "<secret>"
+  MFE_ADAPTER_AUTHZ_CLIENT_SECRET: "<secret>"
   MFE_ADAPTER_KEYSTORE_PASSWORD: "<password>"
   MFE_ADAPTER_TRUSTSTORE_PASSWORD: "<password>"
 ----
@@ -404,8 +421,12 @@ spec:
               value: "https://mfe.example.com/auth/callback"
             - name: MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID
               value: "my-mfe-adapter"
-            - name: MFE_ADAPTER_AUTHZ_BASE_URL
-              value: "https://authz.internal.example.com"
+            - name: MFE_ADAPTER_AUTHZ_TOKEN_URI
+              value: "https://authz.internal.example.com/oauth2/token"
+            - name: MFE_ADAPTER_AUTHZ_JWK_SET_URI
+              value: "https://authz.internal.example.com/oauth2/jwks"
+            - name: MFE_ADAPTER_AUTHZ_CLIENT_ID
+              value: "my-mfe-adapter"
             - name: MFE_ADAPTER_MS_BASE_URL
               value: "https://customer-ms.internal.example.com"
           volumeMounts:

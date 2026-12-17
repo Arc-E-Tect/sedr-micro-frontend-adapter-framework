@@ -1,16 +1,16 @@
-# Security-MFA profile – session-based authentication, API-key validation, and Authorization Service token swap.
+# Security-MFA profile – session-based authentication, API-key validation, and token exchange at the Authorization Service.
 #
 # Topology:
 #   Browser → mfe (ng serve :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443) → ms (:8081)
 #                                        ↕
 #                              keycloak (:8082) – identity provider (OpenID Connect)
 #                                        ↕
-#                              wiremock-authz (:8083) – Authorization Service (token swap)
+#                              wiremock-authz (:8083) – Authorization Service (token exchange)
 #
 # Security features demonstrated:
 #   1. Login with OpenID Connect at Keycloak: state, nonce, PKCE and a validated ID token
 #   2. Session management (Spring Session; the __Host-mfa-session cookie is HttpOnly and Secure)
-#   3. Authorization Service token swap (user token → inner token with RBAC/ABAC claims)
+#   3. Token exchange (RFC 8693) at the Authorization Service (user token → inner token with RBAC/ABAC claims)
 #   4. API-key validation by the API gateway, which tells the MFA the result in headers
 #      (X-API-Key-Validated, X-API-Key-Scope); the MFA believes them only from the gateway's
 #      TLS client certificate
@@ -37,7 +37,7 @@ spring:
   session:
     # Idle timeout; the maximum lifetime is the framework's default of 8 hours
     timeout: 60m
-  # The login's client, at the identity provider (Keycloak)
+  # The MFA's clients: the login's at the identity provider (Keycloak), and the token exchange's
   security:
     oauth2:
       client:
@@ -49,11 +49,21 @@ spring:
             scope: openid
             # The browser reaches /auth/callback through the MFE's server and the gateway
             redirect-uri: http://localhost:4200/auth/callback
+          # The exchange of the user token for the inner token, at the Authorization Service
+          authorization-service:
+            authorization-grant-type: urn:ietf:params:oauth:grant-type:token-exchange
+            client-id: security-mfa
+            # A secret of its own, also from the environment only
+            client-secret: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:}
         provider:
           oidc:
             # The same address for the browser and for the MFA, because it is the issuer of the ID
             # tokens; in Docker Compose a forwarder next to the MFA leads it to Keycloak
             issuer-uri: http://localhost:8082/realms/mfa
+          authorization-service:
+            token-uri: http://wiremock-authz:8080/authz/oauth2/token
+            # The keys that check the inner token
+            jwk-set-uri: http://wiremock-authz:8080/authz/oauth2/jwks
 
 mfe-adapter:
   security:
@@ -71,8 +81,8 @@ mfe-adapter:
       enabled: false
 
   authorization-service:
-    base-url: http://wiremock-authz:8080
-    token-swap-path: /authz/token/swap
+    # The service that the inner token is for
+    audience: family-ties
 
   login:
     # The MFE's pages a login may return to, next to the default page /

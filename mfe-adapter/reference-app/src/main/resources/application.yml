@@ -9,7 +9,7 @@ spring:
     username: sa
     password: ""
 
-  # ── Login: Spring Security's OAuth 2.0 client ────────────────────────────
+  # ── Login and token exchange: Spring Security's OAuth 2.0 client ─────────
   security:
     oauth2:
       client:
@@ -20,9 +20,18 @@ spring:
             scope: openid
             # The address at which the browser reaches /auth/callback
             redirect-uri: ${MFE_ADAPTER_OIDC_PROVIDER_REDIRECT_URI}
+          # The exchange of the user token for the inner token (RFC 8693)
+          authorization-service:
+            authorization-grant-type: urn:ietf:params:oauth:grant-type:token-exchange
+            client-id: ${MFE_ADAPTER_AUTHZ_CLIENT_ID}
+            client-secret: ${MFE_ADAPTER_AUTHZ_CLIENT_SECRET}
         provider:
           oidc:
             issuer-uri: ${MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI}
+          authorization-service:
+            token-uri: ${MFE_ADAPTER_AUTHZ_TOKEN_URI}
+            # The keys that check the inner token
+            jwk-set-uri: ${MFE_ADAPTER_AUTHZ_JWK_SET_URI}
 
   # The framework sets up the login's client itself. Without this exclusion Spring Boot sets
   # one up when login is off, and then needs the identity provider to start the application.
@@ -77,10 +86,6 @@ mfe-adapter:
   api-gateway:
     validated-header: X-API-Key-Validated
     validated-value: "true"
-
-  authorization-service:
-    base-url: ${MFE_ADAPTER_AUTHZ_BASE_URL}
-    token-swap-path: /token/swap
 
   microservice:
     base-url: ${MFE_ADAPTER_MS_BASE_URL}

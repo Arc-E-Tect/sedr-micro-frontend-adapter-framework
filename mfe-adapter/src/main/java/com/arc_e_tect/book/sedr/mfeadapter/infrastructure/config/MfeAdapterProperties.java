@@ -165,13 +165,14 @@ public class MfeAdapterProperties {
     }
 
     public static class AuthorizationService {
-        private String baseUrl;
-        private String tokenSwapPath = "/token/swap";
+        /**
+         * The service that the inner token is for (RFC 8693, {@code audience}), when the
+         * Authorization Service wants to know.
+         */
+        private String audience;
 
-        public String getBaseUrl() { return baseUrl; }
-        public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
-        public String getTokenSwapPath() { return tokenSwapPath; }
-        public void setTokenSwapPath(String tokenSwapPath) { this.tokenSwapPath = tokenSwapPath; }
+        public String getAudience() { return audience; }
+        public void setAudience(String audience) { this.audience = audience; }
     }
 
     public static class Microservice {

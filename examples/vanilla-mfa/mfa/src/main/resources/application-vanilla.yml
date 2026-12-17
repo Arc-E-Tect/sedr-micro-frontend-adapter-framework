@@ -1,4 +1,4 @@
-# Vanilla profile – no auth, no SSL, no SecService token-swap.
+# Vanilla profile – no auth, no SSL, no token exchange.
 # The MFA acts as a plain pass-through HTTP proxy to the microservice.
 
 server:

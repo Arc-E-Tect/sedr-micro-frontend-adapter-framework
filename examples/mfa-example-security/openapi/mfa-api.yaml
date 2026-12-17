@@ -22,7 +22,8 @@ info:
     The MFA sets the token in the cookie `__Host-XSRF-TOKEN` with its first answer, and the MFE repeats it in the header `X-XSRF-TOKEN`.
     Without it the answer is `403`.
 
-    For every proxied request the MFA swaps the session's user token for an inner token at the Authorization Service, and sends the inner token to the microservice.
+    The MFA exchanges the session's user token for an inner token at the Authorization Service (RFC 8693), and sends the inner token to the microservice with every proxied request.
+    It reuses the inner token until shortly before it expires.
 
     The `/auth` endpoints and `/actuator/health` need no gateway headers, and only `GET /auth/session` among them needs a session.
     The example's gateway asks for an API key on `/actuator/health` too.

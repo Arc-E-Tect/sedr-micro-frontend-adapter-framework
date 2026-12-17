@@ -1,5 +1,7 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.model;
 
+import java.io.Serializable;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 
@@ -9,18 +11,28 @@ import java.util.Map;
  * <p>The inner token carries RBAC and ABAC information as standard JWT
  * claims.  It is attached to outbound requests from the MFA to the
  * associated microservice.
+ * It is kept in the user's session until shortly before it expires, so the values of
+ * its claims must be {@link Serializable} too.
  *
  * @param tokenValue  the signed JWT string
- * @param claims      decoded claims map (role assignments, attributes, etc.)
- * @param expiresAt   expiry instant of this token
+ * @param claims      decoded claims map (role assignments, attributes, etc.), checked by whoever creates the token
+ * @param expiresAt   expiry instant of this token; {@code null} when nobody says, and then the token isn't reused
  */
-public record InnerToken(String tokenValue, Map<String, Object> claims, Instant expiresAt) {
+public record InnerToken(String tokenValue, Map<String, Object> claims, Instant expiresAt)
+        implements Serializable {
 
     /**
      * Returns {@code true} when the inner token has expired.
      */
     public boolean isExpired() {
-        return Instant.now().isAfter(expiresAt);
+        return expiresAt != null && Instant.now().isAfter(expiresAt);
+    }
+
+    /**
+     * Returns {@code true} when the inner token has expired, or may within this time.
+     */
+    public boolean expiresWithin(Duration time) {
+        return expiresAt == null || Instant.now().plus(time).isAfter(expiresAt);
     }
 
     /**

@@ -5,17 +5,18 @@
 #   Browser → mfe (ng serve :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443, not published) → ms (:8081)
 #                                                              ↕
 #                               keycloak (:8082) – identity provider (OpenID Connect)
-#                               wiremock-authz (:8083) – Authorization Service (token swap)
+#                               wiremock-authz (:8083) – Authorization Service (token exchange)
 #
 # Security features demonstrated:
 #   1. Login with OpenID Connect at Keycloak: state, nonce, PKCE and a validated ID token
 #   2. Session management: the __Host-mfa-session cookie is HttpOnly and Secure
-#   3. Authorization Service token swap: user token → inner token with RBAC/ABAC claims
+#   3. Token exchange (RFC 8693) at the Authorization Service: user token → inner token with RBAC/ABAC claims
 #   4. API-key validation by the API gateway, which tells the MFA the result in headers
 #      (X-API-Key-Validated, X-API-Key-Scope); the MFA believes them only from the gateway's
 #      TLS client certificate
 #
-# Start:  set SECURITY_MFA_CLIENT_SECRET and SECURITY_MFA_USER_PASSWORD in the environment, then
+# Start:  set SECURITY_MFA_CLIENT_SECRET, SECURITY_MFA_AUTHZ_CLIENT_SECRET and
+#         SECURITY_MFA_USER_PASSWORD in the environment, then
 #         docker compose up --build
 # Stop:   docker compose down -v
 #
@@ -68,13 +69,30 @@ services:
       start_period: 90s
       retries: 3
 
-  # ── WireMock Authorization Service (token swap) ──────────────────────────────
+  # ── The inner token and the key to check it, for the Authorization Service ───
+  authz-token:
+    image: alpine/openssl:3.5.10
+    entrypoint: ["/bin/sh", "/create-inner-token.sh"]
+    environment:
+      SECURITY_MFA_AUTHZ_CLIENT_SECRET: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:?set SECURITY_MFA_AUTHZ_CLIENT_SECRET to a client secret of your own}
+    volumes:
+      - ./wiremock/authz/create-inner-token.sh:/create-inner-token.sh:ro
+      - ./wiremock/authz/mappings/token-exchange.json:/token-exchange.json:ro
+      - authz-mappings:/authz/mappings
+
+  # ── WireMock Authorization Service (token exchange, RFC 8693) ────────────────
   wiremock-authz:
     image: wiremock/wiremock:4.0.0-beta.44-1
     command:
       - "--port=8080"
     volumes:
-      - ./wiremock/authz:/home/wiremock
+      - authz-mappings:/home/wiremock/mappings:ro
+    environment:
+      # WireMock doesn't read it; with another secret Compose then restarts it with the new mappings
+      SECURITY_MFA_AUTHZ_CLIENT_SECRET: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:?set SECURITY_MFA_AUTHZ_CLIENT_SECRET to a client secret of your own}
+    depends_on:
+      authz-token:
+        condition: service_completed_successfully
     ports:
       - "8083:8080"
     healthcheck:
@@ -104,7 +122,7 @@ services:
       SPRING_PROFILES_ACTIVE: security-mfa,mtls
       MFE_ADAPTER_MICROSERVICE_BASE_URL: http://ms:8081
       SECURITY_MFA_CLIENT_SECRET: ${SECURITY_MFA_CLIENT_SECRET:?set SECURITY_MFA_CLIENT_SECRET to a client secret of your own}
-      MFE_ADAPTER_AUTHZ_BASE_URL: http://wiremock-authz:8080
+      SECURITY_MFA_AUTHZ_CLIENT_SECRET: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:?set SECURITY_MFA_AUTHZ_CLIENT_SECRET to a client secret of your own}
     volumes:
       - mfa-certs:/certs:ro
     # No published port: only the gateway reaches the MFA, over mutual TLS on port 8443
@@ -181,3 +199,4 @@ services:
 volumes:
   gateway-certs:
   mfa-certs:
+  authz-mappings:

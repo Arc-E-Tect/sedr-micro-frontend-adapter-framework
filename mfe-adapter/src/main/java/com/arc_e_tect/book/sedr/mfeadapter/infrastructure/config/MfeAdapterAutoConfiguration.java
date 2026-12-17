@@ -11,6 +11,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterExceptionHandler;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionInnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.UserSession;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ValidUserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionExtractionStrategy;
@@ -59,16 +60,21 @@ public class MfeAdapterAutoConfiguration {
     @ConditionalOnMissingBean
     public HandleRequestUseCase handleRequestUseCase(
             ObjectProvider<InnerTokenServicePort> innerTokenService,
+            ObjectProvider<SessionInnerToken> sessionInnerToken,
             MicroserviceClientPort microserviceClient,
             ObjectProvider<RequestValidator> requestValidators,
             ObjectProvider<RequestTransformer> requestTransformers,
             ObjectProvider<ResponseTransformer> responseTransformers) {
         return new MfeAdapterRequestApplicationService(
-                innerTokenService.getIfAvailable(),
+                reused(innerTokenService.getIfAvailable(), sessionInnerToken.getIfAvailable()),
                 microserviceClient,
                 requestValidators.orderedStream().toList(),
                 requestTransformers.orderedStream().toList(),
                 responseTransformers.orderedStream().toList());
+    }
+
+    private static InnerTokenServicePort reused(InnerTokenServicePort exchange, SessionInnerToken session) {
+        return exchange == null || session == null ? exchange : userToken -> session.of(userToken, exchange);
     }
 
     @Bean

@@ -12,14 +12,14 @@ System_Ext(secservice, "SecService")
 System_Ext(ms, "Microservice")
 
 System_Boundary(mfaSystem, "MFA Service") {
-    Container(mfaApp, "MFA Spring Boot App", "Java 21, Spring Boot 4", "Handles session management, inner-token swap, and request proxying.")
+    Container(mfaApp, "MFA Spring Boot App", "Java 21, Spring Boot 4", "Handles session management, inner-token exchange, and request proxying.")
     ContainerDb(h2, "H2 In-Memory DB", "H2", "Stores active sessions. Replace with a shared store in production.")
 }
 
 Rel(ag, mfaApp, "REST (mTLS)", "HTTPS")
 Rel(mfaApp, ms, "REST (mTLS + inner-token)", "HTTPS")
 Rel(mfaApp, idp, "OAuth2 OIDC", "HTTPS")
-Rel(mfaApp, secservice, "Token swap", "HTTPS mTLS")
+Rel(mfaApp, secservice, "Token exchange", "HTTPS mTLS")
 Rel(mfaApp, h2, "Spring Session", "JDBC")
 Rel(user, ag, "HTTPS", "via MFE")
 @enduml

@@ -94,7 +94,7 @@ The MFE Adapter is never exposed to the public internet; only the AG can reach i
   Validates API keys, enforces rate limits, and forwards requests to the MFE Adapter over mutual TLS, with the headers `X-API-Key-Validated: true` and `X-API-Key-Scope`.
 
 | MFE Adapter
-| Session management, user-token / inner-token swap, request routing to the target MS.
+| Session management, user-token / inner-token exchange, request routing to the target MS.
   Implemented by this template.
 
 | Microservice (MS)
@@ -106,7 +106,7 @@ The MFE Adapter is never exposed to the public internet; only the AG can reach i
   Authenticates the user with OpenID Connect, and issues an ID token and an `access_token`.
 
 | Authorization Service
-| Swaps an OIDC user token for a short-lived inner token enriched with RBAC and ABAC claims.
+| Exchanges an OIDC user token for a short-lived inner token enriched with RBAC and ABAC claims.
 |===
 
 For a visual representation, see <<fig-c4-context>>.
@@ -151,7 +151,7 @@ The domain layer must not depend on any infrastructure framework.
 
 .Domain models
 * `UserToken` — wraps the raw OIDC `access_token` with its expiry, its subject and its refresh token; kept in the user's session.
-* `InnerToken` — the Authorization Service-issued inner token carrying RBAC/ABAC claims.
+* `InnerToken` — the Authorization Service-issued inner token carrying RBAC/ABAC claims; kept in the user's session until shortly before it expires.
 * `ProxiedRequest` / `ProxiedResponse` — transport-agnostic wrappers for HTTP request/response data forwarded to the MS.
 * `ValidationResult` — carries the outcome of SPI-based request validation.
 
@@ -192,7 +192,7 @@ The application layer orchestrates domain ports to implement use cases.
 It contains no domain model logic and no framework code.
 
 .Application services
-* `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: inner-token swap → SPI validation → SPI request transformation → MS forwarding → SPI response transformation.
+* `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: inner token → SPI validation → SPI request transformation → MS forwarding → SPI response transformation.
 * `LogoutApplicationService` — revokes the user token and its refresh token at logout; a revocation that fails is logged and doesn't stop the logout.
 
 ==== Infrastructure Layer
@@ -205,6 +205,7 @@ It adapts the domain ports to concrete technologies.
 * `OidcLogin` adds the login to the security filter chain: Spring Security's OAuth 2.0 client at `/auth/login` and `/auth/callback`, the check of the page after the login, and the start of the user's session; see <<_login>>.
 * `SessionController` answers `GET /auth/session`, with which the MFE checks whether the user has a valid session.
 * `UserSession` starts, reads and ends the user's session, an `HttpSession` that Spring Session keeps in its store.
+* `SessionInnerToken` keeps the inner token in the session, and has it exchanged again shortly before it expires; see <<_inner_token>>.
 * `ValidUserToken` gives the proxy controller the session's user token, refreshed when it expires; see <<_token_lifecycle>>.
 * `MfeAdapterExceptionHandler` answers the failures of those controllers with RFC 9457 problem details; see <<_error_propagation>>.
 * `GatewayTrustFilter` lets a request through only when the `GatewayTrustVerifier` trusts it; `X509GatewayTrustVerifier` is the default, which checks the AG's TLS client certificate and then the headers of the API-key handshake.
@@ -213,7 +214,7 @@ It adapts the domain ports to concrete technologies.
 * `MicroserviceRestClientAdapter` implements `MicroserviceClientPort` using a mTLS-capable `WebClient`; a `TokenRelay` adds the inner token to the forwarded request.
 * `OidcTokenRefreshAdapter` implements `UserTokenRefreshPort` with Spring Security's OAuth 2.0 client.
 * `OidcTokenRevocationAdapter` implements `TokenRevocationPort` with the revocation endpoint of the OIDC Provider's discovery document.
-* `AuthorizationServiceAdapter` implements `InnerTokenServicePort` by calling the Authorization Service token-swap endpoint.
+* `AuthorizationServiceAdapter` implements `InnerTokenServicePort` with OAuth 2.0 Token Exchange (RFC 8693), and checks the inner token with the Authorization Service's public keys.
 
 .Configuration
 * `MfeAdapterAutoConfiguration` — Spring Boot auto-configuration: the framework is a library, and an MFA gets all of the beans below from it, without component scanning of the framework's packages.
@@ -294,7 +295,7 @@ The MFA therefore starts while the provider is down, and users with a session ke
 
 === Session Management
 
-After a successful login, the MFE Adapter starts a session that holds the OIDC user token, its refresh token and Spring Security's context.
+After a successful login, the MFE Adapter starts a session that holds the OIDC user token, its refresh token, later the inner token, and Spring Security's context.
 Spring Session keeps the session in a relational database (H2 by default) and issues a random, opaque session identifier to the MFE in a cookie.
 The cookie never carries the actual token, which remains server-side only.
 A login always starts a new session and deletes the one the browser already had, so an identifier planted before the login is worth nothing after it (session fixation).
@@ -341,16 +342,28 @@ A logout revokes the refresh token first and then the access token, and always e
 When the OIDC Provider can't revoke them, the MFA logs a warning: keeping the session open would leave the user logged in, which is worse than tokens that live on at the provider until they expire.
 
 The session holds only the tokens.
-The client's secret stays in the configuration and never reaches the session store.
+The clients' secrets stay in the configuration and never reach the session store.
 
+[[_inner_token]]
 === Inner Token
 
-With token exchange on (`mfe-adapter.security.token-exchange.enabled=true`), the MFE Adapter calls the Authorization Service for each proxied request to swap the OIDC user token for a short-lived inner token.
-The inner token carries RBAC and ABAC claims that the MS uses for fine-grained authorization.
-The inner token is never stored; it is acquired per-request.
+With token exchange on (`mfe-adapter.security.token-exchange.enabled=true`), the MFE Adapter exchanges the OIDC user token for a short-lived inner token at the Authorization Service, with OAuth 2.0 Token Exchange (RFC 8693).
+The inner token is a signed JWT whose claims hold the user's roles and attributes, with which the MS enforces RBAC and ABAC.
+
+The MFE Adapter checks the token's signature, type and expiry with the Authorization Service's public keys before it uses the token or its claims.
+A token that fails never reaches the MS, and the request gets HTTP 502.
+A valid token without roles does: the MS decides what the user may do, and refuses a user without roles with HTTP 403.
+
+The inner token is kept in the user's session and reused until one minute before it expires.
+
+* It ends with the session, so it isn't used after a logout, and all replicas share it.
+* Requests of one session that arrive together at one replica wait for one exchange.
+  Two replicas may each make one; both tokens work, and the session keeps the last.
+* Changed roles take effect with the next inner token, so its lifetime is the Authorization Service's choice between load and delay.
+
 With token relay on (`mfe-adapter.security.token-relay.enabled=true`), the `TokenRelay` attaches it to the outbound MS call, by default as a `Bearer` token (RFC 6750).
 
-With token exchange off, the token-swap step is skipped, and with token relay off no `Authorization` header is added to the forwarded request.
+With token exchange off, there is no inner token, and with token relay off no `Authorization` header is added to the forwarded request.
 This is useful during development or when the downstream service does not require inner-token validation.
 
 === mTLS
@@ -368,7 +381,7 @@ plantuml::design/diagrams/sequence-authentication.puml[format=svg,opts=inline]
 
 === Simple Request Forwarding
 
-When the consuming team registers no SPI beans, the MFE Adapter applies the minimal pipeline: gateway trust → session resolution → Authorization Service token swap → MS forwarding.
+When the consuming team registers no SPI beans, the MFE Adapter applies the minimal pipeline: gateway trust → session resolution → inner token → MS forwarding.
 This is the default behaviour and requires no custom code.
 
 [[fig-seq-simple]]
