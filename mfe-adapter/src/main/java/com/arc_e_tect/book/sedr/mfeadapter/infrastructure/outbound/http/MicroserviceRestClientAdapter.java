@@ -1,9 +1,9 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.PassThroughRoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
@@ -28,7 +28,7 @@ import java.util.Optional;
  * Adapter that forwards HTTP requests to the associated microservice using the
  * {@code microserviceWebClient}.
  *
- * <p>The inner token reaches the microservice only through a {@link TokenRelay}
+ * <p>The token reaches the microservice only through a {@link TokenRelay}
  * (token-relay capability), which sets its headers after the inbound headers
  * are copied; without one the microservice receives no token.
  * The microservice's response, whatever its
@@ -76,7 +76,7 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
     }
 
     @Override
-    public ProxiedResponse forward(ProxiedRequest request, InnerToken innerToken) {
+    public ProxiedResponse forward(ProxiedRequest request, RelayedToken token) {
         URI uri = buildUri(request);
         log.debug("Forwarding {} {} to MS: {}", request.getMethod(), request.getPath(), uri);
 
@@ -96,8 +96,8 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
                     if (forwardScope) {
                         headers.set(ag.getScopeHeader(), request.getApiKeyScope().name());
                     }
-                    if (tokenRelay != null && innerToken != null) {
-                        tokenRelay.relay(headers, innerToken);
+                    if (tokenRelay != null && token != null) {
+                        tokenRelay.relay(headers, token);
                     }
                 })
                 .bodyValue(request.getBody())

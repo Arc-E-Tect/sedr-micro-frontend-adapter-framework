@@ -2,13 +2,12 @@ package com.arc_e_tect.book.sedr.mfeadapter.application.service;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.ValidationException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ValidationResult;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator;
@@ -18,12 +17,13 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * Application service that orchestrates the MFA's core request-handling flow:
  * <ol>
- *   <li>Get the inner token for the user token (skipped when the token-exchange
- *       capability is off, which leaves no {@link InnerTokenServicePort}).</li>
+ *   <li>Get the token for the microservice: the inner token for the user token, or the
+ *       user token itself (skipped when the microservice gets none).</li>
  *   <li>Run all applicable {@link RequestValidator}s.</li>
  *   <li>Run all applicable {@link RequestTransformer}s.</li>
  *   <li>Forward the request to the microservice.</li>
@@ -35,27 +35,27 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
 
     private static final Logger log = LoggerFactory.getLogger(MfeAdapterRequestApplicationService.class);
 
-    private final InnerTokenServicePort innerTokenService;
+    private final Function<UserToken, ? extends RelayedToken> microserviceToken;
     private final MicroserviceClientPort microserviceClient;
     private final List<RequestValidator> requestValidators;
     private final List<RequestTransformer> requestTransformers;
     private final List<ResponseTransformer> responseTransformers;
 
     /**
-     * @param innerTokenService    the inner-token exchange; {@code null} when the
-     *                             token-exchange capability is off
+     * @param microserviceToken    gives the token for the microservice, such as the inner token,
+     *                             for the user token; {@code null} when there is none to give
      * @param microserviceClient   the client that forwards requests to the microservice
      * @param requestValidators    the request validators, in order
      * @param requestTransformers  the request transformers, in order
      * @param responseTransformers the response transformers, in order
      */
     public MfeAdapterRequestApplicationService(
-            InnerTokenServicePort innerTokenService,
+            Function<UserToken, ? extends RelayedToken> microserviceToken,
             MicroserviceClientPort microserviceClient,
             List<RequestValidator> requestValidators,
             List<RequestTransformer> requestTransformers,
             List<ResponseTransformer> responseTransformers) {
-        this.innerTokenService = innerTokenService;
+        this.microserviceToken = microserviceToken;
         this.microserviceClient = microserviceClient;
         this.requestValidators = requestValidators;
         this.requestTransformers = requestTransformers;
@@ -66,15 +66,15 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
     public ProxiedResponse handle(ProxiedRequest request, UserToken userToken) {
         log.debug("Handling proxied request: {} {}", request.getMethod(), request.getPath());
 
-        // 1. Get the inner token for the user token — conditional on config
-        InnerToken innerToken = null;
-        if (innerTokenService != null) {
+        // 1. Get the token for the microservice — conditional on config
+        RelayedToken token = null;
+        if (microserviceToken != null) {
             if (userToken == null) {
                 throw new AuthenticationException("The session holds no user token");
             }
-            innerToken = innerTokenService.swapForInnerToken(userToken);
+            token = microserviceToken.apply(userToken);
         } else {
-            log.debug("Token exchange skipped – the token-exchange capability is off");
+            log.debug("No token for the microservice – token exchange and the relay of the user token are off");
         }
 
         // 2. Run validators
@@ -84,7 +84,7 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
         ProxiedRequest transformedRequest = applyRequestTransformers(request);
 
         // 4. Forward to microservice
-        ProxiedResponse msResponse = microserviceClient.forward(transformedRequest, innerToken);
+        ProxiedResponse msResponse = microserviceClient.forward(transformedRequest, token);
 
         // 5. Apply response transformers
         return applyResponseTransformers(msResponse, request);

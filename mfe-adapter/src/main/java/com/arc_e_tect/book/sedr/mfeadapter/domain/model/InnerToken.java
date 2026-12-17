@@ -19,7 +19,7 @@ import java.util.Map;
  * @param expiresAt   expiry instant of this token; {@code null} when nobody says, and then the token isn't reused
  */
 public record InnerToken(String tokenValue, Map<String, Object> claims, Instant expiresAt)
-        implements Serializable {
+        implements RelayedToken, Serializable {
 
     /**
      * Returns {@code true} when the inner token has expired.

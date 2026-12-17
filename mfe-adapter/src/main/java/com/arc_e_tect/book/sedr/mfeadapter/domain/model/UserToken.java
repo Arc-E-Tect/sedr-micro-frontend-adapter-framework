@@ -10,7 +10,7 @@ import java.time.Instant;
  * <p>The token is an opaque or JWT value returned by the identity provider
  * after successful authentication.  The MFA keeps it server-side, in the user's
  * session (hence {@link Serializable}), and presents it to SecService for swapping
- * into an inner token.
+ * into an inner token, or relays it to the microservice when it holds all roles itself.
  *
  * @param tokenValue   the raw token string (JWT or opaque)
  * @param expiresAt    expiry instant of the token; {@code null} when the provider doesn't say
@@ -19,7 +19,7 @@ import java.time.Instant;
  *                     {@code null} when there is none
  */
 public record UserToken(String tokenValue, Instant expiresAt, String subject, String refreshToken)
-        implements Serializable {
+        implements RelayedToken, Serializable {
 
     /** A user token that can't be refreshed. */
     public UserToken(String tokenValue, Instant expiresAt, String subject) {

@@ -2,6 +2,8 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.LogoutApplicationService;
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.MfeAdapterRequestApplicationService;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
@@ -58,6 +60,7 @@ import org.springframework.session.config.annotation.web.http.EnableSpringHttpSe
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -65,6 +68,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 /**
  * The framework's auto-configuration, as a consuming application gets it:
@@ -95,6 +99,7 @@ class MfeAdapterAutoConfigurationTest {
             EXCHANGE_PROVIDER + "jwk-set-uri=https://authz.example.com/keys"};
     private static final String TOKEN_EXCHANGE = "mfe-adapter.security.token-exchange.enabled=true";
     private static final String TOKEN_RELAY = "mfe-adapter.security.token-relay.enabled=true";
+    private static final String USER_TOKEN_RELAYED = "mfe-adapter.security.token-relay.token=user";
     private static final String GATEWAY_TRUST = "mfe-adapter.security.gateway-trust.enabled=true";
     private static final String TRUSTED_GATEWAY = "mfe-adapter.api-gateway.trusted-subjects=api-gateway";
 
@@ -254,6 +259,29 @@ class MfeAdapterAutoConfigurationTest {
         }
 
         @Test
+        @DisplayName("mfe-adapter.security.token-relay.token=user: the user token relayed, with no Authorization Service")
+        void userTokenRelay() {
+            contextRunner.withPropertyValues(SESSION, TOKEN_RELAY, USER_TOKEN_RELAYED).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).getBean(TokenRelay.class).isInstanceOf(BearerTokenRelay.class);
+                assertThat(context).doesNotHaveBean(InnerTokenServicePort.class);
+            });
+        }
+
+        @Test
+        @DisplayName("mfe-adapter.security.token-relay.token=user while token relay is off: the user token stays in the MFA")
+        void userTokenWithTokenRelayOff() {
+            MicroserviceClientPort microservice = mock(MicroserviceClientPort.class);
+            ProxiedRequest request = ProxiedRequest.builder().method("GET").path("/v1/familyties").build();
+            contextRunner.withPropertyValues(SESSION, USER_TOKEN_RELAYED)
+                    .withBean(MicroserviceClientPort.class, () -> microservice).run(context -> {
+                        context.getBean(HandleRequestUseCase.class).handle(request,
+                                new UserToken("user-token", Instant.now().plusSeconds(300), "jdoe"));
+                        verify(microservice).forward(request, null);
+                    });
+        }
+
+        @Test
         @DisplayName("mfe-adapter.security.gateway-trust.enabled=true: the gateway-trust filter with the client-certificate check")
         void gatewayTrust() {
             contextRunner.withPropertyValues(GATEWAY_TRUST, TRUSTED_GATEWAY).run(context -> {
@@ -291,6 +319,23 @@ class MfeAdapterAutoConfigurationTest {
             contextRunner.withPropertyValues(SESSION, TOKEN_RELAY).run(context ->
                     assertFailedNaming(context, "mfe-adapter.security.token-relay.enabled",
                             "mfe-adapter.security.token-exchange.enabled=true"));
+        }
+
+        @Test
+        @DisplayName("relay of the user token without session")
+        void userTokenRelayWithoutSession() {
+            contextRunner.withPropertyValues(TOKEN_RELAY, USER_TOKEN_RELAYED).run(context ->
+                    assertFailedNaming(context, "mfe-adapter.security.token-relay.enabled",
+                            "mfe-adapter.security.session.enabled=true"));
+        }
+
+        @Test
+        @DisplayName("relay of the user token together with token exchange, whose inner token nobody would get")
+        void userTokenRelayWithTokenExchange() {
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE, TOKEN_RELAY, USER_TOKEN_RELAYED)
+                    .withPropertyValues(EXCHANGE_CLIENT).run(context ->
+                            assertFailedNaming(context, "mfe-adapter.security.token-relay.token",
+                                    "mfe-adapter.security.token-exchange.enabled=true"));
         }
 
         @Test

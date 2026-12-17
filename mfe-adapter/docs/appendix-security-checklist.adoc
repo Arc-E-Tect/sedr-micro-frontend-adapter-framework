@@ -94,6 +94,7 @@ The framework's security capabilities are off until switched on under `mfe-adapt
 - [ ] The session store is shared by all replicas, and access to it is restricted: it holds user tokens, refresh tokens, inner tokens and session identifiers.
 - [ ] The OIDC provider's access tokens live for minutes, and it hands out a refresh token, so a user who is blocked there is soon out of the MFA too.
 - [ ] Token exchange and token relay are on (`token-exchange.enabled`, `token-relay.enabled`) when the MS expects an inner token.
+- [ ] The user token itself goes to the MS (`token-relay.token=user`) only when there is no Authorization Service, and its audience (`aud`) names the MS.
 - [ ] The Authorization Service issues inner tokens that live for minutes, because changed roles take effect with the next one.
 - [ ] mTLS is on for outbound connections (`mtls.enabled`).
 - [ ] Every default replaced by a bean of the MFA (a `GatewayTrustVerifier`, `TokenRelay`, `SessionRepository`, …) is reviewed with the same care as the default it replaces.

@@ -4,6 +4,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavail
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
@@ -171,6 +172,36 @@ class MicroserviceRestClientAdapterTest {
         microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
                 .withHeader("X-Inner-Token", equalTo("tok-xyz"))
                 .withHeader("Authorization", absent()));
+    }
+
+    @Test
+    @DisplayName("forward – an alternative token relay can use the claims of an inner token")
+    void forward_withAlternativeRelay_canUseTheInnerTokensClaims() {
+        TokenRelay roles = (headers, token) -> {
+            if (token instanceof InnerToken innerToken) {
+                headers.set("X-Roles", String.valueOf(innerToken.getClaim("roles")));
+            }
+        };
+        MicroserviceRestClientAdapter relaying = adapterFor(microservice.baseUrl(), Optional.empty(),
+                Optional.of(roles));
+
+        relaying.forward(get("/v1/familyties"),
+                new InnerToken("tok-xyz", Map.of("roles", "ADMIN"), Instant.now().plusSeconds(300)));
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties")).withHeader("X-Roles", equalTo("ADMIN")));
+    }
+
+    @Test
+    @DisplayName("forward – with a user token and the Bearer token relay → sent as a Bearer token")
+    void forward_withUserTokenAndBearerRelay_sendsBearerToken() {
+        MicroserviceRestClientAdapter relaying = adapterFor(microservice.baseUrl(), Optional.empty(),
+                Optional.of(new BearerTokenRelay()));
+
+        relaying.forward(get("/v1/familyties"),
+                new UserToken("user-token", Instant.now().plusSeconds(300), "jdoe"));
+
+        microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
+                .withHeader("Authorization", equalTo("Bearer user-token")));
     }
 
     @Test

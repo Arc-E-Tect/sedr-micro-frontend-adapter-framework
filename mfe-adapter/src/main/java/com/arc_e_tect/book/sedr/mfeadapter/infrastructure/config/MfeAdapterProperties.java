@@ -75,8 +75,8 @@ public class MfeAdapterProperties {
         private Capability session = new Capability();
         /** The exchange of the user token for an inner token; requires {@link #session}. */
         private Capability tokenExchange = new Capability();
-        /** The inner token relayed to the microservice; requires {@link #tokenExchange}. */
-        private Capability tokenRelay = new Capability();
+        /** The user's token relayed to the microservice: {@link TokenRelay#getToken()}. */
+        private TokenRelay tokenRelay = new TokenRelay();
         /** Proof that a request comes through the API Gateway. */
         private Capability gatewayTrust = new Capability();
         /** mTLS on the framework's outbound clients, with the stores under {@code mfe-adapter.mtls}. */
@@ -88,8 +88,8 @@ public class MfeAdapterProperties {
         public void setSession(Capability session) { this.session = session; }
         public Capability getTokenExchange() { return tokenExchange; }
         public void setTokenExchange(Capability tokenExchange) { this.tokenExchange = tokenExchange; }
-        public Capability getTokenRelay() { return tokenRelay; }
-        public void setTokenRelay(Capability tokenRelay) { this.tokenRelay = tokenRelay; }
+        public TokenRelay getTokenRelay() { return tokenRelay; }
+        public void setTokenRelay(TokenRelay tokenRelay) { this.tokenRelay = tokenRelay; }
         public Capability getGatewayTrust() { return gatewayTrust; }
         public void setGatewayTrust(Capability gatewayTrust) { this.gatewayTrust = gatewayTrust; }
         public Capability getMtls() { return mtls; }
@@ -103,6 +103,24 @@ public class MfeAdapterProperties {
 
         public boolean isEnabled() { return enabled; }
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    }
+
+    /** The switch of the token relay, and which token it relays. */
+    public static class TokenRelay extends Capability {
+
+        /** A token that the microservice can get. */
+        public enum Token {
+            /** The inner token of the Authorization Service; requires {@link Security#tokenExchange}. */
+            INNER,
+            /** The user token itself, when it already holds all roles; requires {@link Security#session}. */
+            USER
+        }
+
+        /** The token that the microservice gets. Defaults to {@code inner}. */
+        private Token token = Token.INNER;
+
+        public Token getToken() { return token; }
+        public void setToken(Token token) { this.token = token; }
     }
 
     /**
