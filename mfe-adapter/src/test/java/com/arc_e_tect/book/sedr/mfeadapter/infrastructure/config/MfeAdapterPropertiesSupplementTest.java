@@ -55,7 +55,9 @@ class MfeAdapterPropertiesSupplementTest {
         security.setLogin(enabled());
         security.setSession(enabled());
         security.setTokenExchange(enabled());
-        security.setTokenRelay(enabled());
+        MfeAdapterProperties.TokenRelay tokenRelay = new MfeAdapterProperties.TokenRelay();
+        tokenRelay.setEnabled(true);
+        security.setTokenRelay(tokenRelay);
         security.setGatewayTrust(enabled());
         security.setMtls(enabled());
 
@@ -65,6 +67,16 @@ class MfeAdapterPropertiesSupplementTest {
         assertThat(security.getTokenRelay().isEnabled()).isTrue();
         assertThat(security.getGatewayTrust().isEnabled()).isTrue();
         assertThat(security.getMtls().isEnabled()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Token relay – the inner token by default, and the user token when asked for")
+    void tokenRelay_token() {
+        MfeAdapterProperties.TokenRelay tokenRelay = new MfeAdapterProperties.TokenRelay();
+        assertThat(tokenRelay.getToken()).isEqualTo(MfeAdapterProperties.TokenRelay.Token.INNER);
+
+        tokenRelay.setToken(MfeAdapterProperties.TokenRelay.Token.USER);
+        assertThat(tokenRelay.getToken()).isEqualTo(MfeAdapterProperties.TokenRelay.Token.USER);
     }
 
     private static MfeAdapterProperties.Capability enabled() {

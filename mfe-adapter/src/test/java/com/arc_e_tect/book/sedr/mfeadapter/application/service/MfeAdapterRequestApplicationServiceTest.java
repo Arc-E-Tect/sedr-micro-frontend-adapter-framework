@@ -50,7 +50,7 @@ class MfeAdapterRequestApplicationServiceTest {
     void setUp() {
         // No SPI implementations registered – framework no-ops
         service = new MfeAdapterRequestApplicationService(
-                innerTokenService, microserviceClient,
+                innerTokenService::swapForInnerToken, microserviceClient,
                 List.of(), List.of(), List.of());
     }
 
@@ -90,7 +90,7 @@ class MfeAdapterRequestApplicationServiceTest {
         RequestValidator rejectingValidator = request -> ValidationResult.failure("Country code XY not found");
 
         service = new MfeAdapterRequestApplicationService(
-                innerTokenService, microserviceClient,
+                innerTokenService::swapForInnerToken, microserviceClient,
                 List.of(rejectingValidator), List.of(), List.of());
 
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
@@ -113,7 +113,7 @@ class MfeAdapterRequestApplicationServiceTest {
         ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
 
         service = new MfeAdapterRequestApplicationService(
-                innerTokenService, microserviceClient,
+                innerTokenService::swapForInnerToken, microserviceClient,
                 List.of(), List.of(transformer), List.of());
 
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
@@ -138,7 +138,7 @@ class MfeAdapterRequestApplicationServiceTest {
         ResponseTransformer transformer = (resp, req) -> transformedResponse;
 
         service = new MfeAdapterRequestApplicationService(
-                innerTokenService, microserviceClient,
+                innerTokenService::swapForInnerToken, microserviceClient,
                 List.of(), List.of(), List.of(transformer));
 
         when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
@@ -179,7 +179,7 @@ class MfeAdapterRequestApplicationServiceTest {
         };
 
         service = new MfeAdapterRequestApplicationService(
-                innerTokenService, microserviceClient,
+                innerTokenService::swapForInnerToken, microserviceClient,
                 List.of(nonApplicableValidator), List.of(), List.of());
 
         ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
@@ -192,8 +192,8 @@ class MfeAdapterRequestApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("token exchange off (no token service) → request forwarded without an inner token")
-    void handle_tokenExchangeOff_forwardsWithoutInnerToken() {
+    @DisplayName("no token for the microservice → request forwarded without one")
+    void handle_noTokenForMicroservice_forwardsWithoutToken() {
         service = new MfeAdapterRequestApplicationService(
                 null, microserviceClient, List.of(), List.of(), List.of());
 
@@ -204,6 +204,32 @@ class MfeAdapterRequestApplicationServiceTest {
         ProxiedResponse result = service.handle(request, USER_TOKEN);
 
         assertThat(result).isSameAs(msResponse);
+    }
+
+    @Test
+    @DisplayName("the user token itself is for the microservice → request forwarded with it")
+    void handle_userTokenForMicroservice_forwardsWithUserToken() {
+        service = new MfeAdapterRequestApplicationService(
+                userToken -> userToken, microserviceClient, List.of(), List.of(), List.of());
+
+        ProxiedRequest request = buildRequest();
+        ProxiedResponse msResponse = ProxiedResponse.builder().statusCode(200).build();
+        when(microserviceClient.forward(request, USER_TOKEN)).thenReturn(msResponse);
+
+        assertThat(service.handle(request, USER_TOKEN)).isSameAs(msResponse);
+    }
+
+    @Test
+    @DisplayName("the user token itself is for the microservice, but there is none → AuthenticationException")
+    void handle_userTokenForMicroserviceWithoutUserToken_throwsAuthenticationException() {
+        service = new MfeAdapterRequestApplicationService(
+                userToken -> userToken, microserviceClient, List.of(), List.of(), List.of());
+
+        assertThatThrownBy(() -> service.handle(buildRequest(), null))
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("The session holds no user token");
+
+        verify(microserviceClient, never()).forward(any(), any());
     }
 
     @Test

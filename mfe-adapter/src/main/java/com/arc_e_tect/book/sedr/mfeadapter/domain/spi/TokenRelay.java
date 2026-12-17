@@ -1,12 +1,16 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
 import org.springframework.http.HttpHeaders;
 
 /**
- * SPI that decides how the inner token reaches the microservice.
+ * SPI that decides how the user's token reaches the microservice.
  *
- * <p>The framework calls it for every forwarded request that has an inner
+ * <p>The token is an {@link com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken},
+ * or, with {@code mfe-adapter.security.token-relay.token=user}, the
+ * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken} itself.
+ *
+ * <p>The framework calls it for every forwarded request that has such a
  * token, after the inbound headers are copied, so what it sets wins.
  * Without a {@code TokenRelay} the microservice receives no token.
  *
@@ -21,7 +25,7 @@ public interface TokenRelay {
      * Adds the token to the headers of the request to the microservice.
      *
      * @param outboundHeaders the headers of the forwarded request
-     * @param innerToken      the inner token obtained by the token exchange
+     * @param token           the token for the microservice
      */
-    void relay(HttpHeaders outboundHeaders, InnerToken innerToken);
+    void relay(HttpHeaders outboundHeaders, RelayedToken token);
 }

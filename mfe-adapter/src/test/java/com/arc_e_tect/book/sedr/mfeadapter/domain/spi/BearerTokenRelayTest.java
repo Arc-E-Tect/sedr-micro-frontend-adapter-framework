@@ -1,6 +1,7 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -23,6 +24,17 @@ class BearerTokenRelayTest {
         relay.relay(headers, new InnerToken("tok-xyz", Map.of(), Instant.now().plusSeconds(300)));
 
         assertThat(headers.get(HttpHeaders.AUTHORIZATION)).containsExactly("Bearer tok-xyz");
+    }
+
+    @Test
+    @DisplayName("sets a user token the same way, and nothing else of it")
+    void relay_setsUserTokenAsBearerToken() {
+        HttpHeaders headers = new HttpHeaders();
+
+        relay.relay(headers, new UserToken("user-token", Instant.now().plusSeconds(300), "jdoe", "a-refresh-token"));
+
+        assertThat(headers.get(HttpHeaders.AUTHORIZATION)).containsExactly("Bearer user-token");
+        assertThat(headers.size()).isEqualTo(1);
     }
 
     @Test

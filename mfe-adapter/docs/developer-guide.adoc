@@ -174,7 +174,8 @@ When a request arrives from the MFE the following steps occur in order:
 . *Inner token exchange* — With `mfe-adapter.security.token-exchange.enabled=true`, the MFA exchanges the user token for an inner token at the Authorization Service, and keeps that in the session until shortly before it expires.
   See <<_token_exchange>>.
 . *Forwarding* — The original request headers, query string, and body are forwarded to the microservice at `mfe-adapter.microservice.base-url`; the inbound `Authorization` header is not.
-  With `mfe-adapter.security.token-relay.enabled=true`, the inner token is added as a Bearer token.
+  With `mfe-adapter.security.token-relay.enabled=true`, the user's token is added as a Bearer token: the inner token, or the user token itself when so configured.
+  See <<_token_relay>>.
   The microservice response (status, headers, body) is returned to the MFE as-is, whatever its status: a `404` or `409` of the microservice reaches the MFE as `404` or `409`, with the microservice's body.
   See <<_error_handling>> for the answers the MFA gives itself.
 
@@ -480,9 +481,9 @@ The user token is refreshed when it expires; see <<_token_refresh>>.
 |`InnerTokenServicePort`
 
 |`token-relay.enabled`
-|The inner token sent to the microservice as a Bearer token (`BearerTokenRelay`, RFC 6750).
+|The inner token, or with `token-relay.token=user` the user token itself, sent to the microservice as a Bearer token (`BearerTokenRelay`, RFC 6750); see <<_token_relay>>.
 Without it the microservice receives no token.
-|`token-exchange`
+|`token-exchange`; with `token-relay.token=user` only `session`
 |`TokenRelay`
 
 |`gateway-trust.enabled`
@@ -763,7 +764,8 @@ UserSession.start(request, response, new UserToken(accessToken, expiresAt, subje
 === Token Refresh
 
 A user token usually expires long before the session does.
-With token exchange on, the MFA checks the token before each proxied request, so no expired token reaches the Authorization Service.
+When the MFA sends the user token to another service, it checks the token before each proxied request, so no expired token leaves the MFA.
+That is so with token exchange on, and when the user token itself is relayed to the microservice (<<_token_relay>>).
 A token that has expired, or will within a minute, is refreshed at the OIDC provider with the session's refresh token.
 
 [cols="2,3"]
@@ -793,7 +795,7 @@ Requests that arrive together share one refresh, because many providers accept a
 A `UserTokenRefreshPort` bean replaces the call to the provider.
 It throws an `AuthenticationException` when the user has to log in again.
 
-With token exchange off, the MFA doesn't use the user token, so it doesn't refresh it and its expiry has no effect.
+Otherwise the MFA doesn't use the user token, so it doesn't refresh it and its expiry has no effect.
 
 [[_token_exchange]]
 === Token Exchange
@@ -894,6 +896,50 @@ Earlier versions had a protocol of their own: `POST` to `mfe-adapter.authorizati
 Both settings are gone.
 Use the registration above when your Authorization Service speaks RFC 8693, and an `InnerTokenServicePort` bean when it doesn't.
 
+[[_token_relay]]
+=== Token Relay
+
+With `mfe-adapter.security.token-relay.enabled=true` the MFA sends a token of the user to the microservice, as a Bearer token.
+`mfe-adapter.security.token-relay.token` says which one:
+
+[cols="1,3,2"]
+|===
+|Value |The microservice gets |It needs
+
+|`inner` (default)
+|the inner token of the Authorization Service; see <<_token_exchange>>
+|`token-exchange.enabled=true`
+
+|`user`
+|the user token of the OIDC provider itself
+|`session.enabled=true`, and token exchange off
+|===
+
+Choose `user` when there is no Authorization Service, because the user token already holds all the roles that the microservice needs:
+
+[source,yaml]
+----
+mfe-adapter:
+  security:
+    login:
+      enabled: true
+    session:
+      enabled: true
+    token-relay:
+      enabled: true
+      token: user        # there is no Authorization Service
+----
+
+* The MFA refreshes the user token before it expires; see <<_token_refresh>>.
+  The refresh token itself never goes to the microservice.
+* The MFA doesn't check the user token's signature or audience, and can't read its roles.
+  The microservice checks the token, as it does with every token it gets, and answers `403` when the user's roles don't allow the call.
+* Let the OIDC provider name the microservice in the token's audience (`aud`), so the microservice can refuse tokens that are meant for another service.
+* Whoever gets the user token can use it everywhere it is accepted.
+  With several microservices, an inner token per microservice limits that.
+
+With `token: user` and token exchange both on, the MFA doesn't start: it would get an inner token that nobody receives.
+
 [[_csrf_protection]]
 === CSRF Protection
 
@@ -972,9 +1018,12 @@ A microservice that expects the inner token in a header of its own replaces the 
 ----
 @Bean
 TokenRelay innerTokenHeaderRelay() {
-    return (headers, innerToken) -> headers.set("X-Inner-Token", innerToken.tokenValue());
+    return (headers, token) -> headers.set("X-Inner-Token", token.tokenValue());
 }
 ----
+
+The token is a `RelayedToken`: an `InnerToken`, or the `UserToken` with `token-relay.token=user`.
+A relay that needs the claims of the inner token asks for its type first: `if (token instanceof InnerToken innerToken)`.
 
 The framework's ports are kept where Spring has no plug point of its own.
 Where Spring has one, that is the plug point, as Spring Session's `SessionRepository` is for sessions and Spring Security's `ClientRegistrationRepository` for the login.
@@ -1324,7 +1373,12 @@ The following table lists every supported property.
 
 | `mfe-adapter.security.token-relay.enabled`
 | `false`
-| The inner token sent to the microservice as a Bearer token; requires `token-exchange`.
+| The user's token sent to the microservice as a Bearer token; requires `token-exchange`, or only `session` when `token` is `user`.
+
+| `mfe-adapter.security.token-relay.token`
+| `inner`
+| The token that the microservice gets: `inner`, the inner token of the Authorization Service, or `user`, the user token itself.
+`user` can't be combined with token exchange.
 
 | `mfe-adapter.security.gateway-trust.enabled`
 | `false`

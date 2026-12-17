@@ -1,6 +1,8 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.MfeAdapterRequestApplicationService;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
@@ -26,6 +28,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * Spring Boot auto-configuration of the MFE Adapter framework.
@@ -61,20 +64,31 @@ public class MfeAdapterAutoConfiguration {
     public HandleRequestUseCase handleRequestUseCase(
             ObjectProvider<InnerTokenServicePort> innerTokenService,
             ObjectProvider<SessionInnerToken> sessionInnerToken,
+            MfeAdapterProperties mfeAdapterProperties,
             MicroserviceClientPort microserviceClient,
             ObjectProvider<RequestValidator> requestValidators,
             ObjectProvider<RequestTransformer> requestTransformers,
             ObjectProvider<ResponseTransformer> responseTransformers) {
         return new MfeAdapterRequestApplicationService(
-                reused(innerTokenService.getIfAvailable(), sessionInnerToken.getIfAvailable()),
+                relaysUserToken(mfeAdapterProperties.getSecurity().getTokenRelay())
+                        ? userToken -> userToken
+                        : innerToken(innerTokenService.getIfAvailable(), sessionInnerToken.getIfAvailable()),
                 microserviceClient,
                 requestValidators.orderedStream().toList(),
                 requestTransformers.orderedStream().toList(),
                 responseTransformers.orderedStream().toList());
     }
 
-    private static InnerTokenServicePort reused(InnerTokenServicePort exchange, SessionInnerToken session) {
-        return exchange == null || session == null ? exchange : userToken -> session.of(userToken, exchange);
+    private static boolean relaysUserToken(MfeAdapterProperties.TokenRelay tokenRelay) {
+        return tokenRelay.isEnabled() && tokenRelay.getToken() == MfeAdapterProperties.TokenRelay.Token.USER;
+    }
+
+    // Without an exchange there is no inner token; with a session it is reused
+    private static Function<UserToken, InnerToken> innerToken(InnerTokenServicePort exchange, SessionInnerToken session) {
+        if (exchange == null) {
+            return null;
+        }
+        return session == null ? exchange::swapForInnerToken : userToken -> session.of(userToken, exchange);
     }
 
     @Bean

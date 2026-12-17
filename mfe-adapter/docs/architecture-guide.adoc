@@ -152,6 +152,7 @@ The domain layer must not depend on any infrastructure framework.
 .Domain models
 * `UserToken` — wraps the raw OIDC `access_token` with its expiry, its subject and its refresh token; kept in the user's session.
 * `InnerToken` — the Authorization Service-issued inner token carrying RBAC/ABAC claims; kept in the user's session until shortly before it expires.
+* `RelayedToken` — what a `TokenRelay` gets: the `InnerToken`, or the `UserToken` itself.
 * `ProxiedRequest` / `ProxiedResponse` — transport-agnostic wrappers for HTTP request/response data forwarded to the MS.
 * `ValidationResult` — carries the outcome of SPI-based request validation.
 
@@ -192,7 +193,7 @@ The application layer orchestrates domain ports to implement use cases.
 It contains no domain model logic and no framework code.
 
 .Application services
-* `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: inner token → SPI validation → SPI request transformation → MS forwarding → SPI response transformation.
+* `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: token for the MS → SPI validation → SPI request transformation → MS forwarding → SPI response transformation.
 * `LogoutApplicationService` — revokes the user token and its refresh token at logout; a revocation that fails is logged and doesn't stop the logout.
 
 ==== Infrastructure Layer
@@ -211,7 +212,7 @@ It adapts the domain ports to concrete technologies.
 * `GatewayTrustFilter` lets a request through only when the `GatewayTrustVerifier` trusts it; `X509GatewayTrustVerifier` is the default, which checks the AG's TLS client certificate and then the headers of the API-key handshake.
 
 .Outbound adapters
-* `MicroserviceRestClientAdapter` implements `MicroserviceClientPort` using a mTLS-capable `WebClient`; a `TokenRelay` adds the inner token to the forwarded request.
+* `MicroserviceRestClientAdapter` implements `MicroserviceClientPort` using a mTLS-capable `WebClient`; a `TokenRelay` adds the inner token, or the user token itself, to the forwarded request.
 * `OidcTokenRefreshAdapter` implements `UserTokenRefreshPort` with Spring Security's OAuth 2.0 client.
 * `OidcTokenRevocationAdapter` implements `TokenRevocationPort` with the revocation endpoint of the OIDC Provider's discovery document.
 * `AuthorizationServiceAdapter` implements `InnerTokenServicePort` with OAuth 2.0 Token Exchange (RFC 8693), and checks the inner token with the Authorization Service's public keys.
@@ -244,7 +245,7 @@ Security is built into the framework, opt-in and pluggable.
 It consists of six capabilities: login, session, token exchange, token relay, gateway trust and mTLS.
 Each has one switch, `mfe-adapter.security.<capability>.enabled`, and is off unless switched on.
 Each, except mTLS, has an auto-configuration of its own, whose defaults step aside for a bean of the same type.
-A capability whose prerequisite is off stops the MFA at startup: login and token exchange need sessions, and token relay needs token exchange.
+A capability whose prerequisite is off stops the MFA at startup: login and token exchange need sessions, and token relay needs token exchange, or only sessions when it relays the user token itself.
 
 The implementations follow industry standards and build on what Spring offers.
 A framework port is kept where Spring has no plug point of its own: `InnerTokenServicePort` for authorization services that don't speak OAuth 2.0 Token Exchange (RFC 8693), `TokenRelay` and `GatewayTrustVerifier`.
@@ -329,7 +330,7 @@ With sessions off, the MFA reads and starts no session, and proxies every reques
 === User Token Lifecycle
 
 The OIDC user token expires within minutes at most providers, the session after hours.
-With token exchange on, the MFE Adapter therefore refreshes the user token with its refresh token (RFC 6749, section 6), from one minute before it expires.
+When the user token leaves the MFE Adapter, for the token exchange or for the MS itself, the MFE Adapter therefore refreshes it with its refresh token (RFC 6749, section 6), from one minute before it expires.
 
 * The session ends, and the request gets HTTP 401, when the token has expired and can't be refreshed: the OIDC Provider refuses the refresh token, or never gave one.
   A user who is blocked at the OIDC Provider is thus out of the MFA when the current token expires.
@@ -363,7 +364,11 @@ The inner token is kept in the user's session and reused until one minute before
 
 With token relay on (`mfe-adapter.security.token-relay.enabled=true`), the `TokenRelay` attaches it to the outbound MS call, by default as a `Bearer` token (RFC 6750).
 
-With token exchange off, there is no inner token, and with token relay off no `Authorization` header is added to the forwarded request.
+An MFA without an Authorization Service can relay the user token itself, when that already holds all the user's roles (`mfe-adapter.security.token-relay.token=user`).
+This has to be configured, so the user token never leaves the MFA by accident, and can't be combined with token exchange.
+The diagrams in this guide show the inner token; with the user token relayed, the step to the Authorization Service isn't there and the `Authorization` header holds the user token.
+
+With token relay off, no `Authorization` header is added to the forwarded request.
 This is useful during development or when the downstream service does not require inner-token validation.
 
 === mTLS
