@@ -34,6 +34,36 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "lisa",
+      "enabled": true,
+      "email": "lisa@example.com",
+      "emailVerified": true,
+      "firstName": "Lisa",
+      "lastName": "Smit",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SECURITY_MFA_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "piet",
+      "enabled": true,
+      "email": "piet@example.com",
+      "emailVerified": true,
+      "firstName": "Piet",
+      "lastName": "Smit",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SECURITY_MFA_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
     }
   ]
 }

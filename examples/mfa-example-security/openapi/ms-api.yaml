@@ -6,6 +6,11 @@ info:
   description: |
     REST API for the Family Ties microservice.
     Manages persons and their family relationships.
+
+    In the security example every request needs an inner token: an access token of the Authorization Service (RFC 9068) for the audience `family-ties`.
+    The MFA gets it for the user and sends it as a Bearer token.
+    The user's roles in its `roles` claim say what is allowed: `READER` allows every `GET`, and `EDITOR` allows everything.
+    Every error is RFC 9457 problem details (`application/problem+json`).
   contact:
     name: Arc-E-Tect
     url: https://arc-e-tect.com
@@ -19,6 +24,11 @@ tags:
     description: Manage persons in the family tree
   - name: relationships
     description: Manage relationships between persons
+  - name: system
+    description: Operational endpoints
+
+security:
+  - innerToken: []
 
 paths:
   /v1/familyties:
@@ -50,8 +60,31 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '401':
+          description: The request has no valid inner token
+          headers:
+            WWW-Authenticate:
+              description: The Bearer challenge (RFC 6750), with `error="invalid_token"` when the request has a token
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '403':
+          description: The user doesn't have the role `EDITOR`
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
         '409':
           description: Person already exists
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The inner token can't be checked, because the Authorization Service's keys can't be fetched
           content:
             application/problem+json:
               schema:
@@ -94,8 +127,31 @@ paths:
                 type: array
                 items:
                   $ref: './components/shared/PersonResponse.yaml'
+        '401':
+          description: The request has no valid inner token
+          headers:
+            WWW-Authenticate:
+              description: The Bearer challenge (RFC 6750), with `error="invalid_token"` when the request has a token
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '403':
+          description: The user doesn't have the role `READER` or `EDITOR`
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
         '404':
           description: No persons found with the given last name
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The inner token can't be checked, because the Authorization Service's keys can't be fetched
           content:
             application/problem+json:
               schema:
@@ -123,8 +179,31 @@ paths:
       responses:
         '204':
           description: Person deleted successfully
+        '401':
+          description: The request has no valid inner token
+          headers:
+            WWW-Authenticate:
+              description: The Bearer challenge (RFC 6750), with `error="invalid_token"` when the request has a token
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '403':
+          description: The user doesn't have the role `EDITOR`
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
         '404':
           description: Person not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The inner token can't be checked, because the Authorization Service's keys can't be fetched
           content:
             application/problem+json:
               schema:
@@ -154,6 +233,23 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '401':
+          description: The request has no valid inner token
+          headers:
+            WWW-Authenticate:
+              description: The Bearer challenge (RFC 6750), with `error="invalid_token"` when the request has a token
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '403':
+          description: The user doesn't have the role `EDITOR`
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
         '404':
           description: One or more persons not found
           content:
@@ -162,6 +258,12 @@ paths:
                 $ref: './components/shared/ProblemDetail.yaml'
         '409':
           description: Relationship already exists
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The inner token can't be checked, because the Authorization Service's keys can't be fetched
           content:
             application/problem+json:
               schema:
@@ -196,8 +298,31 @@ paths:
                 type: array
                 items:
                   $ref: './components/shared/PersonResponse.yaml'
+        '401':
+          description: The request has no valid inner token
+          headers:
+            WWW-Authenticate:
+              description: The Bearer challenge (RFC 6750), with `error="invalid_token"` when the request has a token
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '403':
+          description: The user doesn't have the role `READER` or `EDITOR`
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
         '404':
           description: No relations found
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The inner token can't be checked, because the Authorization Service's keys can't be fetched
           content:
             application/problem+json:
               schema:
@@ -208,6 +333,7 @@ paths:
       tags: [system]
       operationId: health
       summary: Health check endpoint
+      security: []
       responses:
         '200':
           description: Service is healthy
@@ -219,3 +345,12 @@ paths:
                   status:
                     type: string
                     example: UP
+
+components:
+  securitySchemes:
+    innerToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        The inner token, which the MFA gets at the Authorization Service in exchange for the user token (RFC 8693).

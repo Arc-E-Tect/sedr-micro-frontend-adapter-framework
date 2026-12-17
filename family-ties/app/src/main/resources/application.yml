@@ -46,3 +46,7 @@ server:
 familyties:
   pagination:
     max-size: 10
+  # Off by default. With it on, only a user with the right role in the inner token gets an answer;
+  # it then needs jwk-set-uri, issuer-uri and audiences under spring.security.oauth2.resourceserver.jwt
+  # security:
+  #   enabled: true

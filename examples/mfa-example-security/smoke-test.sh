@@ -17,11 +17,13 @@
 #   6. a callback that belongs to no login is refused,
 #   7. the signed-in user can add a person, but only with the CSRF token,
 #   8. the MFA gets the inner token at the Authorization Service once for the whole session,
-#   9. a logout, which needs the CSRF token too and revokes the token at the identity
+#   9. the microservice refuses a request without an inner token, and allows a user only
+#      what the roles in the inner token allow,
+#  10. a logout, which needs the CSRF token too and revokes the token at the identity
 #      provider, ends the session,
 # and stops the example again, with its volumes and network.
 #
-# The demo user's password and the MFA's client secrets come from SECURITY_MFA_USER_PASSWORD,
+# The demo users' password and the MFA's client secrets come from SECURITY_MFA_USER_PASSWORD,
 # SECURITY_MFA_CLIENT_SECRET and SECURITY_MFA_AUTHZ_CLIENT_SECRET; without them the test makes
 # random ones.
 set -euo pipefail
@@ -35,7 +37,11 @@ API_KEY=security-example-mfe
 PATH_UNDER_TEST=/v1/dutch/familyties/lastnames/Smit
 IDP=http://localhost:8082
 AUTHZ=http://localhost:8083
-DEMO_USER=jan
+MS=http://localhost:8081
+# The demo users, by the role that the Authorization Service gives them
+EDITOR=jan
+READER=lisa
+WITHOUT_ROLES=piet
 failures=0
 
 check() {
@@ -59,6 +65,21 @@ answer_of() {
            END { print status detail }' || true
 }
 
+# Signs this user in as a browser with this cookie file does: follows the login to the identity
+# provider's sign-in page, and the form back to the MFE. Prints the status and address it ends on.
+sign_in() {
+  local user=$1 jar=$2 page form
+  page=$(curl -sL -c "$jar" -b "$jar" "$MFE/auth/login?redirect_uri=/persons" || true)
+  form=$(grep -o 'action="[^"]*"' <<<"$page" | head -1 | cut -d'"' -f2 | sed 's/&amp;/\&/g' || true)
+  curl -sL -c "$jar" -b "$jar" -o /dev/null -w '%{http_code} %{url_effective}' \
+    --data-urlencode "username=$user" --data-urlencode "password=$SECURITY_MFA_USER_PASSWORD" "${form:-$IDP}" || true
+}
+
+# The CSRF token is in a cookie that JavaScript can read; the MFE repeats it in a header
+csrf_token_in() {
+  awk '$6 == "__Host-XSRF-TOKEN" { print $7 }' "$1"
+}
+
 # Without the secrets Compose must stop and say which one is missing
 for secret in SECURITY_MFA_CLIENT_SECRET SECURITY_MFA_AUTHZ_CLIENT_SECRET SECURITY_MFA_USER_PASSWORD; do
   message=$(SECURITY_MFA_CLIENT_SECRET=x SECURITY_MFA_AUTHZ_CLIENT_SECRET=x SECURITY_MFA_USER_PASSWORD=x env -u "$secret" docker compose config -q 2>&1 || true)
@@ -69,7 +90,9 @@ export SECURITY_MFA_AUTHZ_CLIENT_SECRET=${SECURITY_MFA_AUTHZ_CLIENT_SECRET:-$(op
 export SECURITY_MFA_USER_PASSWORD=${SECURITY_MFA_USER_PASSWORD:-$(openssl rand -hex 24)}
 
 cookies=$(mktemp)
-trap 'rm -f "$cookies"; docker compose down -v --remove-orphans >/dev/null 2>&1' EXIT
+reader_cookies=$(mktemp)
+no_roles_cookies=$(mktemp)
+trap 'rm -f "$cookies" "$reader_cookies" "$no_roles_cookies"; docker compose down -v --remove-orphans >/dev/null 2>&1' EXIT
 
 if ! docker compose up -d --build --wait mfe; then
   echo "FAIL  the example starts; the MFE's last log lines:"
@@ -94,13 +117,9 @@ check "a client inside the network without the gateway's certificate gets no ans
 
 check "the MFE answers" 200 "$(status_of "$MFE/")"
 
-# The browser follows the login to the identity provider's sign-in page, and the form back to the MFE
-sign_in_page=$(curl -sL -c "$cookies" -b "$cookies" -w '\n%{url_effective}' "$MFE/auth/login?redirect_uri=/persons" || true)
-check "a login through the MFE leads to the identity provider" "$IDP/realms/mfa" "$(tail -1 <<<"$sign_in_page" | cut -d/ -f1-5)"
-form=$(grep -o 'action="[^"]*"' <<<"$sign_in_page" | head -1 | cut -d'"' -f2 | sed 's/&amp;/\&/g' || true)
-check "signing in there ends on the page that the login asked for" "200 $MFE/persons" "$(curl -sL -c "$cookies" -b "$cookies" \
-  -o /dev/null -w '%{http_code} %{url_effective}' \
-  --data-urlencode "username=$DEMO_USER" --data-urlencode "password=$SECURITY_MFA_USER_PASSWORD" "${form:-$IDP}" || true)"
+check "a login through the MFE leads to the identity provider" "$IDP/realms/mfa" "$(curl -sL -c "$cookies" -b "$cookies" \
+  -o /dev/null -w '%{url_effective}' "$MFE/auth/login?redirect_uri=/persons" | cut -d/ -f1-5 || true)"
+check "signing in there ends on the page that the login asked for" "200 $MFE/persons" "$(sign_in "$EDITOR" "$cookies")"
 # curl marks an HttpOnly cookie with this prefix in its cookie file
 check "the login gives the browser a session cookie that JavaScript cannot read" 1 \
   "$(grep -c '^#HttpOnly_.*__Host-mfa-session' "$cookies" || true)"
@@ -110,8 +129,7 @@ check "the MFE can ask for the session: there is none" 401 "$(status_of "$MFE/au
 check "a callback that belongs to no login is refused" 401 "$(status_of "$MFE/auth/callback?code=stolen&state=guessed")"
 check "a login that asks for a page elsewhere is refused" 400 "$(status_of "$MFE/auth/login?redirect_uri=https://evil.example/")"
 
-# The token is in a cookie that JavaScript can read; the MFE repeats it in a header
-csrf_token=$(awk '$6 == "__Host-XSRF-TOKEN" { print $7 }' "$cookies")
+csrf_token=$(csrf_token_in "$cookies")
 person='{"voornaam":"Smoke","achternaam":"Test"}'
 check "adding a person without the CSRF token is refused" "403 A valid CSRF token is required" "$(answer_of \
   -b "$cookies" -H "X-API-Key: $API_KEY" --json "$person" "$MFE/v1/dutch/familyties")"
@@ -125,6 +143,18 @@ check "both requests used the same inner token" 1 "$(curl -s "$AUTHZ/__admin/req
   "method": "POST", "urlPath": "/authz/oauth2/token",
   "formParameters": { "grant_type": { "equalTo": "urn:ietf:params:oauth:grant-type:token-exchange" } } }' \
   | grep -o '"count"[^,}]*' | tr -dc '0-9')"
+
+check "the microservice refuses a request without an inner token" "401 A valid inner token is required" \
+  "$(answer_of "$MS/v1/familyties/lastnames/Test")"
+check "a user who may only read can sign in" "200 $MFE/persons" "$(sign_in "$READER" "$reader_cookies")"
+check "that user can look up a person" 200 "$(status_of \
+  -b "$reader_cookies" -H "X-API-Key: $API_KEY" "$MFE/v1/dutch/familyties/lastnames/Test")"
+check "that user can't add one" "403 The user's roles don't allow this request" "$(answer_of \
+  -b "$reader_cookies" -H "X-API-Key: $API_KEY" -H "X-XSRF-TOKEN: $(csrf_token_in "$reader_cookies")" \
+  --json '{"voornaam":"Another","achternaam":"Test"}' "$MFE/v1/dutch/familyties")"
+check "a user without roles can sign in" "200 $MFE/persons" "$(sign_in "$WITHOUT_ROLES" "$no_roles_cookies")"
+check "that user can't even look up a person" "403 The user's roles don't allow this request" "$(answer_of \
+  -b "$no_roles_cookies" -H "X-API-Key: $API_KEY" "$MFE/v1/dutch/familyties/lastnames/Test")"
 
 check "a logout without the CSRF token is refused" "403 A valid CSRF token is required" "$(answer_of \
   -X POST -b "$cookies" "$MFE/auth/logout")"
