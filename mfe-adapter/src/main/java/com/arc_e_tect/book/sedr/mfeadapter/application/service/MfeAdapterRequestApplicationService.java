@@ -22,7 +22,7 @@ import java.util.List;
 /**
  * Application service that orchestrates the MFA's core request-handling flow:
  * <ol>
- *   <li>Swap the user token for an inner token at SecService (skipped when the token-exchange
+ *   <li>Get the inner token for the user token (skipped when the token-exchange
  *       capability is off, which leaves no {@link InnerTokenServicePort}).</li>
  *   <li>Run all applicable {@link RequestValidator}s.</li>
  *   <li>Run all applicable {@link RequestTransformer}s.</li>
@@ -66,7 +66,7 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
     public ProxiedResponse handle(ProxiedRequest request, UserToken userToken) {
         log.debug("Handling proxied request: {} {}", request.getMethod(), request.getPath());
 
-        // 1. Swap user token for inner token (SecService) — conditional on config
+        // 1. Get the inner token for the user token — conditional on config
         InnerToken innerToken = null;
         if (innerTokenService != null) {
             if (userToken == null) {
@@ -74,7 +74,7 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
             }
             innerToken = innerTokenService.swapForInnerToken(userToken);
         } else {
-            log.debug("SecService call skipped – the token-exchange capability is off");
+            log.debug("Token exchange skipped – the token-exchange capability is off");
         }
 
         // 2. Run validators

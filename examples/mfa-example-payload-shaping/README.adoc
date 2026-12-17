@@ -196,7 +196,7 @@ mfa-example-payload-shaping/
 Under `spring.profiles.active=payload-shaper` the security capabilities of the `mfe-adapter` framework stay off, their default, as in the vanilla profile; no code is needed:
 
 * login and session off — no session store, no login and logout endpoints, no client for an OIDC Provider; requests are proxied without a session
-* token exchange and token relay off — no SecService token swap (`AuthorizationServiceAdapter`), and no token sent to the microservice
+* token exchange and token relay off — no inner token from the Authorization Service (`AuthorizationServiceAdapter`), and no token sent to the microservice
 * gateway trust off — no check of gateway headers
 
 With `mfe-adapter.security.mtls.enabled=false` the framework's `WebClient` for the microservice uses plain HTTP.

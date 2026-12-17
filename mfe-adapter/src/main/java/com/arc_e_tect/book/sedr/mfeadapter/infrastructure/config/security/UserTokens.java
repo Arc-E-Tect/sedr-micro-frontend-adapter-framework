@@ -29,7 +29,11 @@ public final class UserTokens {
                 refreshToken == null ? null : refreshToken.getTokenValue());
     }
 
-    private static Instant expiry(OAuth2AccessToken token) {
+    /**
+     * @param token an access token from an answer of the provider
+     * @return when it expires; {@code null} when the provider didn't say
+     */
+    public static Instant expiry(OAuth2AccessToken token) {
         Duration lifetime = Duration.between(token.getIssuedAt(), token.getExpiresAt());
         return lifetime.equals(UNKNOWN_LIFETIME) ? null : token.getExpiresAt();
     }

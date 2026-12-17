@@ -90,8 +90,9 @@ class UserTokenRefreshTest {
         jdbc.update("DELETE FROM SPRING_SESSION");
         mockMvc = TestSessions.mockMvc(context);
         identityProvider.reset();
+        // Too short to be reused, so every request shows which user token the MFA sends
         given(authorizationService.swapForInnerToken(any()))
-                .willReturn(new InnerToken("inner-token", Map.of(), Instant.now().plusSeconds(600)));
+                .willReturn(new InnerToken("inner-token", Map.of(), Instant.now().plusSeconds(30)));
         given(microservice.forward(any(), any())).willReturn(ProxiedResponse.builder().statusCode(200).build());
     }
 

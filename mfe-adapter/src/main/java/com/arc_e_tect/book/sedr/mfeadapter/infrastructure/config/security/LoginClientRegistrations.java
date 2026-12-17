@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.SupplierClientRegistrationRepository;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.oidc.OidcScopes;
 
 import java.io.IOException;
@@ -40,8 +41,9 @@ public final class LoginClientRegistrations {
      * @throws InvalidConfigurationPropertyValueException when the login can't work with the properties
      */
     static ClientRegistrationRepository of(OAuth2ClientProperties properties) {
-        check(properties.getRegistration());
-        return new SupplierClientRegistrationRepository(() -> discover(properties));
+        OAuth2ClientProperties login = withLoginOnly(properties);
+        check(login.getRegistration());
+        return new SupplierClientRegistrationRepository(() -> discover(login));
     }
 
     /**
@@ -55,10 +57,23 @@ public final class LoginClientRegistrations {
         return ((Iterable<ClientRegistration>) clientRegistrations).iterator().next();
     }
 
+    // Other registrations, such as the token exchange's, are none of the login's business
+    private static OAuth2ClientProperties withLoginOnly(OAuth2ClientProperties properties) {
+        OAuth2ClientProperties login = new OAuth2ClientProperties();
+        login.getProvider().putAll(properties.getProvider());
+        properties.getRegistration().forEach((id, registration) -> {
+            String grantType = registration.getAuthorizationGrantType();
+            if (grantType == null || AuthorizationGrantType.AUTHORIZATION_CODE.getValue().equals(grantType)) {
+                login.getRegistration().put(id, registration);
+            }
+        });
+        return login;
+    }
+
     private static void check(Map<String, OAuth2ClientProperties.Registration> registrations) {
         if (registrations.size() != 1) {
             throw new InvalidConfigurationPropertyValueException(REGISTRATION, registrations.keySet(),
-                    "the login needs exactly one client registration");
+                    "the login needs exactly one client registration with the grant type authorization_code, which is the default");
         }
         String id = registrations.keySet().iterator().next();
         OAuth2ClientProperties.Registration registration = registrations.get(id);

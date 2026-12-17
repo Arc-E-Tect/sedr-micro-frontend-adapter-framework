@@ -37,14 +37,17 @@ else trusted
         end
         Ctrl -> Svc : handle(ProxiedRequest, userToken)
 
-        Svc -> SecSvc : swapForInnerToken(userToken)
+        opt no inner token in the session, or it expires within a minute
+            Svc -> SecSvc : swapForInnerToken(userToken)\n[token exchange, RFC 8693]
+            SecSvc -> SecSvc : check the inner token:\nsignature, type, expiry
+        end
         alt SecService cannot be reached
             Svc --> MFE : HTTP 503 Service Unavailable
-        else SecService answers with an error
+        else SecService answers with an error or an unusable token
             SecSvc --> Svc : error
             Svc --> MFE : HTTP 502 Bad Gateway
-        else inner token received
-            SecSvc --> Svc : innerToken
+        else inner token received, or still in the session
+            SecSvc --> Svc : innerToken, kept in the session
 
             note over Svc
                 No RequestValidator,

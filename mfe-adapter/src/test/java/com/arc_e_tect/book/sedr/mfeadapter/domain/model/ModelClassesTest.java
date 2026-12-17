@@ -37,6 +37,22 @@ class ModelClassesTest {
         assertThat(token.isExpired()).isTrue();
     }
 
+    @Test
+    @DisplayName("InnerToken – expiresWithin looks ahead")
+    void innerToken_expiresWithin() {
+        InnerToken token = new InnerToken("tok-abc", Map.of(), Instant.now().plusSeconds(60));
+        assertThat(token.expiresWithin(Duration.ofSeconds(90))).isTrue();
+        assertThat(token.expiresWithin(Duration.ofSeconds(30))).isFalse();
+    }
+
+    @Test
+    @DisplayName("InnerToken – without an expiry it can expire at any moment")
+    void innerToken_unknownExpiry() {
+        InnerToken token = new InnerToken("tok-abc", Map.of(), null);
+        assertThat(token.expiresWithin(Duration.ZERO)).isTrue();
+        assertThat(token.isExpired()).as("nobody says that it has expired").isFalse();
+    }
+
     // -----------------------------------------------------------------
     // UserToken
     // -----------------------------------------------------------------

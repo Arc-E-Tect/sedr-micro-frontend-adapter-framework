@@ -25,17 +25,20 @@ spring:
             client-id: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID:mfe-adapter-local}
             client-secret: ${MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET:}
             redirect-uri: http://localhost:8080/auth/callback
+          authorization-service:
+            client-id: ${MFE_ADAPTER_AUTHZ_CLIENT_ID:mfe-adapter-local}
+            client-secret: ${MFE_ADAPTER_AUTHZ_CLIENT_SECRET:}
         provider:
           oidc:
             issuer-uri: ${MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI:http://localhost:8090/realms/local-dev}
+          authorization-service:
+            token-uri: ${MFE_ADAPTER_AUTHZ_TOKEN_URI:http://localhost:8181/oauth2/token}
+            jwk-set-uri: ${MFE_ADAPTER_AUTHZ_JWK_SET_URI:http://localhost:8181/oauth2/keys}
 
 mfe-adapter:
   security:
     mtls:
       enabled: false  # Disable mTLS; use plain HTTP for local services
-
-  authorization-service:
-    base-url: http://localhost:8181
 
   microservice:
     base-url: http://localhost:8082

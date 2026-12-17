@@ -39,8 +39,11 @@ else trusted
         end
         Ctrl -> Svc : handle(ProxiedRequest, userToken)
 
-        Svc -> SecSvc : swapForInnerToken(userToken)
-        SecSvc --> Svc : InnerToken{claims}
+        opt no inner token in the session, or it expires within a minute
+            Svc -> SecSvc : swapForInnerToken(userToken)\n[token exchange, RFC 8693]
+            SecSvc -> SecSvc : check the inner token:\nsignature, type, expiry
+            SecSvc --> Svc : InnerToken{claims}, kept in the session
+        end
         Svc -> SPI : validate(ProxiedRequest)
         alt validation fails
             SPI --> Svc : ValidationResult.failure(errors)

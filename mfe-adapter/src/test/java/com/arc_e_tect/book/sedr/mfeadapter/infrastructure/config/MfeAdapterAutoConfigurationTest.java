@@ -59,6 +59,7 @@ import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -85,6 +86,13 @@ class MfeAdapterAutoConfigurationTest {
             REGISTRATION + "client-id=an-mfa",
             REGISTRATION + "scope=openid",
             REGISTRATION + "redirect-uri=https://mfe.example.com/auth/callback"};
+    private static final String EXCHANGE_REGISTRATION = "spring.security.oauth2.client.registration.authz.";
+    private static final String EXCHANGE_PROVIDER = "spring.security.oauth2.client.provider.authz.";
+    private static final String[] EXCHANGE_CLIENT = {
+            EXCHANGE_REGISTRATION + "authorization-grant-type=urn:ietf:params:oauth:grant-type:token-exchange",
+            EXCHANGE_REGISTRATION + "client-id=an-mfa",
+            EXCHANGE_PROVIDER + "token-uri=https://authz.example.com/token",
+            EXCHANGE_PROVIDER + "jwk-set-uri=https://authz.example.com/keys"};
     private static final String TOKEN_EXCHANGE = "mfe-adapter.security.token-exchange.enabled=true";
     private static final String TOKEN_RELAY = "mfe-adapter.security.token-relay.enabled=true";
     private static final String GATEWAY_TRUST = "mfe-adapter.security.gateway-trust.enabled=true";
@@ -110,8 +118,7 @@ class MfeAdapterAutoConfigurationTest {
             .withUserConfiguration(ConsumerApplication.class)
             .withPropertyValues(
                     "spring.datasource.url=jdbc:h2:mem:autoconfig-test;DB_CLOSE_DELAY=-1",
-                    "mfe-adapter.microservice.base-url=http://localhost:8082",
-                    "mfe-adapter.authorization-service.base-url=http://localhost:8181");
+                    "mfe-adapter.microservice.base-url=http://localhost:8082");
 
     @Test
     @DisplayName("is registered as a Spring Boot auto-configuration")
@@ -217,7 +224,7 @@ class MfeAdapterAutoConfigurationTest {
         @Test
         @DisplayName("mfe-adapter.security.token-exchange.enabled=true: the inner-token exchange")
         void tokenExchange() {
-            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE).run(context -> {
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE).withPropertyValues(EXCHANGE_CLIENT).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context).getBean(InnerTokenServicePort.class)
                         .isInstanceOf(AuthorizationServiceAdapter.class);
@@ -227,9 +234,20 @@ class MfeAdapterAutoConfigurationTest {
         }
 
         @Test
+        @DisplayName("login and token exchange together: each has a client registration of its own")
+        void loginAndTokenExchange() {
+            contextRunner.withPropertyValues(SESSION, LOGIN, TOKEN_EXCHANGE)
+                    .withPropertyValues(CLIENT).withPropertyValues(EXCHANGE_CLIENT).run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context).hasSingleBean(ClientRegistrationRepository.class);
+                        assertThat(context).hasSingleBean(InnerTokenServicePort.class);
+                    });
+        }
+
+        @Test
         @DisplayName("mfe-adapter.security.token-relay.enabled=true: the inner token relayed as a Bearer token")
         void tokenRelay() {
-            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE, TOKEN_RELAY).run(context -> {
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE, TOKEN_RELAY).withPropertyValues(EXCHANGE_CLIENT).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context).getBean(TokenRelay.class).isInstanceOf(BearerTokenRelay.class);
             });
@@ -291,6 +309,48 @@ class MfeAdapterAutoConfigurationTest {
             contextRunner.withPropertyValues(SESSION, LOGIN).run(context ->
                     assertFailedNaming(context, "spring.security.oauth2.client.registration",
                             "exactly one"));
+        }
+
+        @Test
+        @DisplayName("login with only the token exchange's client registration")
+        void loginWithoutRegistrationOfItsOwn() {
+            contextRunner.withPropertyValues(SESSION, LOGIN, TOKEN_EXCHANGE).withPropertyValues(EXCHANGE_CLIENT)
+                    .run(context -> assertFailedNaming(context, "spring.security.oauth2.client.registration",
+                            "the login needs exactly one"));
+        }
+
+        @Test
+        @DisplayName("token exchange without a client registration for it")
+        void tokenExchangeWithoutRegistration() {
+            contextRunner.withPropertyValues(SESSION, LOGIN, TOKEN_EXCHANGE).withPropertyValues(CLIENT)
+                    .run(context -> assertFailedNaming(context, "spring.security.oauth2.client.registration",
+                            "the token exchange needs exactly one"));
+        }
+
+        @Test
+        @DisplayName("token exchange with more than one client registration for it")
+        void tokenExchangeWithTwoRegistrations() {
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE).withPropertyValues(EXCHANGE_CLIENT)
+                    .withPropertyValues(
+                            "spring.security.oauth2.client.registration.second.client-id=a-second",
+                            "spring.security.oauth2.client.registration.second.provider=authz",
+                            "spring.security.oauth2.client.registration.second.authorization-grant-type="
+                                    + "urn:ietf:params:oauth:grant-type:token-exchange")
+                    .run(context -> assertFailedNaming(context, "spring.security.oauth2.client.registration",
+                            "the token exchange needs exactly one"));
+        }
+
+        @ParameterizedTest
+        @DisplayName("token exchange without the absolute address of the token endpoint or of the keys to check the inner token")
+        @ValueSource(strings = {"token-uri", "jwk-set-uri"})
+        void tokenExchangeWithoutAddress(String property) {
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE).withPropertyValues(EXCHANGE_CLIENT)
+                    .withPropertyValues(EXCHANGE_PROVIDER + property + "=/relative")
+                    .run(context -> assertFailedNaming(context, EXCHANGE_PROVIDER + property, "absolute"));
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE)
+                    .withPropertyValues(Arrays.stream(EXCHANGE_CLIENT)
+                            .filter(value -> !value.contains(property)).toArray(String[]::new))
+                    .run(context -> assertFailedNaming(context, EXCHANGE_PROVIDER + property, "absolute"));
         }
 
         @Test
@@ -406,19 +466,19 @@ class MfeAdapterAutoConfigurationTest {
         }
 
         @Test
-        @DisplayName("InnerTokenServicePort")
+        @DisplayName("InnerTokenServicePort, which needs no client registration")
         void innerTokenService() {
             InnerTokenServicePort own = mock(InnerTokenServicePort.class);
             contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE)
                     .withBean(InnerTokenServicePort.class, () -> own).run(context ->
-                            assertThat(context).getBean(InnerTokenServicePort.class).isSameAs(own));
+                            assertThat(context).hasNotFailed().getBean(InnerTokenServicePort.class).isSameAs(own));
         }
 
         @Test
         @DisplayName("TokenRelay")
         void tokenRelay() {
             TokenRelay own = mock(TokenRelay.class);
-            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE, TOKEN_RELAY)
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE, TOKEN_RELAY).withPropertyValues(EXCHANGE_CLIENT)
                     .withBean(TokenRelay.class, () -> own).run(context ->
                             assertThat(context).getBean(TokenRelay.class).isSameAs(own));
         }

@@ -65,7 +65,6 @@ public class WebClientConfiguration {
     public WebClient authorizationServiceWebClient() {
         HttpClient httpClient = buildHttpClient();
         return WebClient.builder()
-                .baseUrl(mfeAdapterProperties.getAuthorizationService().getBaseUrl())
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .build();
     }

@@ -1,4 +1,4 @@
-# Payload-shaper profile – no auth, no SSL, no SecService token-swap.
+# Payload-shaper profile – no auth, no SSL, no token exchange.
 # The MFA acts as a field-name-translating HTTP proxy to the microservice.
 
 server:

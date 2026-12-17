@@ -1,0 +1,78 @@
+{
+  "mappings": [
+    {
+      "name": "Token exchange (RFC 8693): the user token for an inner token with the user's roles",
+      "priority": 1,
+      "request": {
+        "method": "POST",
+        "urlPath": "/authz/oauth2/token",
+        "basicAuthCredentials": {
+          "username": "security-mfa",
+          "password": "@CLIENT_SECRET@"
+        },
+        "formParameters": {
+          "grant_type": { "equalTo": "urn:ietf:params:oauth:grant-type:token-exchange" },
+          "subject_token_type": { "equalTo": "urn:ietf:params:oauth:token-type:access_token" },
+          "subject_token": { "matches": ".+" },
+          "audience": { "equalTo": "family-ties" }
+        }
+      },
+      "response": {
+        "status": 200,
+        "jsonBody": {
+          "access_token": "@INNER_TOKEN@",
+          "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+          "token_type": "Bearer",
+          "expires_in": 300
+        },
+        "headers": { "Content-Type": "application/json", "Cache-Control": "no-store" }
+      }
+    },
+    {
+      "name": "Token exchange with another request: refused",
+      "priority": 2,
+      "request": {
+        "method": "POST",
+        "urlPath": "/authz/oauth2/token",
+        "basicAuthCredentials": {
+          "username": "security-mfa",
+          "password": "@CLIENT_SECRET@"
+        }
+      },
+      "response": {
+        "status": 400,
+        "jsonBody": { "error": "invalid_request" },
+        "headers": { "Content-Type": "application/json", "Cache-Control": "no-store" }
+      }
+    },
+    {
+      "name": "Token exchange by an unknown client: refused",
+      "priority": 3,
+      "request": {
+        "method": "POST",
+        "urlPath": "/authz/oauth2/token"
+      },
+      "response": {
+        "status": 401,
+        "jsonBody": { "error": "invalid_client" },
+        "headers": { "Content-Type": "application/json", "Cache-Control": "no-store" }
+      }
+    },
+    {
+      "name": "The public key that checks the inner token",
+      "request": {
+        "method": "GET",
+        "urlPath": "/authz/oauth2/jwks"
+      },
+      "response": {
+        "status": 200,
+        "jsonBody": {
+          "keys": [
+            { "kty": "RSA", "use": "sig", "alg": "RS256", "kid": "@KEY_ID@", "n": "@MODULUS@", "e": "AQAB" }
+          ]
+        },
+        "headers": { "Content-Type": "application/json" }
+      }
+    }
+  ]
+}

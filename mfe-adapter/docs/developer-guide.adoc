@@ -171,8 +171,8 @@ When a request arrives from the MFE the following steps occur in order:
   See <<_csrf_protection>>.
 . *User token* — The proxy controller passes the user token in the session to the pipeline, next to the request.
   The request itself carries no cookies: the session cookie is a credential of the MFA, so validators, transformers and the microservice never see it.
-. *Inner token exchange* — With `mfe-adapter.security.token-exchange.enabled=true`, the user token is sent to the Authorization Service at `mfe-adapter.authorization-service.base-url` + `mfe-adapter.authorization-service.token-swap-path`.
-  The Authorization Service returns a short-lived inner token scoped to the target microservice.
+. *Inner token exchange* — With `mfe-adapter.security.token-exchange.enabled=true`, the MFA exchanges the user token for an inner token at the Authorization Service, and keeps that in the session until shortly before it expires.
+  See <<_token_exchange>>.
 . *Forwarding* — The original request headers, query string, and body are forwarded to the microservice at `mfe-adapter.microservice.base-url`; the inbound `Authorization` header is not.
   With `mfe-adapter.security.token-relay.enabled=true`, the inner token is added as a Bearer token.
   The microservice response (status, headers, body) is returned to the MFE as-is, whatever its status: a `404` or `409` of the microservice reaches the MFE as `404` or `409`, with the microservice's body.
@@ -474,7 +474,7 @@ Every proxied request needs a valid session, or gets `401`.
 |Spring Session's `SessionRepository`, Spring Security's `CsrfTokenRepository`
 
 |`token-exchange.enabled`
-|The exchange of the session's user token for an inner token at the Authorization Service (`AuthorizationServiceAdapter`, `authorizationServiceWebClient`).
+|The exchange of the session's user token for an inner token at the Authorization Service (`AuthorizationServiceAdapter`, `authorizationServiceWebClient`), with OAuth 2.0 Token Exchange (RFC 8693); see <<_token_exchange>>.
 The user token is refreshed when it expires; see <<_token_refresh>>.
 |`session`
 |`InnerTokenServicePort`
@@ -583,7 +583,8 @@ An address that browsers and servers may read differently, with a backslash, `//
 
 ==== What Is Checked When
 
-The MFA doesn't start with login on unless there is exactly one client registration, with an absolute `redirect-uri` and the scope `openid`, and every address in `mfe-adapter.login` is usable.
+The MFA doesn't start with login on unless there is exactly one client registration for it, with an absolute `redirect-uri` and the scope `openid`, and every address in `mfe-adapter.login` is usable.
+Registrations with another grant type than `authorization_code`, the default, aren't the login's, such as that of the <<_token_exchange,token exchange>>.
 The `redirect-uri` can't contain `{baseUrl}`, because that follows the request's `Host` header.
 
 The provider's discovery document is fetched at the first login, so the MFA also starts while the provider is down.
@@ -613,7 +614,7 @@ spring.security.oauth2.client.provider.oidc.authorization-uri: https://login.exa
 ==== Adapting the Login
 
 Spring Security's plug points apply.
-A `ClientRegistrationRepository` bean replaces the properties; it must be `Iterable` and hold one registration, like Spring Security's `InMemoryClientRegistrationRepository`.
+A `ClientRegistrationRepository` bean replaces the login's properties; it must be `Iterable` and hold one registration, like Spring Security's `InMemoryClientRegistrationRepository`.
 Beans that Spring Security looks up for its OAuth 2.0 login, such as an `OAuth2UserService<OidcUserRequest, OidcUser>`, work as Spring Security documents.
 
 An MFA with a `SecurityFilterChain` of its own adds the framework's login to it:
@@ -793,6 +794,105 @@ A `UserTokenRefreshPort` bean replaces the call to the provider.
 It throws an `AuthenticationException` when the user has to log in again.
 
 With token exchange off, the MFA doesn't use the user token, so it doesn't refresh it and its expiry has no effect.
+
+[[_token_exchange]]
+=== Token Exchange
+
+With `mfe-adapter.security.token-exchange.enabled=true` the MFA exchanges the user token for an inner token at the Authorization Service.
+The inner token holds what the microservice needs to decide what the user may do, such as the user's roles.
+The exchange follows OAuth 2.0 Token Exchange (https://www.rfc-editor.org/rfc/rfc8693[RFC 8693]), with Spring Security's OAuth 2.0 client.
+
+The MFA has a client registration for it, next to that of the login:
+
+[source,yaml]
+----
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          authorization-service:        # an id of your choice
+            authorization-grant-type: urn:ietf:params:oauth:grant-type:token-exchange
+            client-id: my-mfe-adapter
+            client-secret: ${MFE_ADAPTER_AUTHZ_CLIENT_SECRET}
+        provider:
+          authorization-service:
+            token-uri: https://authz.example.com/oauth2/token
+            jwk-set-uri: https://authz.example.com/oauth2/jwks   # the keys that check the inner token
+
+mfe-adapter:
+  security:
+    session:
+      enabled: true
+    token-exchange:
+      enabled: true
+    token-relay:
+      enabled: true                     # sends the inner token to the microservice
+  authorization-service:
+    audience: customer-ms               # optional: the service that the inner token is for
+----
+
+A `scope` in the registration is sent too.
+
+The MFA doesn't start unless there is exactly one registration with this grant type, with an absolute `token-uri` and `jwk-set-uri`.
+An `issuer-uri` isn't enough: the MFA doesn't look the addresses up, so every connection to the Authorization Service uses the `authorizationServiceWebClient`, with mTLS when that is on.
+
+==== What the Inner Token Must Be
+
+The inner token is a JWT, signed with a key from the `jwk-set-uri`.
+The MFA checks its signature, its type (`JWT`, `at+jwt` or none) and its expiry.
+Its claims are in `InnerToken.claims()`, for a `TokenRelay` of your own for example.
+
+[cols="2,3"]
+|===
+|When … |Then
+
+|the inner token has no roles, or no other claims that the microservice asks for
+|the MFA sends it anyway; the microservice decides, and answers `403`
+
+|the inner token isn't a JWT, has expired or has a wrong signature
+|the request gets `502`, and nothing goes to the microservice
+
+|the Authorization Service refuses the exchange, or answers with an error
+|the request gets `502`
+
+|the Authorization Service, or its `jwk-set-uri`, can't be reached
+|the request gets `503`
+|===
+
+The session is kept in every case.
+
+==== How Long It Is Used
+
+The MFA keeps the inner token in the session and uses it until one minute before it expires.
+It expires at the earlier of `expires_in` in the answer and `exp` in the token; when neither is there, the MFA makes an exchange for every request.
+Requests that arrive together share one exchange.
+
+Until then the MFA doesn't notice that the user's roles have changed, so let the Authorization Service issue tokens that live for minutes.
+
+==== An Authorization Service With a Protocol of Its Own
+
+An `InnerTokenServicePort` bean replaces the exchange, and needs no client registration:
+
+[source,java]
+----
+@Bean
+InnerTokenServicePort innerTokenService(MyAuthorizationService service) {
+    return userToken -> {
+        MyToken token = service.tokenFor(userToken.tokenValue());
+        return new InnerToken(token.value(), Map.of("roles", token.roles()), token.expiresAt());
+    };
+}
+----
+
+The MFA reuses these tokens in the same way; with `null` as the expiry it asks for one every time.
+The session store keeps the claims, so their values must be `Serializable`.
+
+==== Moving From `token-swap-path`
+
+Earlier versions had a protocol of their own: `POST` to `mfe-adapter.authorization-service.base-url` and `token-swap-path`, answered with `token`, `expires_in` and `claims`.
+Both settings are gone.
+Use the registration above when your Authorization Service speaks RFC 8693, and an `InnerTokenServicePort` bean when it doesn't.
 
 [[_csrf_protection]]
 === CSRF Protection
@@ -1177,16 +1277,13 @@ The following table lists every supported property.
 
 | `spring.security.oauth2.client.registration.<id>.*`, `spring.security.oauth2.client.provider.<id>.*`
 | —
-| Spring Boot's settings for the login's client at the OIDC Provider.
-  See <<_login>>.
+| Spring Boot's settings for the MFA's clients: the login's at the OIDC Provider, and the token exchange's at the Authorization Service.
+  See <<_login>> and <<_token_exchange>>.
 
-| `mfe-adapter.authorization-service.base-url`
+| `mfe-adapter.authorization-service.audience`
 | —
-| Base URL of the Authorization Service.
-
-| `mfe-adapter.authorization-service.token-swap-path`
-| `/token/swap`
-| Path of the token-swap endpoint relative to `mfe-adapter.authorization-service.base-url`.
+| The service that the inner token is for, sent as `audience` (RFC 8693) with the token exchange.
+  Left out when it isn't set.
 
 | `mfe-adapter.microservice.base-url`
 | —

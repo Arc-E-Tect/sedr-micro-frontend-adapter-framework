@@ -117,11 +117,10 @@ class MfeAdapterPropertiesSupplementTest {
     @DisplayName("AuthorizationService – all fields can be set and retrieved")
     void authorizationService_settersGetters() {
         MfeAdapterProperties.AuthorizationService auth = new MfeAdapterProperties.AuthorizationService();
-        auth.setBaseUrl("http://secservice.example.com");
-        auth.setTokenSwapPath("/swap");
+        assertThat(auth.getAudience()).as("optional").isNull();
+        auth.setAudience("family-ties");
 
-        assertThat(auth.getBaseUrl()).isEqualTo("http://secservice.example.com");
-        assertThat(auth.getTokenSwapPath()).isEqualTo("/swap");
+        assertThat(auth.getAudience()).isEqualTo("family-ties");
     }
 
     // -----------------------------------------------------------------
