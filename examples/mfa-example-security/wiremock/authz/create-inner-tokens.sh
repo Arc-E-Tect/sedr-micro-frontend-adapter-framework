@@ -1,11 +1,11 @@
 #!/bin/sh
-# Prepares the simulated Authorization Service: a key pair, an inner token signed with it, and
-# WireMock's mappings with both filled in.
+# Prepares the simulated Authorization Service: a key pair, an inner token for each demo user
+# signed with it, and WireMock's mappings with these filled in.
 #
 # Runs in the `authz-token` container (see docker-compose.yml) before WireMock starts. The private
 # key never leaves this container.
-# For the example only: a real Authorization Service makes a token for each user, with that user's
-# roles, that lives for minutes. Here every user gets the same token, which outlives the example.
+# For the example only: a real Authorization Service makes a token when it is asked for one, that
+# lives for minutes. Here the tokens are made beforehand, and outlive the example.
 set -eu
 
 MAPPINGS=/authz/mappings
@@ -32,14 +32,21 @@ key_id=$(openssl rand -hex 8)
 
 now=$(date +%s)
 header=$(printf '{"alg":"RS256","typ":"at+jwt","kid":"%s"}' "$key_id" | base64url)
-claims=$(printf '{"iss":"http://wiremock-authz:8080/authz","aud":"family-ties","client_id":"security-mfa","sub":"jan","roles":["USER","READ_WRITE"],"scope":"READ_WRITE","jti":"%s","iat":%s,"exp":%s}' \
-  "$(openssl rand -hex 16)" "$now" $((now + DAYS * 86400)) | base64url)
-signature=$(printf '%s' "$header.$claims" | openssl dgst -sha256 -sign "$work/key.pem" | base64url)
+
+# The inner token (RFC 9068) for this user, with these roles as a JSON array
+inner_token() {
+  claims=$(printf '{"iss":"http://wiremock-authz:8080/authz","aud":"family-ties","client_id":"security-mfa","sub":"%s","roles":%s,"jti":"%s","iat":%s,"exp":%s}' \
+    "$1" "$2" "$(openssl rand -hex 16)" "$now" $((now + DAYS * 86400)) | base64url)
+  signature=$(printf '%s' "$header.$claims" | openssl dgst -sha256 -sign "$work/key.pem" | base64url)
+  printf '%s' "$header.$claims.$signature"
+}
 
 mkdir -p "$MAPPINGS"
 sed -e "s/@CLIENT_SECRET@/$SECURITY_MFA_AUTHZ_CLIENT_SECRET/" \
-  -e "s/@INNER_TOKEN@/$header.$claims.$signature/" \
+  -e "s/@INNER_TOKEN_JAN@/$(inner_token jan '["EDITOR"]')/" \
+  -e "s/@INNER_TOKEN_LISA@/$(inner_token lisa '["READER"]')/" \
+  -e "s/@INNER_TOKEN_PIET@/$(inner_token piet '[]')/" \
   -e "s/@KEY_ID@/$key_id/" -e "s/@MODULUS@/$modulus/" \
   /token-exchange.json > "$MAPPINGS/token-exchange.json"
 
-echo "Created an inner token, valid for $DAYS days"
+echo "Created the inner tokens, valid for $DAYS days"

@@ -14,6 +14,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -64,6 +67,22 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
                 .map(violation -> Map.of("detail", parameterName(violation) + ": " + violation.getMessage()))
                 .toList());
         return problem;
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail handleInvalidToken(AuthenticationException ex, HttpServletRequest request) {
+        return problem(HttpStatus.UNAUTHORIZED, "A valid inner token is required", request);
+    }
+
+    @ExceptionHandler(AuthenticationServiceException.class)
+    public ProblemDetail handleUncheckedToken(AuthenticationServiceException ex, HttpServletRequest request) {
+        log.error("The inner token can't be checked", ex);
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "The inner token can't be checked now", request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleRoleMissing(AccessDeniedException ex, HttpServletRequest request) {
+        return problem(HttpStatus.FORBIDDEN, "The user's roles don't allow this request", request);
     }
 
     @ExceptionHandler(Exception.class)

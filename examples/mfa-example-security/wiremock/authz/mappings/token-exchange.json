@@ -19,8 +19,9 @@
       },
       "response": {
         "status": 200,
+        "transformers": ["response-template"],
         "jsonBody": {
-          "access_token": "@INNER_TOKEN@",
+          "access_token": "{{regexExtract request.body 'subject_token=[^.&]+[.]([^.&]+)' 'payload'}}{{#assign 'claims'}}{{{base64 (replace (replace payload.0 '_' '/') '-' '+') decode=true}}}{{/assign}}{{#assign 'user'}}{{jsonPath claims '$.preferred_username'}}{{/assign}}{{#eq user 'jan'}}@INNER_TOKEN_JAN@{{else}}{{#eq user 'lisa'}}@INNER_TOKEN_LISA@{{else}}@INNER_TOKEN_PIET@{{/eq}}{{/eq}}",
           "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
           "token_type": "Bearer",
           "expires_in": 300

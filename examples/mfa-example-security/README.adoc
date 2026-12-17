@@ -6,6 +6,7 @@
 :doctype: article
 
 A working example of an MFA (Micro-Frontend Adapter) that implements login with OpenID Connect, session management, token exchange at an Authorization Service, and API-key validation.
+The microservice behind it checks the user's roles in the token that the MFA sends.
 
 The example has Keycloak as its identity provider and simulates the Authorization Service with WireMock, so the entire topology, with an API gateway in front of the MFA, runs locally with no external dependencies.
 
@@ -19,6 +20,7 @@ The additions are:
 . Sessions with Spring Session, in a cookie that JavaScript can't read, and `GET /auth/session`, which tells the MFE whether there is one.
 . Protection against cross-site request forgery: every write, the logout included, needs the CSRF token from the cookie `__Host-XSRF-TOKEN`.
 . An `AuthorizationServiceAdapter` that exchanges the user token for an inner token with RBAC/ABAC claims, with OAuth 2.0 Token Exchange (RFC 8693).
+. The check of that inner token in the microservice, which allows a user only what the roles in it allow.
 . A `SecurityMfaProperties` `@ConfigurationProperties` class that carries the routing pattern from YAML configuration.
 . An Angular `authGuard` (functional `CanActivateFn`) that asks the MFA for a valid session before allowing route activation.
 . An API gateway (Spring Cloud Gateway) that checks the MFE's API key and is the only one the MFA answers, over mutual TLS.
@@ -48,6 +50,7 @@ MFA (:8443, not published; security-mfa and mtls profiles)
   │  DutchToEnglishRequestTransformer / EnglishToDutchResponseTransformer
   ▼
 MS Family Ties (:8081)
+     checks the inner token and the user's roles in it
 ----
 
 All security capabilities are switched on exclusively by the `security-mfa` Spring profile, under `mfe-adapter.security`.
@@ -77,7 +80,7 @@ Browser             MFA (through the gateway)      Keycloak
   │                 ├─check gateway and scope      │
   │                 ├─exchange token (once) ──────▶│ WireMock Authz
   │                 │◀─inner token (RBAC claims)───┤
-  │                 ├─forward to MS (inner token)  │
+  │                 ├─forward to MS (inner token), which checks the token and its roles
   │◀──response──────┤                              │
 ----
 
@@ -111,7 +114,7 @@ A session ends after 60 minutes without a request (`spring.session.timeout`), an
 
 === 1. Start Keycloak and WireMock
 
-Choose two client secrets for the MFA, one for Keycloak and one for the Authorization Service, and a password for the demo user `jan`, and start the containers with Docker Compose:
+Choose two client secrets for the MFA, one for Keycloak and one for the Authorization Service, and a password for the demo users, and start the containers with Docker Compose:
 
 [source,bash]
 ----
@@ -130,7 +133,13 @@ WireMock Authz starts on `http://localhost:8083`.
 ----
 cd ../../family-ties
 export H2_PASSWORD=""
-SERVER_PORT=8081 ./gradlew bootRun
+export SERVER_PORT=8081
+# Check the inner token; these are the addresses of WireMock Authz outside Docker Compose
+export FAMILYTIES_SECURITY_ENABLED=true
+export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://localhost:8083/authz/oauth2/jwks
+export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://wiremock-authz:8080/authz
+export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=family-ties
+./gradlew bootRun
 ----
 
 The MS is the Family Ties microservice in `family-ties/` at the repository root.
@@ -164,7 +173,7 @@ npm start
 The Angular dev server starts on `http://localhost:4200` and proxies API calls to `http://localhost:8080`.
 
 Open `http://localhost:4200` in a browser.
-The `authGuard` redirects unauthenticated users to `/auth/login`, which leads to Keycloak; sign in as `jan` with the password you chose.
+The `authGuard` redirects unauthenticated users to `/auth/login`, which leads to Keycloak; sign in as one of the <<_demo_users,demo users>>, for example `jan`, with the password you chose.
 
 == Running with Docker Compose
 
@@ -184,18 +193,31 @@ This builds and starts all services in dependency order:
 [cols="1,1,2", options="header"]
 |===
 |Service          |External Port |Description
-|`ms`             |8081          |Family Ties microservice (H2 in-memory)
+|`ms`             |8081          |Family Ties microservice (H2 in-memory), which checks the inner token
 |`keycloak`       |8082          |Keycloak, the identity provider, with the realm `mfa`
 |`keycloak-forward` |—           |Makes Keycloak reachable for the MFA at the browser's address, `localhost:8082`
 |`wiremock-authz` |8083          |WireMock Authorization Service (token exchange)
-|`authz-token`    |—             |Creates the inner token and the key that checks it, for WireMock, then exits
+|`authz-token`    |—             |Creates the inner tokens and the key that checks them, for WireMock, then exits
 |`certs`          |—             |Creates the certificates for mutual TLS, then exits
 |`mfa`            |—             |MFA proxy (security-mfa and mtls profiles), reachable only for the gateway
 |`gateway`        |8080          |API gateway (Spring Cloud Gateway)
 |`mfe`            |4200          |Angular SPA served by `ng serve` (Angular dev server)
 |===
 
-Open `http://localhost:4200` once all health checks pass, and sign in as `jan` with the password you chose.
+Open `http://localhost:4200` once all health checks pass, and sign in as one of the <<_demo_users,demo users>>, for example `jan`, with the password you chose.
+
+[#_demo_users]
+=== Demo users
+
+All three have the password from `SECURITY_MFA_USER_PASSWORD`.
+
+[cols="1,1,3", options="header"]
+|===
+|User   |Role     |What the microservice allows
+|`jan`  |`EDITOR` |Everything
+|`lisa` |`READER` |Looking up persons and relationships; adding or deleting them gives `403`
+|`piet` |none     |Nothing: every request gives `403`
+|===
 
 To stop and remove volumes:
 
@@ -254,8 +276,14 @@ cd gateway
 
 === Whole example (end to end)
 
-`smoke-test.sh` starts the example with Docker Compose, checks that only the gateway reaches the MFA and that a user can log in at Keycloak through the MFE, add a person and log out, the last two only with the CSRF token, and stops it again.
-It makes random secrets when the two variables aren't set.
+`smoke-test.sh` starts the example with Docker Compose, checks it, and stops it again.
+It checks that:
+
+* only the gateway reaches the MFA,
+* a user can log in at Keycloak through the MFE, and can add a person and log out, but only with the CSRF token,
+* the microservice refuses a request without an inner token, and allows each demo user only what their role allows.
+
+It makes random secrets when the three variables aren't set.
 
 [source,bash]
 ----
@@ -292,7 +320,7 @@ The framework uses Spring Security's OAuth 2.0 client; the example only configur
 * Keycloak's access token expires after five minutes; the MFA then gets a new one with the refresh token.
 * At logout the MFA revokes the refresh token and the access token at Keycloak.
 
-Keycloak imports the realm from `keycloak/mfa-realm.json`: the MFA's client and the demo user `jan`.
+Keycloak imports the realm from `keycloak/mfa-realm.json`: the MFA's client and the <<_demo_users,demo users>>.
 Their secrets are in the environment variables `SECURITY_MFA_CLIENT_SECRET` and `SECURITY_MFA_USER_PASSWORD`, never in a file.
 
 The issuer in an ID token is the address at which the MFA has to find Keycloak, and the browser uses that address too.
@@ -330,12 +358,30 @@ The inner token is a signed JWT with the user's roles in its claims.
 * With token relay on, the inner token goes to the microservice as a Bearer token in the `Authorization` header.
 
 WireMock simulates the Authorization Service, and can't sign tokens.
-The service `authz-token` therefore creates a key pair and one inner token when the example starts, and fills both in in `wiremock/authz/mappings/token-exchange.json`.
-Every user gets that token, with the same roles; a real Authorization Service makes one for each user.
+The service `authz-token` therefore creates a key pair and an inner token for each demo user when the example starts, and fills them in in `wiremock/authz/mappings/token-exchange.json`.
+WireMock reads the user's name in the user token and answers with that user's inner token.
+It doesn't check the user token; a real Authorization Service does, and makes a new inner token each time.
 
-NOTE: The microservice in this example doesn't check the inner token yet.
+=== 5. The Microservice Checks the Inner Token
 
-=== 5. API Key and Gateway Trust
+The microservice is a resource server: it doesn't trust the MFA, but checks the inner token itself.
+Compose switches the check on with `FAMILYTIES_SECURITY_ENABLED=true`; `family-ties/README.md` describes its settings.
+
+* The token must be an access token (RFC 9068), signed with the Authorization Service's key, not expired, from its issuer and for the audience `family-ties`; otherwise the answer is `401`.
+* The role `READER` in the claim `roles` allows looking up persons and relationships, and `EDITOR` allows everything.
+  A user without the right role gets `403` with the detail `The user's roles don't allow this request`.
+* When the Authorization Service's key can't be fetched, the answer is `503`.
+
+The MFA passes these answers on to the MFE unchanged.
+
+To see that the microservice refuses a request that doesn't come through the MFA, call it directly:
+
+[source,bash]
+----
+curl -i http://localhost:8081/v1/familyties/lastnames/Smit   # 401
+----
+
+=== 6. API Key and Gateway Trust
 
 The trust chain has two links: the gateway checks the MFE, and the MFA checks the gateway.
 
@@ -362,7 +408,7 @@ As a result, the gateway receives requests to `/v1/dutch/familyties/relationship
 The service does send the CSRF token, so the API key is the only thing missing.
 Opening the Relaties tab fires this probe automatically so the forbidden response is visible without any manual form submission.
 
-=== 6. Angular Route Guard
+=== 7. Angular Route Guard
 
 The `authGuard` (`CanActivateFn`) asks the MFA with `GET /auth/session` whether the user has a valid session, before activating any protected route.
 On `401` the `apiKeyInterceptor` sends the browser to `/auth/login`, as it does for every request.
@@ -417,7 +463,7 @@ Field _values_ are not translated; only JSON key names are renamed.
 ----
 mfa-example-security/
 ├── docker-compose.yml                   # orchestrates MFE + gateway + MFA + MS + Keycloak + WireMock Authz
-├── smoke-test.sh                        # end-to-end check of the trust chain and the login
+├── smoke-test.sh                        # end-to-end check of the trust chain, the login and the roles
 ├── certs/
 │   └── create-certs.sh                  # creates the certificates for mutual TLS
 ├── gateway/                             # API gateway (Spring Cloud Gateway)
@@ -443,10 +489,10 @@ mfa-example-security/
 │       ├── api-key.interceptor.ts       # NEW: sends the MFE's API key (HttpInterceptorFn)
 │       └── app.config.ts               # updated: registers interceptor, names the CSRF cookie
 ├── keycloak/
-│   └── mfa-realm.json                  # NEW: the realm with the MFA's client and the demo user
+│   └── mfa-realm.json                  # NEW: the realm with the MFA's client and the demo users
 ├── wiremock/
 │   └── authz/
-│       ├── create-inner-token.sh       # NEW: creates the inner token and its key
+│       ├── create-inner-tokens.sh      # NEW: creates the inner tokens and their key
 │       └── mappings/
 │           └── token-exchange.json     # NEW: token exchange (RFC 8693) and the public key
 └── openapi/

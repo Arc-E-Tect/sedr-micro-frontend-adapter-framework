@@ -27,6 +27,11 @@ services:
       SPRING_PROFILES_ACTIVE: default
       H2_PASSWORD: ""
       SERVER_PORT: "8081"
+      # Only a user with the right role in the inner token gets an answer; off without this switch
+      FAMILYTIES_SECURITY_ENABLED: "true"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://wiremock-authz:8080/authz/oauth2/jwks
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://wiremock-authz:8080/authz
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES: family-ties
     ports:
       - "8081:8081"
     healthcheck:
@@ -48,7 +53,7 @@ services:
       KC_HEALTH_ENABLED: "true"
       # The realm file refers to these
       SECURITY_MFA_CLIENT_SECRET: ${SECURITY_MFA_CLIENT_SECRET:?set SECURITY_MFA_CLIENT_SECRET to a client secret of your own}
-      SECURITY_MFA_USER_PASSWORD: ${SECURITY_MFA_USER_PASSWORD:?set SECURITY_MFA_USER_PASSWORD to a password for the demo user jan}
+      SECURITY_MFA_USER_PASSWORD: ${SECURITY_MFA_USER_PASSWORD:?set SECURITY_MFA_USER_PASSWORD to a password for the demo users}
     volumes:
       - ./keycloak/mfa-realm.json:/opt/keycloak/data/import/mfa-realm.json:ro
     ports:
@@ -61,14 +66,14 @@ services:
       start_period: 90s
       retries: 3
 
-  # ── The inner token and the key to check it, for the Authorization Service ───
+  # ── The inner tokens and the key to check them, for the Authorization Service ───
   authz-token:
     image: alpine/openssl:3.5.10
-    entrypoint: ["/bin/sh", "/create-inner-token.sh"]
+    entrypoint: ["/bin/sh", "/create-inner-tokens.sh"]
     environment:
       SECURITY_MFA_AUTHZ_CLIENT_SECRET: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:?set SECURITY_MFA_AUTHZ_CLIENT_SECRET to a client secret of your own}
     volumes:
-      - ./wiremock/authz/create-inner-token.sh:/create-inner-token.sh:ro
+      - ./wiremock/authz/create-inner-tokens.sh:/create-inner-tokens.sh:ro
       - ./wiremock/authz/mappings/token-exchange.json:/token-exchange.json:ro
       - authz-mappings:/authz/mappings
 

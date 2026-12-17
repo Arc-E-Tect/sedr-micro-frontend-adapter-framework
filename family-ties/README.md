@@ -159,6 +159,37 @@ Run `./setup-test-env.sh` to generate the `.env` file if it doesn't exist.
 
 - HTTPS is mandatory; the Cucumber security suites ([family-ties/app/src/testSystem/resources/features/security_policy.feature](family-ties/app/src/testSystem/resources/features/security_policy.feature) and [family-ties/app/src/testE2E/resources/features/security_policy.feature](family-ties/app/src/testE2E/resources/features/security_policy.feature)) assert that HTTP requests to person and relationship endpoints are rejected.
 
+### The check of the inner token
+
+The microservice can check who the user is and what they may do.
+The check is off by default, and then the microservice answers everybody who can reach it.
+With `familyties.security.enabled=true` every request needs an inner token: an access token of the Authorization Service, a signed JWT (RFC 9068), as a Bearer token in the `Authorization` header.
+
+| Setting | Environment variable | Meaning |
+|---|---|---|
+| `familyties.security.enabled` | `FAMILYTIES_SECURITY_ENABLED` | `true` switches the check on |
+| `spring.security.oauth2.resourceserver.jwt.jwk-set-uri` | `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI` | The address of the Authorization Service's public keys |
+| `spring.security.oauth2.resourceserver.jwt.issuer-uri` | `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` | The issuer (`iss`) that the token must have |
+| `spring.security.oauth2.resourceserver.jwt.audiences` | `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES` | The audiences (`aud`), of which the token must have at least one |
+
+With the check on, the microservice refuses to start when one of the other three settings is missing.
+
+The `roles` claim of the token says what the user may do:
+
+| Role | Allows |
+|---|---|
+| `READER` | Every `GET` |
+| `EDITOR` | Every request |
+
+| Answer | When |
+|---|---|
+| `401` | The request has no valid inner token |
+| `403` | The user's roles don't allow the request |
+| `503` | The Authorization Service's keys can't be fetched, so the token can't be checked |
+
+`/actuator/health` and `/actuator/info` never need a token.
+The [security example](../examples/mfa-example-security/README.adoc) runs the microservice with the check on.
+
 ## Run locally
 
 ```bash

@@ -24,6 +24,8 @@ info:
 
     The MFA exchanges the session's user token for an inner token at the Authorization Service (RFC 8693), and sends the inner token to the microservice with every proxied request.
     It reuses the inner token until shortly before it expires.
+    The microservice checks the inner token and the user's roles in it: `READER` allows every `GET`, and `EDITOR` allows everything.
+    Without the right role the answer is the microservice's `403`, which the MFA passes on.
 
     The `/auth` endpoints and `/actuator/health` need no gateway headers, and only `GET /auth/session` among them needs a session.
     The example's gateway asks for an API key on `/actuator/health` too.
@@ -94,7 +96,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '403':
-          description: The request has no valid API key (answered by the gateway), has no valid CSRF token, does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA)
+          description: The request has no valid API key (answered by the gateway), has no valid CSRF token, does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA), or the user's roles don't allow the request (the microservice's answer, forwarded)
           content:
             application/problem+json:
               schema:
@@ -118,7 +120,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
-          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA)
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA), or the microservice can't check the inner token (the microservice's answer, forwarded)
           content:
             application/problem+json:
               schema:
@@ -171,7 +173,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '403':
-          description: The request has no valid API key (answered by the gateway), does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA)
+          description: The request has no valid API key (answered by the gateway), does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA), or the user's roles don't allow the request (the microservice's answer, forwarded)
           content:
             application/problem+json:
               schema:
@@ -195,7 +197,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
-          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA)
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA), or the microservice can't check the inner token (the microservice's answer, forwarded)
           content:
             application/problem+json:
               schema:
@@ -231,7 +233,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '403':
-          description: The request has no valid API key (answered by the gateway), has no valid CSRF token, does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA)
+          description: The request has no valid API key (answered by the gateway), has no valid CSRF token, does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA), or the user's roles don't allow the request (the microservice's answer, forwarded)
           content:
             application/problem+json:
               schema:
@@ -255,7 +257,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
-          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA)
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA), or the microservice can't check the inner token (the microservice's answer, forwarded)
           content:
             application/problem+json:
               schema:
@@ -297,7 +299,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '403':
-          description: The request has no valid API key (answered by the gateway), has no valid CSRF token, does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA)
+          description: The request has no valid API key (answered by the gateway), has no valid CSRF token, does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA), or the user's roles don't allow the request (the microservice's answer, forwarded)
           content:
             application/problem+json:
               schema:
@@ -327,7 +329,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
-          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA)
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA), or the microservice can't check the inner token (the microservice's answer, forwarded)
           content:
             application/problem+json:
               schema:
@@ -372,7 +374,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '403':
-          description: The request has no valid API key (answered by the gateway), does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA)
+          description: The request has no valid API key (answered by the gateway), does not come through the gateway, or its API key's scope does not allow the method (answered by the MFA), or the user's roles don't allow the request (the microservice's answer, forwarded)
           content:
             application/problem+json:
               schema:
@@ -396,7 +398,7 @@ paths:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
         '503':
-          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA)
+          description: The microservice, the Authorization Service, or the OIDC provider when the user token has to be refreshed, cannot be reached (answered by the MFA), or the microservice can't check the inner token (the microservice's answer, forwarded)
           content:
             application/problem+json:
               schema:
