@@ -72,14 +72,14 @@ Found a bug or security issue?
 
 ### Git Hooks
 
-Before committing, ensure hooks are installed:
+Before committing, install [gitleaks](https://github.com/gitleaks/gitleaks), which the pre-commit hook needs (on macOS: `brew install gitleaks`), and ensure hooks are installed:
 ```bash
 git config core.hooksPath .githooks
 chmod +x .githooks/pre-commit .githooks/pre-push
 ```
 
 Hooks will:
-- Detect hardcoded secrets
+- Detect hardcoded secrets with gitleaks and the rules of `.gitleaks.toml`
 - Validate GitHub Actions workflows
 - Check for keystore files
 - Validate semantic-release config (on push to main)

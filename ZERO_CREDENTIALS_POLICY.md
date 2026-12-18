@@ -57,38 +57,38 @@ tasks.withType(Test).configureEach {
 
 ### Pre-Commit Hook Enforcement
 
-The pre-commit hook blocks ALL credentials in ALL files:
+The pre-commit hook scans the staged changes in ALL files with [gitleaks](https://github.com/gitleaks/gitleaks) and the rules of [.gitleaks.toml](.gitleaks.toml):
 
-```bash
-# Pattern matches any credential-like key-value pair
-secret_pattern='(password|passwd|pwd|secret|api[-_]?key|...)[[:space:]]*[:=][[:space:]]*[^<$#][^$#]{2,}'
+- gitleaks' own rules: known token formats and high-entropy values.
+- `literal-credential-in-configuration`: a key named like a credential (`password`, `secret`, `token`, `api-key`, `private-key`, `credentials`, …) with a value written as it is, in `yml`, `yaml`, `properties`, `toml`, `ini`, `conf`, `cfg` and `.env` files.
+- `literal-credential-in-code`: a string literal assigned to a variable or key named like a credential, such as `password`, `apiKey` or `client_secret`, in every other file but documentation.
 
-# Only documentation files are exempt (.example, .sample, .template)
-# Test configuration files are NOT exempt
-```
+Test configuration files are NOT exempt.
 
 ## Allowed Patterns
 
-### Documentation Only
-
-These patterns are allowed **ONLY** in:
-- Git hooks (`.githooks/*`) - may contain pattern examples in comments
-- Security documentation files (matching `*SECURITY*.md`, `*POLICY*.md`, `*SECRET*.md`, `*.adoc`)
-- Template files (`.example`, `.sample`, `.template`)
+What stands where a credential would, in any file:
 
 ```yaml
 # ✅ Placeholder syntax
 password: <your-password>
 
-# ✅ Environment variable syntax  
+# ✅ Environment variable syntax
 password: ${PASSWORD}
 
 # ✅ Comment documentation
 password: # Set this via environment variable
 
-# ✅ Clear example (security docs only)
-password: EXAMPLE_PASSWORD
+# ✅ An empty value, which the environment fills
+password: ""
+
+# ✅ A path to where the credential is
+private-key: file:/certs/tls.key
 ```
+
+Documentation (`.md`, `.adoc`) may show a credential written as it is, as an example of what not to do; gitleaks' own rules still apply to it.
+
+Anything else that is known not to be a credential is allow-listed in `.gitleaks.toml`, in the rule it concerns and with the reason, or on its line with the comment `gitleaks:allow`.
 
 ## Development Workflow
 
@@ -133,12 +133,16 @@ CI/CD systems should inject credentials as environment variables:
 Commits with credentials will be **automatically blocked**:
 
 ```
-Error: Potential secret detected in src/main/resources/application.yml
-Matched lines:
-5:    password: testpassword
+Finding:     password: REDACTED
+RuleID:      literal-credential-in-configuration
+File:        src/main/resources/application.yml
+Line:        5
 
-Secrets must not be committed. Use environment variables or .env files instead.
+Error: gitleaks found what looks like a secret in the staged changes (see above).
+Secrets must not be committed: read them from the environment instead, as ZERO_CREDENTIALS_POLICY.md describes.
 ```
+
+A commit without gitleaks installed is refused too.
 
 ### Manual Override
 
@@ -160,10 +164,10 @@ If you believe you have a legitimate case, discuss with the team first.
 - ❌ Not for development environments
 
 The only allowed credentials in the repository are:
-- ✅ Placeholders in template files (`.example`, `.sample`, `.template`)
+- ✅ Placeholders (e.g., `<your-password>`)
 - ✅ Environment variable references (e.g., `${PASSWORD}`)
-- ✅ Examples in security documentation (`*SECURITY*.md`, `*POLICY*.md`, `*SECRET*.md`, `*.adoc`)
-- ✅ Pattern examples in git hooks (`.githooks/*`)
+- ✅ Examples of what not to do in documentation (`.md`, `.adoc`)
+- ✅ Values allow-listed in `.gitleaks.toml`, with the reason they are not credentials
 
 ## Benefits
 

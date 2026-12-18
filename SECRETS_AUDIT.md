@@ -32,8 +32,8 @@ This document tracks the implementation and verification of the zero-credentials
 
 | Check | Status | Last Verified |
 |-------|--------|----------------|
-| Secret detection enabled | ✅ Active | Initial setup |
-| Keystore file blocking | ✅ Active | Initial setup |
+| Secret detection enabled (gitleaks, `.gitleaks.toml`) | ✅ Active | 2026-12-18 (#24) |
+| Keystore file blocking | ✅ Active | 2026-12-18 (#24) |
 | Workflow validation (actionlint) | ✅ Active | Initial setup |
 | UTF-8 BOM detection | ✅ Active | Initial setup |
 
@@ -41,16 +41,13 @@ This document tracks the implementation and verification of the zero-credentials
 
 ### Secret Detection Tests
 
+The pre-commit hook's tests run it in scratch repositories, with the repository's `.gitleaks.toml`:
+
 ```bash
-Test 1: Hardcoded password blocked
-✅ PASS - Pre-commit hook correctly rejected hardcoded credential
-
-Test 2: Placeholder allowed
-✅ PASS - Pre-commit hook allowed placeholder syntax
-
-Test 3: Environment variable allowed
-✅ PASS - Pre-commit hook allowed ${VAR} syntax
+node --test .githooks/*.test.js
 ```
+
+They check that keystores, secrets in configuration files and in code, and weak credentials written as they are, are refused; that placeholders, references, empty values and paths are accepted; and that a commit without gitleaks is refused.
 
 ### Build Tests
 
