@@ -128,7 +128,7 @@ The MFE Adapter service boundary contains two containers:
   In production environments with multiple replicas, H2 must be replaced by a shared store that Spring Session supports, such as Redis or a managed relational database; see the link:deployment-guide.adoc[Deployment Guide].
 
 All inbound traffic arrives from the AG over mutual TLS (mTLS).
-All outbound calls to the MS and the Authorization Service also use mTLS.
+All outbound calls to the MS and the Authorization Service also use mTLS, with the MFE Adapter's certificate from a Spring Boot SSL bundle.
 The OIDC Provider is reached over standard HTTPS.
 
 [[fig-c4-container]]
@@ -227,9 +227,10 @@ Every default steps aside for a bean the MFA defines itself.
 * `LoginAutoConfiguration`, `SessionAutoConfiguration`, `TokenExchangeAutoConfiguration`, `TokenRelayAutoConfiguration` and `GatewayTrustAutoConfiguration` — one auto-configuration per security capability, each active only when its switch under `mfe-adapter.security` is on; see <<_security_capabilities>>.
 * `MfeAdapterProperties` — type-safe `@ConfigurationProperties` aggregating all `mfe-adapter.*` YAML properties.
 * `SecurityConfiguration` — Spring Security filter chain: the `SessionLifetimeFilter` when sessions are on, then the `GatewayTrustFilter` when gateway trust is on, and the `OidcLogin` when login is on; stateless with sessions off; with sessions on, a session is required for everything except health and info, error dispatches and, with login on, `/auth/**`; 401 without one; with gateway trust on, the API key's scope must allow the HTTP method; 403 otherwise.
-* `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS; Authorization Service with token exchange on; OIDC Provider with login on), each replaceable by a bean of the same name.
+* `WebClientConfiguration` — three `WebClient` beans (MS; Authorization Service with token exchange on; OIDC Provider with login on), each replaceable by a bean of the same name.
 * `CircuitBreakerAutoConfiguration` — the circuit breaker around the microservice call, with `mfe-adapter.microservice.circuit-breaker.enabled=true`: a `MicroserviceCircuitBreaker` around the `MicroserviceClientPort`, with Spring Cloud Circuit Breaker's implementation and the `FallbackStrategy`.
-* `OutboundHttpClients` — the HTTP clients under those `WebClient` beans and under Spring Security's clients for the OIDC Provider, with the timeouts of each service.
+* `OutboundHttpClients` — the HTTP clients under those `WebClient` beans and under Spring Security's clients for the OIDC Provider, with the timeouts and the SSL bundle of each service.
+* `MutualTls` — with `mfe-adapter.security.mtls.enabled=true`, the check at startup that the connections to the MS, and with token exchange to the Authorization Service, use mTLS.
 
 For a detailed component view, see <<fig-c4-component>>.
 
@@ -251,6 +252,7 @@ Security is built into the framework, opt-in and pluggable.
 It consists of six capabilities: login, session, token exchange, token relay, gateway trust and mTLS.
 Each has one switch, `mfe-adapter.security.<capability>.enabled`, and is off unless switched on.
 Each, except mTLS, has an auto-configuration of its own, whose defaults step aside for a bean of the same type.
+mTLS uses Spring Boot's SSL bundles, and its switch is a check at startup that they are in place.
 A capability whose prerequisite is off stops the MFA at startup: login and token exchange need sessions, and token relay needs token exchange, or only sessions when it relays the user token itself.
 
 The implementations follow industry standards and build on what Spring offers.
@@ -379,10 +381,14 @@ This is useful during development or when the downstream service does not requir
 
 === mTLS
 
-All TLS-terminated traffic between AG ↔ MFE Adapter and MFE Adapter ↔ MS uses mutual TLS (mTLS).
+All TLS-terminated traffic between AG ↔ MFE Adapter, MFE Adapter ↔ MS and MFE Adapter ↔ Authorization Service uses mutual TLS (mTLS).
 The MFE Adapter presents its client certificate to the MS, and the MS verifies it against a trusted CA.
-mTLS is *disabled by default* (`mfe-adapter.security.mtls.enabled=false`; `server.ssl.client-auth=none`).
-Enable it for production by setting `mfe-adapter.security.mtls.enabled=true` and supplying the keystore and truststore paths under `mfe-adapter.mtls`.
+
+The certificates are Spring Boot's SSL bundles, which `spring.http.serviceclient.<service>.ssl.bundle` or `spring.http.clients.ssl.bundle` assigns to the outbound connections, and `server.ssl.bundle` to the inbound one.
+The framework uses every bundle it is given.
+`mfe-adapter.security.mtls.enabled=true` makes sure of it: the MFE Adapter then starts only when the MS, and with token exchange the Authorization Service, have `https` addresses and a bundle with a client certificate.
+The switch is off by default, so that an MFA without certificates starts; the reference MFA switches it on, and its `local` and `test` profiles off.
+See the link:developer-guide.adoc#_mutual_tls[Developer Guide — Mutual TLS].
 
 For a sequence view of the authentication flow, see <<fig-seq-auth>>.
 
@@ -448,7 +454,7 @@ The MFE Adapter requires:
 | Profile | Purpose
 
 | (default)
-| Production-grade defaults: mTLS disabled by default (enable via `mfe-adapter.security.mtls.enabled=true`), H2 in-memory, server port 8443, SSL on.
+| Production-grade defaults: mTLS on, with one PEM SSL bundle from files that the platform provides; H2 in-memory, server port 8443, SSL on.
 
 | `local`
 | Developer machine: mTLS disabled, plain HTTP port 8080, H2 console enabled.

@@ -13,18 +13,13 @@ spring:
     console:
       enabled: false   # Enable only in the local profile (application-local.yml)
 
-# ── Server / SSL ─────────────────────────────────────────────────────────────
+# ── Server ───────────────────────────────────────────────────────────────────
+# Plain HTTP: this example shows one feature of the framework, not TLS.
+# The reference MFA and the security example show TLS, and mutual TLS to the microservice.
 server:
-  port: 8443
+  port: 8080
   ssl:
-    enabled: true
-    client-auth: none
-    key-store: classpath:ssl/keystore.p12
-    key-store-type: PKCS12
-    key-store-password: ${MFE_ADAPTER_KEYSTORE_PASSWORD:placeholder}
-    trust-store: classpath:ssl/truststore.p12
-    trust-store-type: PKCS12
-    trust-store-password: ${MFE_ADAPTER_TRUSTSTORE_PASSWORD:placeholder}
+    enabled: false
 
 # ── Actuator ─────────────────────────────────────────────────────────────────
 management:
@@ -47,16 +42,9 @@ mfe-adapter:
     context-path: /api
 
   security:
+    # Mutual TLS to the microservice is off here; see the reference MFA and the security example
     mtls:
-      enabled: true
-
-  mtls:
-    key-store: classpath:ssl/keystore.p12
-    key-store-password: ${MFE_ADAPTER_KEYSTORE_PASSWORD}
-    key-store-type: PKCS12
-    trust-store: classpath:ssl/truststore.p12
-    trust-store-password: ${MFE_ADAPTER_TRUSTSTORE_PASSWORD}
-    trust-store-type: PKCS12
+      enabled: false
 
 
 # ── Logging ──────────────────────────────────────────────────────────────────

@@ -48,7 +48,8 @@ The review process is divided into five domains:
 
 === 2.2 mTLS Enforcement
 - [ ] AG → MFA uses mTLS.
-- [ ] MFA → MS uses mTLS.
+- [ ] MFA → MS uses mTLS: `mfe-adapter.security.mtls.enabled=true`, so the MFA doesn't start without it.
+- [ ] MFA → Authorization Service uses mTLS too, with token exchange on.
 - [ ] Certificates are rotated and stored securely.
 - [ ] MFA rejects non-mTLS traffic.
 

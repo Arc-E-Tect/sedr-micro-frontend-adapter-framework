@@ -13,18 +13,35 @@ spring:
     console:
       enabled: false   # Enable only in the local profile (application-local.yml)
 
+  ssl:
+    bundle:
+      pem:
+        mfa:
+          reload-on-update: true
+          keystore:
+            certificate: ${MFE_ADAPTER_TLS_CERTIFICATE:}
+            private-key: ${MFE_ADAPTER_TLS_PRIVATE_KEY:}
+          truststore:
+            certificate: ${MFE_ADAPTER_TLS_CA:}
+  http:
+    serviceclient:
+      microservice:
+        ssl:
+          bundle: mfa
+      authorization-service:
+        ssl:
+          bundle: mfa
+
 # ── Server / SSL ─────────────────────────────────────────────────────────────
+# One PEM bundle, from files that the platform provides: the MFA's certificate serves inbound
+# TLS, and is its client certificate for mutual TLS to the microservice and the Authorization
+# Service. The profiles for running the example locally and in Docker Compose replace these.
 server:
   port: 8443
   ssl:
     enabled: true
+    bundle: mfa
     client-auth: none
-    key-store: classpath:ssl/keystore.p12
-    key-store-type: PKCS12
-    key-store-password: ${MFE_ADAPTER_KEYSTORE_PASSWORD:placeholder}
-    trust-store: classpath:ssl/truststore.p12
-    trust-store-type: PKCS12
-    trust-store-password: ${MFE_ADAPTER_TRUSTSTORE_PASSWORD:placeholder}
 
 # ── Actuator ─────────────────────────────────────────────────────────────────
 management:
@@ -47,16 +64,10 @@ mfe-adapter:
     context-path: /api
 
   security:
+    # The MFA starts only when its connections to the microservice, and with token exchange to
+    # the Authorization Service, use mutual TLS
     mtls:
       enabled: true
-
-  mtls:
-    key-store: classpath:ssl/keystore.p12
-    key-store-password: ${MFE_ADAPTER_KEYSTORE_PASSWORD}
-    key-store-type: PKCS12
-    trust-store: classpath:ssl/truststore.p12
-    trust-store-password: ${MFE_ADAPTER_TRUSTSTORE_PASSWORD}
-    trust-store-type: PKCS12
 
 
 # ── Logging ──────────────────────────────────────────────────────────────────

@@ -1,10 +1,14 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
-import io.netty.channel.ChannelOption;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.http.client.HttpRedirects;
+import org.springframework.boot.http.client.ReactorHttpClientBuilder;
 import org.springframework.boot.http.client.autoconfigure.HttpClientProperties;
 import org.springframework.boot.http.client.autoconfigure.service.HttpServiceClientProperties;
+import org.springframework.boot.ssl.SslBundle;
+import org.springframework.boot.ssl.SslBundles;
+import org.springframework.util.StringUtils;
 import reactor.netty.http.client.HttpClient;
 
 import java.time.Duration;
@@ -12,11 +16,13 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
- * Makes the HTTP clients for the services that the MFA calls, each with its timeouts.
+ * Makes the HTTP clients for the services that the MFA calls, each with its timeouts and its
+ * SSL bundle.
  *
- * <p>A client's timeouts are those under {@code spring.http.serviceclient.<service>}, else
- * those for all clients under {@code spring.http.clients}, else 2 seconds to connect and
- * 10 seconds to wait for data.
+ * <p>A client's settings are those under {@code spring.http.serviceclient.<service>}, else
+ * those for all clients under {@code spring.http.clients}.
+ * Without them, a client has 2 seconds to connect and 10 seconds to wait for data, and the
+ * JVM's trust store.
  */
 public class OutboundHttpClients {
 
@@ -30,26 +36,43 @@ public class OutboundHttpClients {
 
     private final HttpClientSettings allClients;
     private final ObjectProvider<HttpServiceClientProperties> serviceClients;
+    private final ObjectProvider<SslBundles> sslBundles;
 
     public OutboundHttpClients(ObjectProvider<HttpClientSettings> allClients,
-                               ObjectProvider<HttpServiceClientProperties> serviceClients) {
+                               ObjectProvider<HttpServiceClientProperties> serviceClients,
+                               ObjectProvider<SslBundles> sslBundles) {
         this.allClients = allClients.getIfAvailable(HttpClientSettings::defaults);
         this.serviceClients = serviceClients;
+        this.sslBundles = sslBundles;
     }
 
     /**
      * @param service the service's name under {@code spring.http.serviceclient}
-     * @return a client with the timeouts for this service, which doesn't follow redirects
+     * @return a client with the timeouts and the SSL bundle for this service, which doesn't follow redirects
+     * @throws org.springframework.boot.ssl.NoSuchSslBundleException when the service names a bundle that isn't configured
      */
     public HttpClient client(String service) {
-        HttpClientProperties own = serviceClients.stream()
-                .map(clients -> clients.get(service)).filter(Objects::nonNull)
-                .findFirst().orElseGet(HttpClientProperties::new);
+        HttpClientProperties own = own(service);
         Duration connect = first(own.getConnectTimeout(), allClients.connectTimeout(), CONNECT_TIMEOUT);
         Duration read = first(own.getReadTimeout(), allClients.readTimeout(), READ_TIMEOUT);
-        return HttpClient.create()
-                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, Math.toIntExact(connect.toMillis()))
-                .responseTimeout(read);
+        return new ReactorHttpClientBuilder()
+                .build(new HttpClientSettings(HttpRedirects.DONT_FOLLOW, connect, read, sslBundle(service)));
+    }
+
+    /**
+     * @param service the service's name under {@code spring.http.serviceclient}
+     * @return the service's SSL bundle, else the one for all clients; {@code null} when there is none
+     * @throws org.springframework.boot.ssl.NoSuchSslBundleException when the service names a bundle that isn't configured
+     */
+    public SslBundle sslBundle(String service) {
+        String name = own(service).getSsl().getBundle();
+        return StringUtils.hasText(name) ? sslBundles.getObject().getBundle(name) : allClients.sslBundle();
+    }
+
+    private HttpClientProperties own(String service) {
+        return serviceClients.stream()
+                .map(clients -> clients.get(service)).filter(Objects::nonNull)
+                .findFirst().orElseGet(HttpClientProperties::new);
     }
 
     private static Duration first(Duration... timeouts) {

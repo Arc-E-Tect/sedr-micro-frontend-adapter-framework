@@ -80,7 +80,7 @@ Run:
 ./gradlew :reference-app:bootRun --args='--spring.profiles.active=local'
 ----
 
-The reference MFA starts on port 8080 with mTLS disabled.
+The reference MFA starts on port 8080, without TLS and with the mutual TLS check off.
 The H2 console is available at http://localhost:8080/h2-console.
 
 == Project Structure
@@ -495,9 +495,10 @@ Without it the microservice receives no token.
 |`GatewayTrustVerifier`
 
 |`mtls.enabled`
-|mTLS on the framework's outbound clients, with the stores under `mfe-adapter.mtls`.
+|A check at startup that the connections to the microservice, and with token exchange to the Authorization Service, use mutual TLS; see <<_mutual_tls>>.
+The certificates are Spring Boot's SSL bundles, which the framework uses whatever this switch says.
 |—
-|The `WebClient` beans, by name
+|Spring Boot's SSL bundles; the `WebClient` beans, by name
 |===
 
 === Switching a Capability On
@@ -840,7 +841,7 @@ mfe-adapter:
 A `scope` in the registration is sent too.
 
 The MFA doesn't start unless there is exactly one registration with this grant type, with an absolute `token-uri` and `jwk-set-uri`.
-An `issuer-uri` isn't enough: the MFA doesn't look the addresses up, so every connection to the Authorization Service uses the `authorizationServiceWebClient`, with mTLS when that is on.
+An `issuer-uri` isn't enough: the MFA doesn't look the addresses up, so every connection to the Authorization Service uses the `authorizationServiceWebClient`, with the SSL bundle of the `authorization-service`; see <<_mutual_tls>>.
 
 ==== What the Inner Token Must Be
 
@@ -1032,8 +1033,7 @@ The token is a `RelayedToken`: an `InnerToken`, or the `UserToken` with `token-r
 A relay that needs the claims of the inner token asks for its type first: `if (token instanceof InnerToken innerToken)`.
 
 The framework's ports are kept where Spring has no plug point of its own.
-Where Spring has one, that is the plug point, as Spring Session's `SessionRepository` is for sessions and Spring Security's `ClientRegistrationRepository` for the login.
-mTLS is still moving to its own, Spring Boot's SSL bundles.
+Where Spring has one, that is the plug point, as Spring Session's `SessionRepository` is for sessions, Spring Security's `ClientRegistrationRepository` for the login, and Spring Boot's SSL bundles for mutual TLS.
 
 `InnerTokenServicePort`, `TokenRelay`, `UserTokenRefreshPort`, `TokenRevocationPort` and `GatewayTrustVerifier` stay.
 
@@ -1327,6 +1327,95 @@ They are rare, because the MFA keeps what it gets.
 A `WebClient` bean of the MFA's own, which replaces one of the framework's, brings its own timeouts; see <<_replacing_other_defaults>>.
 So do beans for the login's code exchange, `OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest>`, and for the user, `OAuth2UserService<OidcUserRequest, OidcUser>`.
 
+[[_mutual_tls]]
+== Mutual TLS
+
+With mutual TLS the MFA and the service it calls each prove who they are with a certificate.
+The MFA's certificates are https://docs.spring.io/spring-boot/reference/features/ssl.html[Spring Boot's SSL bundles], and Spring Boot's properties name the bundle for each service, as they do the timeouts:
+
+[source,yaml]
+----
+spring:
+  ssl:
+    bundle:
+      pem:
+        mfa:
+          reload-on-update: true            # a renewed certificate is used without a restart
+          keystore:
+            certificate: file:/certs/tls.crt
+            private-key: file:/certs/tls.key
+          truststore:
+            certificate: file:/certs/ca.crt # the CAs whose certificates the MFA trusts
+  http:
+    clients:
+      ssl:
+        bundle: mfa                         # every service
+    serviceclient:
+      microservice:
+        ssl:
+          bundle: mfa                       # only this service
+mfe-adapter:
+  security:
+    mtls:
+      enabled: true
+----
+
+The services are `microservice`, `authorization-service` and `oidc-provider`.
+A service without a bundle under `serviceclient` uses the one under `clients`, and otherwise the JVM's trust store, without a client certificate.
+A bundle with a key store makes the connection mutual TLS; its trust store decides which servers the MFA trusts.
+
+The framework always uses the bundles it is given.
+A bundle that isn't configured, or whose files can't be read, stops the MFA at startup.
+
+`mfe-adapter.security.mtls.enabled=true` is a check at startup that mutual TLS is really in place.
+The MFA starts only when:
+
+* the microservice's `mfe-adapter.microservice.base-url` is an `https` address, and its bundle has a client certificate;
+* with token exchange on, the Authorization Service's `token-uri` and `jwk-set-uri` are `https` addresses, and its bundle has a client certificate too.
+
+Otherwise the message names the property to fix, for example:
+
+----
+Property spring.http.serviceclient.microservice.ssl.bundle with value 'null' is invalid: mfe-adapter.security.mtls.enabled=true needs an SSL bundle with a client certificate for the microservice, here or under spring.http.clients.ssl.bundle
+----
+
+Switch it on in every MFA that runs in production.
+A local or test profile without certificates switches it off.
+
+PEM files are the format of choice: a platform such as Kubernetes or a certificate manager provides them as they are, and they need no password.
+Spring Boot reads PKCS#12 and JKS stores too, under `spring.ssl.bundle.jks`.
+
+Some calls don't use the bundles:
+
+* the connection from the API Gateway to the MFA, which is Spring Boot's `server.ssl`; see <<_api_key_validation>>;
+* Spring Security's calls to the OIDC Provider for the login: the discovery document, the keys that check the ID token, the code exchange and the user info.
+  They use the JVM's trust store, and no client certificate.
+  Beans of the MFA's own for the code exchange and the user can change that; see <<_timeouts>>;
+* a `WebClient` bean of the MFA's own, which replaces one of the framework's; see <<_replacing_other_defaults>>.
+  The framework's `OutboundHttpClients` bean gives it the Reactor Netty client of its service, with the timeouts and the bundle, in `client(service)`, or only the bundle, in `sslBundle(service)`.
+
+=== Moving From `mfe-adapter.mtls`
+
+Earlier versions read a PKCS#12 key store and trust store from the classpath, under `mfe-adapter.mtls`, and used them only with `mtls.enabled=true`.
+Those settings are gone; an MFA that still has them starts, and ignores them.
+Put the stores in a bundle instead, preferably as PEM files outside the application:
+
+[cols="1,1"]
+|===
+|Before |Now
+
+|`mfe-adapter.mtls.key-store`, `key-store-password`, `key-store-type`
+|`spring.ssl.bundle.jks.<name>.keystore.location`, `password`, `type`, or the PEM files under `spring.ssl.bundle.pem.<name>.keystore`
+
+|`mfe-adapter.mtls.trust-store`, `trust-store-password`, `trust-store-type`
+|`spring.ssl.bundle.jks.<name>.truststore.location`, `password`, `type`, or `spring.ssl.bundle.pem.<name>.truststore.certificate`
+
+|—
+|`spring.http.clients.ssl.bundle: <name>`, or per service under `spring.http.serviceclient.<service>.ssl.bundle`
+|===
+
+The old stores applied to the microservice only; a bundle under `spring.http.clients` applies to the Authorization Service and the OIDC Provider too.
+
 [[_circuit_breaker]]
 == Circuit Breaker
 
@@ -1543,26 +1632,14 @@ The following table lists every supported property.
 
 | `mfe-adapter.security.mtls.enabled`
 | `false`
-| mTLS for outbound `WebClient` connections.
-  Set to `true` in production and supply keystore/truststore paths.
+| A check at startup that the connections to the microservice, and with token exchange to the Authorization Service, use mutual TLS.
+  Set to `true` in production.
+  See <<_mutual_tls>>.
 
-| `mfe-adapter.mtls.key-store`
+| `spring.http.clients.ssl.bundle`, `spring.http.serviceclient.<service>.ssl.bundle`
 | —
-| Path or classpath reference to the PKCS#12 keystore.
-
-| `mfe-adapter.mtls.key-store-password`
-| —
-| Keystore password.
-  Supply via environment variable `MFE_ADAPTER_KEYSTORE_PASSWORD`.
-
-| `mfe-adapter.mtls.trust-store`
-| —
-| Path or classpath reference to the PKCS#12 truststore.
-
-| `mfe-adapter.mtls.trust-store-password`
-| —
-| Truststore password.
-  Supply via environment variable `MFE_ADAPTER_TRUSTSTORE_PASSWORD`.
+| The SSL bundle that a connection uses, for every service or for one: its client certificate and the servers it trusts.
+  See <<_mutual_tls>>.
 |===
 
 == Running Tests

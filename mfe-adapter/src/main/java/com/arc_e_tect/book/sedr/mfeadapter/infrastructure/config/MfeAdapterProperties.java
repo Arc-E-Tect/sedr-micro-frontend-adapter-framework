@@ -23,7 +23,6 @@ public class MfeAdapterProperties {
     private Microservice microservice = new Microservice();
     private Versioning versioning = new Versioning();
     private Routing routing = new Routing();
-    private Mtls mtls = new Mtls();
     private Security security = new Security();
 
     // -----------------------------------------------------------------
@@ -51,8 +50,6 @@ public class MfeAdapterProperties {
     public Routing getRouting() { return routing; }
     public void setRouting(Routing routing) { this.routing = routing; }
 
-    public Mtls getMtls() { return mtls; }
-    public void setMtls(Mtls mtls) { this.mtls = mtls; }
 
     public Security getSecurity() { return security; }
     public void setSecurity(Security security) { this.security = security; }
@@ -65,7 +62,7 @@ public class MfeAdapterProperties {
      * The switches of the security capabilities, {@code mfe-adapter.security.*}.
      * Every capability is off unless switched on; its settings stay in their own
      * sections ({@code session}, {@code login}, {@code authorization-service},
-     * {@code api-gateway}, {@code mtls}).
+     * {@code api-gateway}), or in Spring Boot's properties.
      * A capability whose prerequisite is off stops the application at startup.
      */
     public static class Security {
@@ -79,7 +76,7 @@ public class MfeAdapterProperties {
         private TokenRelay tokenRelay = new TokenRelay();
         /** Proof that a request comes through the API Gateway. */
         private Capability gatewayTrust = new Capability();
-        /** mTLS on the framework's outbound clients, with the stores under {@code mfe-adapter.mtls}. */
+        /** Mutual TLS required to the microservice, and to the Authorization Service with token exchange on; see {@code MutualTls}. */
         private Capability mtls = new Capability();
 
         public Capability getLogin() { return login; }
@@ -250,25 +247,4 @@ public class MfeAdapterProperties {
         public void setPathMappings(java.util.Map<String, String> pathMappings) { this.pathMappings = pathMappings; }
     }
 
-    public static class Mtls {
-        private String keyStore;
-        private String keyStorePassword;
-        private String keyStoreType = "PKCS12";
-        private String trustStore;
-        private String trustStorePassword;
-        private String trustStoreType = "PKCS12";
-
-        public String getKeyStore() { return keyStore; }
-        public void setKeyStore(String keyStore) { this.keyStore = keyStore; }
-        public String getKeyStorePassword() { return keyStorePassword; }
-        public void setKeyStorePassword(String keyStorePassword) { this.keyStorePassword = keyStorePassword; }
-        public String getKeyStoreType() { return keyStoreType; }
-        public void setKeyStoreType(String keyStoreType) { this.keyStoreType = keyStoreType; }
-        public String getTrustStore() { return trustStore; }
-        public void setTrustStore(String trustStore) { this.trustStore = trustStore; }
-        public String getTrustStorePassword() { return trustStorePassword; }
-        public void setTrustStorePassword(String trustStorePassword) { this.trustStorePassword = trustStorePassword; }
-        public String getTrustStoreType() { return trustStoreType; }
-        public void setTrustStoreType(String trustStoreType) { this.trustStoreType = trustStoreType; }
-    }
 }
