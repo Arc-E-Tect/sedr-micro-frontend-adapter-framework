@@ -301,7 +301,8 @@ class PersonsController {
 * `forward` passes the request through the same pipeline as the catch-all: the version, the validators and transformers, the user's token, and the microservice's answer, whatever its status.
 * `@MfeAdapterErrors` gives the controller the framework's problem details for the MFA's own answers, such as `503` when the microservice can't be reached; see <<_error_handling>>.
   Without it, the controller's errors are handled as those of any other controller of the MFA.
-* With the catch-all off, a request that no controller maps gets Spring MVC's `404`, and `mfe-adapter.exposed-operations` is not used.
+* With the catch-all off, a request that no controller maps gets `404`, or `405` for a method that isn't mapped on a mapped path, and `mfe-adapter.exposed-operations` is not used.
+  Both are problem details: with the catch-all off, the framework switches on Spring Boot's problem details (`spring.mvc.problemdetails.enabled`), with the lowest precedence; see <<_error_handling>>.
 
 The example `mfa-example-contract-drift` maps its operations this way, and its build fails when its controller, its contract tests and its OpenAPI description no longer agree.
 It uses the API-Only tools and Node.js in its build; its README describes what they check, and what they cost.
@@ -1373,6 +1374,16 @@ With sessions on, a request without a valid session gets `401` first.
 |The request is not one of the operations under `mfe-adapter.exposed-operations`; see <<_exposed_operations>>.
 The microservice isn't called.
 
+|`404`
+|`No static resource …`
+|The catch-all is off, and none of the MFA's controllers maps the request's path; see <<_own_forwarding_controllers>>.
+The answer is Spring's, and has no `instance`.
+
+|`405`
+|`Method '…' is not supported.`
+|The catch-all is off, and the MFA's controllers map the request's path, but not its method; the `Allow` header names the methods they map.
+The answer is Spring's, and has no `instance`.
+
 |`422`
 |`The request is not valid`; `errors` holds a `detail` per validation error
 |A `RequestValidator` rejected the request.
@@ -1704,6 +1715,7 @@ The following table lists every supported property.
 | `true`
 | The catch-all `/**` controller, which forwards the operations of `mfe-adapter.exposed-operations`.
   Set to `false` when the MFA's own controllers map its operations; see <<_own_forwarding_controllers>>.
+  `false` also sets Spring Boot's `spring.mvc.problemdetails.enabled` to `true`, unless the MFA sets it, so that a request no controller maps gets problem details.
 
 | `mfe-adapter.exposed-operations.operations`
 | _(empty)_

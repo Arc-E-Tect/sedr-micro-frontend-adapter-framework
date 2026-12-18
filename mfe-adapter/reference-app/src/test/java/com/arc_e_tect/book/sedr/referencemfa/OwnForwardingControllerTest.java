@@ -35,6 +35,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -99,7 +100,20 @@ class OwnForwardingControllerTest {
     void unmappedOperation_isNotForwarded() throws Exception {
         // POST /v1/familyties is in the reference MFA's exposed operations, which only the catch-all uses
         mockMvc.perform(MockMvcRequestBuilders.post("/v1/familyties").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(404));
+
+        microservice.verify(0, anyRequestedFor(anyUrl()));
+    }
+
+    @Test
+    @DisplayName("answers a method its controller doesn't map on a mapped path with problem details")
+    void unmappedMethod_isNotForwarded() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.delete("/v1/familyties/lastnames/Smith"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(405));
 
         microservice.verify(0, anyRequestedFor(anyUrl()));
     }
