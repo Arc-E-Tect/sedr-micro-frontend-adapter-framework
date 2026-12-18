@@ -1,5 +1,7 @@
 = Software Engineering Done Right - The Micro-Frontend Adapter framework
 
+image:https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/actions/workflows/build.yml/badge.svg?branch=main[Build,link=https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/actions/workflows/build.yml]
+
 A repository with examples of software engineered in the right way.
 
 == Repository Layout
@@ -24,6 +26,13 @@ Its MFA includes `mfe-adapter/` as a Gradle composite build, and its Docker Comp
 
 `release/`::
 Scripts used by the release process.
+
+== Continuous Integration
+
+The link:.github/workflows/build.yml[Build] workflow runs on every pull request and on every push to `main`.
+It builds and tests every project: each Gradle build's `check`, each Angular app's tests and build, family-ties' stack tests, Blue Needle's smoke tests, and the repository's own scripts.
+It also scans for secrets with gitleaks.
+See link:CONTRIBUTING.md#testing[CONTRIBUTING.md] for what each job runs and how to run it locally.
 
 == Security & Hardening
 

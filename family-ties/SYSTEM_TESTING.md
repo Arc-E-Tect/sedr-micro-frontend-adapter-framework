@@ -137,9 +137,13 @@ Any `-Dcucumber.filter.tags` you give replaces that default.
 ```
 
 ### CI/CD Mode
+The repository's [Build workflow](../.github/workflows/build.yml) runs the suites one after another, after `./setup-test-env.sh`, with passwords it generates for each run:
 ```bash
-# Same command used in GitHub Actions
-./gradlew testSystem testContract --parallel --no-daemon
+./gradlew testContract
+./gradlew testSystem
+./gradlew testSystemWiremock
+./gradlew testContractWiremock
+./gradlew testE2E
 ```
 
 ## SSL Keystore
@@ -377,5 +381,5 @@ Add to `.vscode/launch.json`:
 ## See Also
 
 - [E2E Testing Documentation](E2E_TESTING.md) - Full containerized stack testing
-- [GitHub Actions Workflow](.github/workflows/family-ties-build.yml) - CI/CD configuration
+- [GitHub Actions Workflow](../.github/workflows/build.yml) - CI/CD configuration
 - [Setup Script](setup-test-env.sh) - Environment setup automation

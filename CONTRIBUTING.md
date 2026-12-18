@@ -86,21 +86,22 @@ Hooks will:
 
 ### Testing
 
-Before submitting a PR:
+Every pull request and every push to `main` runs the [Build](.github/workflows/build.yml) workflow.
+It checks every project of the repository:
 
-```bash
-# Build project
-gradle build
+| Job | What it runs | Run it locally |
+|-----|--------------|----------------|
+| Check | `./gradlew check` in each Gradle build: `mfe-adapter`, `family-ties`, each example's `mfa`, and the security example's `gateway` | `./gradlew check` in that folder |
+| Test and build | `npm ci`, `npm test` and `npm run build` in each Angular app: `blue-needle` and each example's `mfe` | the same commands in that folder |
+| Stack tests family-ties | `testContract`, `testSystem`, `testSystemWiremock`, `testContractWiremock` and `testE2E` against Docker Compose stacks | `./setup-test-env.sh`, then the same Gradle tasks in `family-ties`; see [family-ties/SYSTEM_TESTING.md](family-ties/SYSTEM_TESTING.md) |
+| Smoke tests blue-needle | the smoke suite in stubs mode and in real mode | `npm run smoke:test` and `npm run smoke:test:real` in `blue-needle`; see [blue-needle/README.md](blue-needle/README.md) |
+| Test the repository's scripts | the tests of the Git hooks and the release scripts | `node --test .githooks/*.test.js release/*.test.js` |
+| Scan for secrets | gitleaks over the pull request's commits, or over `main`'s whole history | `gitleaks git --redact .` |
 
-# Run all tests
-gradle test
+The stack tests need the secrets `SSL_KEYSTORE_PASSWORD`, `POSTGRES_PASSWORD` and `H2_PASSWORD`.
+The workflow generates them for each run; locally, export your own.
 
-# Check test coverage
-gradle jacocoTestReport
-
-# Run security scan
-gradle dependencyCheckAnalyze
-```
+**Build result** fails when any job fails, so it is the one check a pull request must pass.
 
 ## Development Setup
 
@@ -130,12 +131,9 @@ Use descriptive branch names:
 ## Merge Process
 
 Your PR will be merged once:
-1. ✅ All tests pass
-2. ✅ Security scan passes (no vulnerabilities)
-3. ✅ Code review approved
-4. ✅ Branch is up-to-date with `main`
-
-Main branch commits are automatically released using semantic versioning.
+1. ✅ The **Build result** check passes: every project builds and its tests pass, and gitleaks finds no secrets
+2. ✅ Code review approved
+3. ✅ Branch is up-to-date with `main`
 
 ## License
 
