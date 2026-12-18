@@ -1,0 +1,72 @@
+plugins {
+    id 'org.springframework.boot' version '4.2.0'
+    id 'java'
+    id 'jacoco'
+}
+
+group = 'com.arc_e_tect.examples.mfeadapter'
+version = '1.0.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // BOM – imports Spring Boot and Spring dependency versions
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+
+    // The MFE Adapter framework, from mfe-adapter through the composite build (settings.gradle)
+    implementation 'com.arctect:mfe-adapter:1.0.0-SNAPSHOT'
+
+    // The circuit breaker around the microservice: Spring Cloud Circuit Breaker with Resilience4j
+    implementation platform('org.springframework.cloud:spring-cloud-dependencies:2026.0.1')
+    implementation 'org.springframework.cloud:spring-cloud-starter-circuitbreaker-resilience4j'
+
+    // Testing
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
+    testImplementation 'org.wiremock:wiremock-standalone:4.0.0-beta.44'
+}
+
+tasks.withType(Test) {
+    useJUnitPlatform()
+    systemProperty 'spring.profiles.active', 'resilience'
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn(tasks.named('test'))
+    // The example holds only its own configuration and SPI implementations;
+    // the framework's coverage is gated in mfe-adapter. Only the main class is excluded.
+    classDirectories.setFrom(
+        fileTree(layout.buildDirectory.dir('classes/java/main')) {
+            exclude '**/MfeAdapterApplication.class'
+        }
+    )
+    sourceDirectories.setFrom(layout.projectDirectory.dir('src/main/java'))
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+        }
+    }
+}
+
+tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) }

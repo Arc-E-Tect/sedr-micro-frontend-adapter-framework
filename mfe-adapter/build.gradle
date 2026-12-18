@@ -53,12 +53,18 @@ dependencies {
     // Marks the few members the coverage gate excludes, each with its justification
     implementation 'com.arc-e-tect.sedr.utils:sedr-library:1.0.2'
 
+    // The circuit breaker around the microservice call: an MFA that switches it on brings an implementation
+    compileOnly platform('org.springframework.cloud:spring-cloud-dependencies:2026.0.1')
+    compileOnly 'org.springframework.cloud:spring-cloud-commons'
+
     // Testing
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
     // A real HTTP server standing in for the services behind the MFA
     testImplementation 'org.wiremock:wiremock-standalone:4.0.0-beta.44'
+    testImplementation platform('org.springframework.cloud:spring-cloud-dependencies:2026.0.1')
+    testImplementation 'org.springframework.cloud:spring-cloud-starter-circuitbreaker-resilience4j'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

@@ -168,7 +168,7 @@ The domain layer must not depend on any infrastructure framework.
 
 ==== SPI (Extension Points)
 
-The MFE Adapter exposes five Strategy interfaces that individual MFE Adapter instances can implement to customise behaviour.
+The MFE Adapter exposes six Strategy interfaces that individual MFE Adapter instances can implement to customise behaviour.
 
 .Request / response pipeline
 * `RequestValidator` — veto a proxied request that doesn't match the MFE contract (syntax, schema, required fields); business rules belong to the MS.
@@ -183,6 +183,10 @@ The extracted version is stored in `ProxiedRequest.getVersion()`, the channel in
 .Routing
 * `RoutingStrategy` — resolve the forwarding path for a proxied request.
 Three ready-made implementations are provided: `PassThroughRoutingStrategy` (default, path unchanged), `PrefixStrippingRoutingStrategy` (strips the context-path prefix), and `PathMappingRoutingStrategy` (translates path prefixes via a mapping table).
+
+.Resilience
+* `FallbackStrategy` — the answer for the MFE when the circuit breaker around the microservice gets no good one.
+The default, `DefaultFallbackStrategy`, answers an open circuit with `503`, and every other failure as without a circuit breaker.
 
 All SPI implementations are discovered automatically via Spring dependency injection.
 A team creates a `@Component` class in its MFA that implements the relevant interface and registers it as a Spring bean; no modifications to the framework code are required.
@@ -224,6 +228,7 @@ Every default steps aside for a bean the MFA defines itself.
 * `MfeAdapterProperties` — type-safe `@ConfigurationProperties` aggregating all `mfe-adapter.*` YAML properties.
 * `SecurityConfiguration` — Spring Security filter chain: the `SessionLifetimeFilter` when sessions are on, then the `GatewayTrustFilter` when gateway trust is on, and the `OidcLogin` when login is on; stateless with sessions off; with sessions on, a session is required for everything except health and info, error dispatches and, with login on, `/auth/**`; 401 without one; with gateway trust on, the API key's scope must allow the HTTP method; 403 otherwise.
 * `WebClientConfiguration` — three mTLS-capable `WebClient` beans (MS; Authorization Service with token exchange on; OIDC Provider with login on), each replaceable by a bean of the same name.
+* `CircuitBreakerAutoConfiguration` — the circuit breaker around the microservice call, with `mfe-adapter.microservice.circuit-breaker.enabled=true`: a `MicroserviceCircuitBreaker` around the `MicroserviceClientPort`, with Spring Cloud Circuit Breaker's implementation and the `FallbackStrategy`.
 * `OutboundHttpClients` — the HTTP clients under those `WebClient` beans and under Spring Security's clients for the OIDC Provider, with the timeouts of each service.
 
 For a detailed component view, see <<fig-c4-component>>.
@@ -420,7 +425,10 @@ Only failures are answered by the MFA itself, by `MfeAdapterExceptionHandler`, w
 Every outbound call has a timeout, so a service that hangs can't use up the MFA's threads.
 `OutboundHttpClients` gives each service's HTTP client its timeouts, from Spring Boot's `spring.http` properties or the framework's defaults.
 
-A circuit breaker is not part of the framework yet.
+An optional circuit breaker around the microservice call stops calling a microservice that keeps failing.
+It is built on Spring Cloud Circuit Breaker, so the MFA chooses the implementation, and its settings are that implementation's own.
+Unreachable, timeouts and answers with `502`, `503` or `504` count as failures; a `500` or `4xx` can come from one bad request, so it doesn't.
+Every counted failure, and every call that an open circuit stops, goes to the `FallbackStrategy`, which an MFA can replace, for example to answer reads from a cache.
 
 == Deployment Overview
 

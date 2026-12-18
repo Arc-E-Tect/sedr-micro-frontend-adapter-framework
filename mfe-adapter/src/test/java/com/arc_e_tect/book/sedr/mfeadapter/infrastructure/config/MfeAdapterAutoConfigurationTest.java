@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.LogoutApplicationService;
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.MfeAdapterRequestApplicationService;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
@@ -26,6 +27,9 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.X50
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.AuthorizationServiceAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.MicroserviceRestClientAdapter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.OidcTokenRevocationAdapter;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.resilience.MicroserviceCircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -49,7 +53,10 @@ import org.springframework.boot.session.jdbc.autoconfigure.JdbcSessionAutoConfig
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.transaction.autoconfigure.TransactionAutoConfiguration;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.cloud.client.circuitbreaker.CircuitBreakerFactory;
+import org.springframework.cloud.circuitbreaker.resilience4j.Resilience4JCircuitBreakerFactory;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
@@ -67,7 +74,9 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -572,6 +581,76 @@ class MfeAdapterAutoConfigurationTest {
                 assertThat(context).hasSingleBean(SecurityFilterChain.class);
                 assertThat(context).hasBean("ownSecurityFilterChain");
             });
+        }
+    }
+
+    @Nested
+    @DisplayName("the circuit breaker around the microservice")
+    class CircuitBreaker {
+
+        private static final String CIRCUIT_BREAKER = "mfe-adapter.microservice.circuit-breaker.enabled";
+
+        @Test
+        @DisplayName("is registered as an auto-configuration of its own")
+        void isRegistered() {
+            assertThat(frameworkAutoConfigurations()).contains(CircuitBreakerAutoConfiguration.class);
+        }
+
+        @Test
+        @DisplayName("is off by default, also when the MFA has a circuit-breaker implementation")
+        void offByDefault() {
+            contextRunner.withBean(CircuitBreakerFactory.class, CircuitBreaker::implementation).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).doesNotHaveBean(MicroserviceCircuitBreaker.class);
+            });
+        }
+
+        @Test
+        @DisplayName(CIRCUIT_BREAKER + "=true: requests go through the breaker named microservice")
+        void switchedOn() {
+            CircuitBreakerRegistry breakers = CircuitBreakerRegistry.ofDefaults();
+            breakers.circuitBreaker("microservice").transitionToForcedOpenState();
+            MicroserviceClientPort microservice = mock(MicroserviceClientPort.class);
+            ProxiedRequest request = ProxiedRequest.builder().method("GET").path("/v1/familyties").build();
+            contextRunner.withPropertyValues(CIRCUIT_BREAKER + "=true")
+                    .withBean(CircuitBreakerFactory.class, () -> implementation(breakers))
+                    .withBean(MicroserviceClientPort.class, () -> microservice).run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThatThrownBy(() -> context.getBean(HandleRequestUseCase.class).handle(request, null))
+                                .isInstanceOf(UpstreamUnavailableException.class)
+                                .hasMessage("The microservice is unavailable");
+                        verifyNoInteractions(microservice);
+                    });
+        }
+
+        @Test
+        @DisplayName("stops the MFA when it is on and the MFA has no circuit-breaker implementation")
+        void withoutImplementation() {
+            contextRunner.withPropertyValues(CIRCUIT_BREAKER + "=true").run(context ->
+                    assertFailedNaming(context));
+        }
+
+        @Test
+        @DisplayName("stops the MFA when it is on and Spring Cloud Circuit Breaker isn't on the classpath")
+        void withoutSpringCloudCircuitBreaker() {
+            contextRunner.withPropertyValues(CIRCUIT_BREAKER + "=true")
+                    .withClassLoader(new FilteredClassLoader(CircuitBreakerFactory.class)).run(context ->
+                            assertFailedNaming(context));
+        }
+
+        private static CircuitBreakerFactory<?, ?> implementation() {
+            return implementation(CircuitBreakerRegistry.ofDefaults());
+        }
+
+        private static CircuitBreakerFactory<?, ?> implementation(CircuitBreakerRegistry breakers) {
+            return new Resilience4JCircuitBreakerFactory(breakers, TimeLimiterRegistry.ofDefaults(), null);
+        }
+
+        private static void assertFailedNaming(AssertableWebApplicationContext context) {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).rootCause()
+                    .hasMessageContaining(CIRCUIT_BREAKER)
+                    .hasMessageContaining("a Spring Cloud Circuit Breaker implementation");
         }
     }
 

@@ -196,11 +196,14 @@ public class MfeAdapterProperties {
     public static class Microservice {
         private String baseUrl;
         private String contextPath = "/api";
+        private Capability circuitBreaker = new Capability();
 
         public String getBaseUrl() { return baseUrl; }
         public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
         public String getContextPath() { return contextPath; }
         public void setContextPath(String contextPath) { this.contextPath = contextPath; }
+        public Capability getCircuitBreaker() { return circuitBreaker; }
+        public void setCircuitBreaker(Capability circuitBreaker) { this.circuitBreaker = circuitBreaker; }
     }
 
     public static class Versioning {

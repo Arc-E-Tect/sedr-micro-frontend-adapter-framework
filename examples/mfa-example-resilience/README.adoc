@@ -1,0 +1,301 @@
+= Resilience MFA Example
+:toc: left
+:toclevels: 3
+:icons: font
+:source-highlighter: rouge
+
+A working example of an MFA (Micro-Frontend Adapter) that keeps answering reads while its microservice is down.
+A circuit breaker around the microservice stops calling it when it keeps failing, and a fallback answers reads from the last good answers.
+
+This example is derived from the vanilla example: no authentication, no TLS, and no session management.
+The additions are:
+
+. Spring Cloud Circuit Breaker with Resilience4j, switched on with `mfe-adapter.microservice.circuit-breaker.enabled=true`, and the settings of the breaker named `microservice`.
+. Timeouts for the microservice: 2 seconds to connect and 5 seconds to answer.
+. `CachedReads`, which keeps the last good answer of every read, and answers from it when the microservice can't.
+
+The microservice and the MFE are unchanged.
+
+== Architecture Overview
+
+[source]
+----
+Browser
+  └─► MFE   (Angular, port 4200)
+        └─► MFA   (Spring Boot 4, port 8080, profile: resilience)
+              └─► MS    (Spring Boot 4, port 8081, Family Ties)
+----
+
+=== Components
+
+`mfe/`::
+Angular 22 single-page application.
+Renders two feature panels (Relationship, Social Network) that call the MFA proxy.
+In development, `proxy.conf.json` routes all `/actuator/*` and `/v1/*` requests to `http://localhost:8080`.
+In Docker, nginx handles the proxying via `nginx.conf`.
+
+`mfa/`::
+Spring Boot 4 adapter built on the `mfe-adapter` framework, with the `resilience` Spring profile applied.
+Under the resilience profile sessions, login and the token exchange are switched off by configuration, as in the vanilla example.
+Every incoming HTTP request is forwarded verbatim to the downstream microservice, through the circuit breaker.
+
+The framework itself is not in this folder: `mfa/settings.gradle` includes `../../../mfe-adapter` as a Gradle composite build, and the MFA depends on it like on any library.
+The MFA holds only its application class, its configuration and its SPI implementations.
+
+`openapi/`::
+OpenAPI 3 specification files describing the MFA's and the MS's REST contracts.
+The MFA's contract shows the headers of a cached answer.
+Every error, of the MS and of the MFA, is RFC 9457 problem details, described once in `components/shared/ProblemDetail.yaml`.
+
+The microservice (MS) is not in this folder either: it is the Family Ties microservice in `family-ties/` at the repository root.
+It exposes a REST API for managing family members and their relationships.
+Docker Compose builds it from there and runs it on port 8081 with an in-memory H2 database.
+
+== Prerequisites
+
+* Java 25
+* Node.js 26 / npm 11
+* Docker & Docker Compose (for the containerised run)
+
+== Running Locally (without Docker)
+
+=== 1. Start the Microservice
+
+[source,bash]
+----
+cd ../../family-ties
+export H2_PASSWORD=""
+SERVER_PORT=8081 ./gradlew bootRun
+----
+
+The MS is the Family Ties microservice in `family-ties/` at the repository root.
+It starts on `http://localhost:8081`.
+
+=== 2. Start the MFA (resilience profile)
+
+[source,bash]
+----
+cd mfa
+./gradlew bootRun -Dspring.profiles.active=resilience
+----
+
+The MFA starts on `http://localhost:8080` and forwards requests to `http://localhost:8081`.
+
+=== 3. Start the MFE (dev server)
+
+[source,bash]
+----
+cd mfe
+npm install
+npm start
+----
+
+The Angular dev server starts on `http://localhost:4200` and proxies API calls to `http://localhost:8080`.
+
+Open `http://localhost:4200` in a browser.
+The health panel will show `UP` when the MS is reachable.
+
+== Running with Docker Compose
+
+[source,bash]
+----
+cd examples/mfa-example-resilience
+docker compose up --build
+----
+
+This builds and starts all three services in the correct order:
+
+[cols="1,1,2", options="header"]
+|===
+|Service |Port |Description
+|`ms`    |8081 |Family Ties microservice (H2 in-memory)
+|`mfa`   |8080 |MFA with the circuit breaker (resilience profile)
+|`mfe`   |4200 |Angular SPA served by nginx
+|===
+
+Open `http://localhost:4200` once all health checks pass.
+
+To stop and remove volumes:
+
+[source,bash]
+----
+docker compose down -v
+----
+
+== Running Tests
+
+=== Microservice
+
+The MS is the Family Ties microservice, and its tests run in `family-ties/`.
+See `family-ties/README.md`.
+
+=== MFA (100 % JaCoCo line coverage)
+
+[source,bash]
+----
+cd mfa
+./gradlew check
+----
+
+=== MFE (Angular unit tests)
+
+[source,bash]
+----
+cd mfe
+npm install
+npm test
+----
+
+== Trying It Out
+
+With the stack running, open `http://localhost:4200`, add a person with the last name Smith, and look up the persons named Smith, so that the MFA keeps that answer.
+Then stop the microservice:
+
+[source,bash]
+----
+docker compose stop ms
+----
+
+Look up the same last name again.
+The answer still arrives, now from the MFA:
+
+[source,bash]
+----
+curl -i http://localhost:8080/v1/familyties/lastnames/Smith
+----
+
+[source,http]
+----
+HTTP/1.1 200
+Cache-Status: MFA; hit; detail=timeout
+Age: 5
+----
+
+The detail says why the MFA answered from its cache: a stopped container doesn't answer within the connect timeout, so the detail is `timeout`; a refused connection gives `unreachable`.
+
+After five calls, of which at least half failed, the circuit opens: the MFA stops calling the microservice, and the detail becomes `circuit-open`.
+A last name that wasn't looked up before, and every write, get `503` with `The microservice is unavailable`.
+
+Start the microservice again:
+
+[source,bash]
+----
+docker compose start ms
+----
+
+Ten seconds after the circuit opened, the MFA lets two calls through; when they succeed, the circuit closes, and the answers come from the microservice again.
+Its database is in memory, so after the restart Smith is gone, and the microservice answers `404`.
+
+== The Circuit Breaker
+
+`application-resilience.yml` switches the circuit breaker on, and holds the settings of the breaker named `microservice`:
+
+[source,yaml]
+----
+spring:
+  http:
+    serviceclient:
+      microservice:
+        connect-timeout: 2s
+        read-timeout: 5s
+
+mfe-adapter:
+  microservice:
+    circuit-breaker:
+      enabled: true
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      microservice:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+----
+
+A microservice that can't be reached or doesn't answer within 5 seconds counts as a failure, and so does an answer with `502`, `503` or `504`.
+Other answers, `500` included, don't count.
+The framework's developer guide describes the circuit breaker in its section "Circuit Breaker".
+
+`build.gradle` adds the implementation, Spring Cloud Circuit Breaker with Resilience4j:
+
+[source,groovy]
+----
+implementation platform('org.springframework.cloud:spring-cloud-dependencies:2026.0.1')
+implementation 'org.springframework.cloud:spring-cloud-starter-circuitbreaker-resilience4j'
+----
+
+== The Cached Reads
+
+`CachedReads`, in `mfa/src/main/java/…/domain/spi/`, is registered by `ResilienceConfiguration` under the `resilience` profile.
+The framework uses it twice:
+
+* as a `ResponseTransformer`, it keeps every `200 OK` answer to a `GET`, before other transformers change it;
+* as the circuit breaker's `FallbackStrategy`, it answers a `GET` from what it kept, when the microservice can't be reached, doesn't respond in time, answers `502`, `503` or `504`, or the circuit is open.
+
+A cached answer has the microservice's status, headers and body, and two standard headers more:
+
+[cols="1,3", options="header"]
+|===
+|Header |Meaning
+|`Cache-Status` (RFC 9211) |`MFA; hit; detail=…`: the answer comes from the MFA, and why: `unreachable`, `timeout`, `failed-answer` or `circuit-open`.
+|`Age` (RFC 9111) |How many seconds ago the MFA got the answer from the microservice.
+|===
+
+Writes, and reads it has no answer for, go to the framework's `DefaultFallbackStrategy`: `503` when the circuit is open, and otherwise the answer they get without a circuit breaker.
+
+It keeps at most 1,000 answers in memory, and drops the one used least recently first.
+
+IMPORTANT: The answers are shared by everyone who uses the MFA.
+That is fine here, because this example has no users.
+An MFA with users keeps the answers per user, so that nobody gets another user's data.
+
+== Resilience Profile — What Is Switched Off
+
+Under `spring.profiles.active=resilience` the security capabilities of the framework stay off, their default; no code is needed:
+
+* login and session off — no session store, no login and logout endpoints, no client for an OIDC Provider; requests are proxied without a session
+* token exchange and token relay off — no inner token from the Authorization Service (`AuthorizationServiceAdapter`), and no token sent to the microservice
+* gateway trust off — no check of gateway headers
+
+With `mfe-adapter.security.mtls.enabled=false` the framework's `WebClient` for the microservice uses plain HTTP.
+
+== Key Configuration (application-resilience.yml)
+
+Besides the circuit breaker, the profile has the vanilla example's configuration:
+
+[source,yaml]
+----
+server:
+  port: 8080
+  ssl:
+    enabled: false
+
+mfe-adapter:
+  microservice:
+    base-url: http://localhost:8081   # override with MFE_ADAPTER_MICROSERVICE_BASE_URL in Docker
+    context-path: ""
+  security:
+    mtls:
+      enabled: false
+----
+
+== Environment Variable Override (Docker)
+
+The `MFE_ADAPTER_MICROSERVICE_BASE_URL` environment variable overrides the `mfe-adapter.microservice.base-url` property.
+In the `docker-compose.yml` this is set to `http://ms:8081` so the MFA resolves the MS by Docker service name.
+
+== Feature Panels
+
+=== Relationship
+
+Calls `GET /actuator/health` to display the MS health status.
+Calls `GET /v1/familyties/relationships/child/lastnames/Smith` to display child relationships for the Smith family.
+
+=== Social Network
+
+Calls `GET /actuator/health` to display the MS health status.
+Calls `GET /v1/familyties/lastnames/Smith` to display family members with the surname Smith.

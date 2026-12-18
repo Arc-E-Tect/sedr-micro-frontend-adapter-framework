@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'mfa-example-resilience'
+
+// The MFE Adapter framework, consumed from source: no publication needed.
+includeBuild('../../../mfe-adapter')
