@@ -46,10 +46,12 @@ This example declares them in code instead, and lets the build compare the code 
 
 |A contract that changed without a new version
 |A summary changed in `openapi/mfa-api.yaml`, with the version unchanged
-|`fetchApiSpecMfaApi`: the Subscriber finds the locked version with different content
+|`publishApiContract`: the Publisher's version guard finds the contract changed since the merge-base with `main`, with the same version.
+Outside git, the Subscriber still refuses it in `fetchApiSpecMfaApi`, because the locked version comes back with different content.
 |===
 
-The `driftTest` suite proves the first three rows and the last: it copies the example, makes the change, and runs the copy's `check` with Gradle TestKit.
+The `driftTest` suite proves the first three rows and the last: it copies the example, commits it to a git repository of its own on `main`, as CI checks it out, makes the change, and runs the copy's `check` with Gradle TestKit.
+It also proves that the copy, unchanged, passes.
 The generated contract tests prove the fourth on every build.
 
 To change the contract, change `openapi/`, raise `version` in `openapi/mfa-api.bundle.properties` and `apiContractVersion` in `mfa/gradle.properties`, and delete `mfa/apionly.lock`, which the next build writes again.
@@ -67,6 +69,12 @@ The approach is solid, but it brings tools into the build that a team may not wa
 
 The other examples keep the declarative list of exposed operations, which needs none of these tools.
 The developer guide describes both: see its sections Exposing Operations and Forwarding From Controllers of Your Own.
+
+=== The Publisher's Configuration at the Example's Root
+
+`apionly.yaml` is at the example's root, not in `mfa/` with the rest of the MFA's build.
+The Publisher's version guard builds the contract from git, from the folder that holds `apionly.yaml` only, so that folder has to hold `openapi/`: https://github.com/Arc-E-Tect/SoftwareEngineeringDoneRight-API/issues/160[SoftwareEngineeringDoneRight-API#160].
+The build in `mfa/` installs the Publisher and runs it with `-C ..`.
 
 === The Detectors Read Literal Paths
 
@@ -90,6 +98,9 @@ Browser
 ----
 
 === Components
+
+`apionly.yaml`::
+The API-Only Publisher's configuration: what it builds from `openapi/`, and where it publishes it.
 
 `openapi/`::
 The MFA's contract, `mfa-api.yaml`, with its version in `mfa-api.bundle.properties` and its lint rules in `.redocly.yaml`.
@@ -128,7 +139,7 @@ cd mfa
 
 `check` runs:
 
-. `installApiOnlyPublisher`, `buildApiContract` and `publishApiContract`: `npm ci`, then the Publisher bundles and lints `openapi/` and publishes it to `build/api-only/publish`.
+. `installApiOnlyPublisher`, `buildApiContract` and `publishApiContract`: `npm ci`, then the Publisher bundles and lints `openapi/`, as `apionly.yaml` says, checks that a changed contract has a new version, and publishes it to `build/api-only/publish`.
 . `fetchApiSpecMfaApi`: the Subscriber fetches the contract into `build/api-spec/mfa-api/` and checks it against `apionly.lock`.
 . `test`: the unit tests, with 100 % JaCoCo line coverage.
 . `contractTest`: the generated contract tests against the running MFA.

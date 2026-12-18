@@ -1,0 +1,36 @@
+schemaVersion: 1
+
+# Here, at the example's root, rather than in mfa/: the Publisher's version guard builds the
+# contract from git, from the folder that holds this file, so openapi/ has to be in it.
+# https://github.com/Arc-E-Tect/SoftwareEngineeringDoneRight-API/issues/160
+# Paths are relative to this file. The Gradle build in mfa/ runs the Publisher with -C ..
+sources:
+  root: openapi
+  openapi: .
+
+defaults:
+  openapi:
+    lint: openapi/.redocly.yaml
+    outputName: openapi.yaml
+
+build:
+  staging: mfa/build/api-only/staging
+  dist: mfa/build/api-only/dist
+
+reports:
+  lint: mfa/build/api-only/reports/lint
+
+toolchain:
+  redocly: "@redocly/cli@2.57.0"
+
+# The contract never leaves this build: the Publisher publishes it into mfa/build/,
+# and the Subscriber fetches it from there
+channels:
+  file:
+    directory: mfa/build/api-only/publish
+    clean: true
+
+targets:
+  mfa-api:
+    openapi:
+      bundle: mfa-api.yaml

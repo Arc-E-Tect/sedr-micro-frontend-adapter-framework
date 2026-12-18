@@ -90,7 +90,7 @@ testing {
                     systemProperty 'example.dir', layout.projectDirectory.dir('..').asFile.path
                     // What it copies: the example, without what a build makes
                     inputs.files(fileTree('..') {
-                        include 'openapi/**', 'mfa/**'
+                        include 'apionly.yaml', 'openapi/**', 'mfa/**'
                         exclude 'mfa/build/**', 'mfa/.gradle/**', 'mfa/node_modules/**'
                     }).withPropertyName('example')
                     // Each test builds a copy of the example, which takes minutes
@@ -145,8 +145,10 @@ tasks.named('jacocoTestCoverageVerification') {
 tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) }
 
 // ---------------------------------------------------------------------------
-// The contract. The API-Only Publisher builds it from openapi/ into build/, and the
-// Subscriber fetches it from there and checks it against apionly.lock.
+// The contract. The API-Only Publisher builds it from ../openapi/ into build/, as
+// ../apionly.yaml says, and the Subscriber fetches it from there and checks it against
+// apionly.lock. The Publisher is installed here, and runs with -C .. so that it finds
+// its configuration at the example's root.
 // ---------------------------------------------------------------------------
 
 def npm = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
@@ -164,9 +166,9 @@ def buildApiContract = tasks.register('buildApiContract', Exec) {
     description = "Bundles, stamps and lints the MFA's contract."
     dependsOn installApiOnlyPublisher
     inputs.dir('../openapi').withPropertyName('specification')
-    inputs.files('apionly.yaml', 'package-lock.json').withPropertyName('configuration')
+    inputs.files('../apionly.yaml', 'package-lock.json').withPropertyName('configuration')
     outputs.dir('build/api-only/dist/mfa-api').withPropertyName('bundle')
-    commandLine npm, 'run', '--silent', 'apionly', '--', 'build', '--target', 'mfa-api'
+    commandLine npm, 'run', '--silent', 'apionly', '--', '-C', '..', 'build', '--target', 'mfa-api'
 }
 
 def publishApiContract = tasks.register('publishApiContract', Exec) {
@@ -175,7 +177,7 @@ def publishApiContract = tasks.register('publishApiContract', Exec) {
     dependsOn buildApiContract
     inputs.dir('build/api-only/dist/mfa-api').withPropertyName('bundle')
     outputs.dir('build/api-only/publish/mfa-api').withPropertyName('archive')
-    commandLine npm, 'run', '--silent', 'apionly', '--', 'publish', '--target', 'mfa-api', '--channel', 'file'
+    commandLine npm, 'run', '--silent', 'apionly', '--', '-C', '..', 'publish', '--target', 'mfa-api', '--channel', 'file'
 }
 
 apiOnlySubscriber {
