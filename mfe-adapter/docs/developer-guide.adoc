@@ -261,7 +261,47 @@ To decide differently which operations the MFA forwards, declare a bean of type 
 Before, the MFA forwarded every request it received.
 Now it forwards nothing without `mfe-adapter.exposed-operations`: list the operations of the MFA's OpenAPI description.
 
-An MFA that constructs `MfeAdapterProxyController` itself passes an `ExposedOperations` as the last argument, such as `ExposedOperations.of(properties.getExposedOperations(), gatewayTrustEnabled)`.
+An MFA that constructs `MfeAdapterProxyController` itself passes the `MfeAdapterProxy` that forwards and the `ExposedOperations`, such as `ExposedOperations.of(properties.getExposedOperations(), gatewayTrustEnabled)`.
+
+[[_own_forwarding_controllers]]
+=== Forwarding From Controllers of Your Own
+
+The catch-all controller maps `/**` and forwards what `mfe-adapter.exposed-operations` lists.
+An MFA can map its operations in controllers of its own instead, one mapping per operation of its OpenAPI description.
+What the MFA serves is then in its code, where tools that compare an implementation with its contract in the build can see it.
+
+Switch the catch-all off, and forward from each mapping with the `MfeAdapterProxy` bean:
+
+[source,yaml]
+----
+mfe-adapter:
+  catch-all-proxy:
+    enabled: false
+----
+
+[source,java]
+----
+@RestController
+@MfeAdapterErrors
+class PersonsController {
+
+    private final MfeAdapterProxy proxy;
+
+    PersonsController(MfeAdapterProxy proxy) {
+        this.proxy = proxy;
+    }
+
+    @GetMapping("/v1/familyties/lastnames/{lastName}")
+    ResponseEntity<byte[]> findByLastName(HttpServletRequest request) throws IOException {
+        return proxy.forward(request);
+    }
+}
+----
+
+* `forward` passes the request through the same pipeline as the catch-all: the version, the validators and transformers, the user's token, and the microservice's answer, whatever its status.
+* `@MfeAdapterErrors` gives the controller the framework's problem details for the MFA's own answers, such as `503` when the microservice can't be reached; see <<_error_handling>>.
+  Without it, the controller's errors are handled as those of any other controller of the MFA.
+* With the catch-all off, a request that no controller maps gets Spring MVC's `404`, and `mfe-adapter.exposed-operations` is not used.
 
 === Verifying the Setup
 
@@ -1126,6 +1166,9 @@ Every default steps aside for a bean the MFA defines itself:
 |Microservice client (`MicroserviceRestClientAdapter`)
 |type `MicroserviceClientPort`
 
+|Forwarding to the microservice (`MfeAdapterProxy`)
+|type `MfeAdapterProxy`
+
 |Outbound HTTP clients
 |type `WebClient` named `microserviceWebClient`, `authorizationServiceWebClient` or `oidcProviderWebClient`
 
@@ -1355,7 +1398,7 @@ Also the answer of the circuit breaker around the microservice while its circuit
 The service may have handled the request all the same, so an MFE shouldn't repeat a write without looking first.
 |===
 
-The handler applies only to the framework's own controllers (`MfeAdapterProxyController`, `AuthenticationController` and `SessionController`), so the error handling of the MFA's own controllers stays its own.
+The handler applies only to the framework's own controllers (`MfeAdapterProxyController`, `AuthenticationController` and `SessionController`), and to controllers of the MFA's own that are marked `@MfeAdapterErrors` (see <<_own_forwarding_controllers>>), so the error handling of the MFA's other controllers stays its own.
 To answer differently, declare a bean of type `MfeAdapterExceptionHandler`; the framework's default then steps aside.
 
 [[_timeouts]]
@@ -1653,6 +1696,11 @@ The following table lists every supported property.
 | `spring.http.clients.read-timeout`, `spring.http.serviceclient.<service>.read-timeout`
 | `10s`
 | How long the MFA waits for data from a service, for every service or for one.
+
+| `mfe-adapter.catch-all-proxy.enabled`
+| `true`
+| The catch-all `/**` controller, which forwards the operations of `mfe-adapter.exposed-operations`.
+  Set to `false` when the MFA's own controllers map its operations; see <<_own_forwarding_controllers>>.
 
 | `mfe-adapter.exposed-operations.operations`
 | _(empty)_

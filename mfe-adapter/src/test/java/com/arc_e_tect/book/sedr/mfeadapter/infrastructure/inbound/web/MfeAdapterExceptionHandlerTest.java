@@ -14,6 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -25,6 +26,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+import java.io.IOException;
 import java.net.ConnectException;
 import java.time.Instant;
 import java.util.List;
@@ -70,10 +74,11 @@ class MfeAdapterExceptionHandlerTest {
         logoutUserUseCase = mock(LogoutUserUseCase.class);
         mockMvc = MockMvcBuilders
                 .standaloneSetup(
-                        new MfeAdapterProxyController(handleRequestUseCase, Optional.empty(), everything()),
+                        new MfeAdapterProxyController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty()), everything()),
                         new AuthenticationController(logoutUserUseCase),
                         new SessionController(),
-                        new ConsumerController())
+                        new ConsumerController(),
+                        new ForwardingConsumerController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty())))
                 .setControllerAdvice(new MfeAdapterExceptionHandler())
                 .build();
     }
@@ -106,7 +111,7 @@ class MfeAdapterExceptionHandlerTest {
     @DisplayName("an operation that the MFA doesn't expose → 404 problem details, and nothing is forwarded")
     void operationNotExposed_is404Problem() throws Exception {
         MockMvc closed = MockMvcBuilders
-                .standaloneSetup(new MfeAdapterProxyController(handleRequestUseCase, Optional.empty(),
+                .standaloneSetup(new MfeAdapterProxyController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty()),
                         ExposedOperations.of(new MfeAdapterProperties.ExposedOperations(), false)))
                 .setControllerAdvice(new MfeAdapterExceptionHandler())
                 .build();
@@ -231,7 +236,7 @@ class MfeAdapterExceptionHandlerTest {
     }
 
     // -----------------------------------------------------------------
-    // The consuming application's own controllers are left alone
+    // The consuming application's own controllers are left alone, unless they ask for problem details
     // -----------------------------------------------------------------
 
     @Test
@@ -240,6 +245,16 @@ class MfeAdapterExceptionHandlerTest {
         assertThatThrownBy(() -> mockMvc.perform(get("/consumer/fail")))
                 .hasRootCauseInstanceOf(IllegalStateException.class)
                 .hasRootCauseMessage("the consumer's own failure");
+    }
+
+    @Test
+    @DisplayName("a controller of the MFA's own, marked @MfeAdapterErrors, whose forward fails → 503 problem details")
+    void forwardingConsumerController_getsProblemDetails() throws Exception {
+        given(handleRequestUseCase.handle(any(), any())).willThrow(new UpstreamUnavailableException(
+                "microservice", new ConnectException()));
+
+        expectProblem(mockMvc.perform(get("/consumer/forward")),
+                503, "Service Unavailable", "The microservice is unavailable", "/consumer/forward");
     }
 
     private static ResultActions expectProblem(ResultActions result, int status, String title, String detail,
@@ -260,6 +275,23 @@ class MfeAdapterExceptionHandlerTest {
         @GetMapping("/consumer/fail")
         String fail() {
             throw new IllegalStateException("the consumer's own failure");
+        }
+    }
+
+    // An MFA's own controller that forwards, and asks for the framework's problem details
+    @RestController
+    @MfeAdapterErrors
+    static class ForwardingConsumerController {
+
+        private final MfeAdapterProxy proxy;
+
+        ForwardingConsumerController(MfeAdapterProxy proxy) {
+            this.proxy = proxy;
+        }
+
+        @GetMapping("/consumer/forward")
+        ResponseEntity<byte[]> forward(HttpServletRequest request) throws IOException {
+            return proxy.forward(request);
         }
     }
 
