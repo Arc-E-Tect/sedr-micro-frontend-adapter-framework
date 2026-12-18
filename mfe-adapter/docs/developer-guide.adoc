@@ -172,6 +172,10 @@ When a request arrives from the MFE the following steps occur in order:
   See <<_sessions>>.
   With sessions on, a `POST`, `PUT`, `PATCH` or `DELETE` also needs the CSRF token, or gets HTTP 403; that is checked before everything else.
   See <<_csrf_protection>>.
+. *Exposed operation* — The proxy controller forwards only the operations listed under `mfe-adapter.exposed-operations`: an HTTP method and a path pattern each, as in the MFA's OpenAPI description.
+  Any other request gets HTTP 404 with problem details, without a call to the microservice.
+  An operation that names API-key scopes also needs one of them, or gets HTTP 403.
+  See <<_exposed_operations>>.
 . *User token* — The proxy controller passes the user token in the session to the pipeline, next to the request.
   The request itself carries no cookies: the session cookie is a credential of the MFA, so validators, transformers and the microservice never see it.
 . *Inner token exchange* — With `mfe-adapter.security.token-exchange.enabled=true`, the MFA exchanges the user token for an inner token at the Authorization Service, and keeps that in the session until shortly before it expires.
@@ -187,7 +191,7 @@ Because no `RequestValidator`, `RequestTransformer`, or `ResponseTransformer` be
 
 === Required Configuration
 
-Set the following property (via an environment variable in production, or `application-local.yml` for local development):
+Set the microservice's address (via an environment variable in production, or `application-local.yml` for local development), and list the operations the MFA forwards:
 
 [source,yaml]
 ----
@@ -195,7 +199,13 @@ mfe-adapter:
   microservice:
     base-url: ${MFE_ADAPTER_MS_BASE_URL}
     # context-path defaults to /api
+  exposed-operations:
+    operations:
+      - methods: [GET, DELETE]
+        path: /v1/familyties/lastnames/{lastName}
 ----
+
+Without operations the MFA forwards nothing; see <<_exposed_operations>>.
 
 No SPI beans need to be defined.
 The default behaviour of `MfeAdapterRequestApplicationService` is to forward the request unchanged.
@@ -203,6 +213,55 @@ The default behaviour of `MfeAdapterRequestApplicationService` is to forward the
 The security capabilities are off until you switch them on, each with the settings it needs; see <<_security_capabilities>>.
 A production MFA switches on at least gateway trust, sessions and login, and mTLS.
 There is no application code to write.
+
+[[_exposed_operations]]
+=== Exposing Operations
+
+The MFA forwards only the operations of its MFE-facing API that it lists under `mfe-adapter.exposed-operations.operations`.
+Every other request gets `404` with the detail `The MFA does not offer this operation`, and never reaches the microservice.
+So an operation of the microservice that the MFE doesn't use, an internal or administrative one, or one that is no longer documented, is not reachable through the MFA (OWASP API Security Top 10, API9: Improper Inventory Management).
+
+The list is configuration, declared next to the MFA's OpenAPI description and kept in step with it:
+
+[source,yaml]
+----
+mfe-adapter:
+  exposed-operations:
+    operations:
+      - methods: [POST]
+        path: /v1/familyties
+      - methods: [GET, DELETE]
+        path: /v1/familyties/lastnames/{lastName}
+      - methods: [GET]
+        path: /v1/audit/**
+        scopes: [AUDIT]
+----
+
+* `methods` — the HTTP methods of the operation; at least one.
+* `path` — the path the MFE calls, as a Spring path pattern: `{name}` matches one segment, as a path parameter in OpenAPI does, and a trailing `**` any number of segments.
+  It is the path within the MFA's servlet context, before the version is read and the request is routed, with the query string left out.
+  The match is exact otherwise: `/v1/familyties/` and `/v1/familyties/lastnames/Smith/children` don't match the operations above.
+* `scopes` — the API-key scopes of which a request needs one; empty, the default, for any.
+  A request with another scope gets `403` with the detail `The API key's scope does not allow this request`.
+  The scope is the one that gateway trust verified, so scopes require gateway trust; see <<_api_key_validation>>.
+
+The first operation that matches a request's method and path applies, so list a narrow operation before a broad one.
+The check is in the proxy controller, after the security filter chain: the framework's own endpoints (`/auth/**` with login on, and the actuator) and the MFA's own controllers are not affected.
+
+The MFA doesn't start with an operation without methods, with a path that isn't a path pattern or doesn't start with `/`, or with scopes while gateway trust is off; the message names the property, such as `mfe-adapter.exposed-operations.operations[0].path`.
+Without operations it starts and logs a warning, because it then forwards nothing.
+
+For development against a microservice whose operations are still changing, `mfe-adapter.exposed-operations.pass-through=true` forwards every request, listed or not, and logs a warning at startup.
+Never switch it on in production.
+
+To decide differently which operations the MFA forwards, declare a bean of type `ExposedOperations`.
+
+==== Moving From the Catch-All Proxy
+
+Before, the MFA forwarded every request it received.
+Now it forwards nothing without `mfe-adapter.exposed-operations`: list the operations of the MFA's OpenAPI description.
+
+An MFA that constructs `MfeAdapterProxyController` itself passes an `ExposedOperations` as the last argument, such as `ExposedOperations.of(properties.getExposedOperations(), gatewayTrustEnabled)`.
 
 === Verifying the Setup
 
@@ -291,7 +350,8 @@ With gateway trust on, the framework's security chain limits each request to wha
 
 A request outside its scope gets `403` with the detail `The API key's scope does not allow this request`.
 
-For finer rules, declare a `SecurityFilterChain` of your own, which replaces the framework's, and use `GatewayScopes` in it.
+For finer rules per operation, give the operation `scopes` in `mfe-adapter.exposed-operations`; see <<_exposed_operations>>.
+For rules on other paths, declare a `SecurityFilterChain` of your own, which replaces the framework's, and use `GatewayScopes` in it.
 Add the `GatewayTrustFilter` to that chain, because the filter verifies the scope:
 
 [source,java]
@@ -1259,8 +1319,13 @@ The log has the reason.
 
 |`403`
 |`The API key's scope does not allow this request`
-|Gateway trust is on and the scope of the API key does not allow the request's HTTP method.
+|Gateway trust is on and the scope of the API key does not allow the request's HTTP method, or isn't one of the scopes of the exposed operation; see <<_exposed_operations>>.
 With sessions on, a request without a valid session gets `401` first.
+
+|`404`
+|`The MFA does not offer this operation`
+|The request is not one of the operations under `mfe-adapter.exposed-operations`; see <<_exposed_operations>>.
+The microservice isn't called.
 
 |`422`
 |`The request is not valid`; `errors` holds a `detail` per validation error
@@ -1588,6 +1653,15 @@ The following table lists every supported property.
 | `spring.http.clients.read-timeout`, `spring.http.serviceclient.<service>.read-timeout`
 | `10s`
 | How long the MFA waits for data from a service, for every service or for one.
+
+| `mfe-adapter.exposed-operations.operations`
+| _(empty)_
+| The operations the MFA forwards, in order, each with `methods`, `path` (a path pattern) and optionally `scopes`; every other request gets `404`.
+  See <<_exposed_operations>>.
+
+| `mfe-adapter.exposed-operations.pass-through`
+| `false`
+| Forwards every request, listed or not: a development aid, never for production.
 
 | `mfe-adapter.versioning.version-header`
 | `X-API-Version`

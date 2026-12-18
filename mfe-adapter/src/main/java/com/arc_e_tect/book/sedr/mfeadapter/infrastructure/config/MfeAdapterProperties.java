@@ -1,10 +1,13 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.http.HttpMethod;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Strongly-typed configuration properties for the MFA template.
@@ -24,6 +27,7 @@ public class MfeAdapterProperties {
     private Versioning versioning = new Versioning();
     private Routing routing = new Routing();
     private Security security = new Security();
+    private ExposedOperations exposedOperations = new ExposedOperations();
 
     // -----------------------------------------------------------------
     // Getters / setters
@@ -53,6 +57,9 @@ public class MfeAdapterProperties {
 
     public Security getSecurity() { return security; }
     public void setSecurity(Security security) { this.security = security; }
+
+    public ExposedOperations getExposedOperations() { return exposedOperations; }
+    public void setExposedOperations(ExposedOperations exposedOperations) { this.exposedOperations = exposedOperations; }
 
     // -----------------------------------------------------------------
     // Nested configuration classes
@@ -224,6 +231,50 @@ public class MfeAdapterProperties {
         public void setVersionHeader(String versionHeader) { this.versionHeader = versionHeader; }
         public java.util.List<String> getChannels() { return channels; }
         public void setChannels(java.util.List<String> channels) { this.channels = channels; }
+    }
+
+    /**
+     * The operations of the MFE-facing API that the MFA forwards, {@code mfe-adapter.exposed-operations.*}.
+     * Every other request gets {@code 404}, without a call to the microservice, unless
+     * {@code pass-through} is on; see
+     * {@link com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ExposedOperations}.
+     */
+    public static class ExposedOperations {
+        /** Forwards every request, listed or not: a development aid, never for production. */
+        private boolean passThrough = false;
+
+        /** The operations, in order: the first that matches a request applies. */
+        private List<Operation> operations = new ArrayList<>();
+
+        public boolean isPassThrough() { return passThrough; }
+        public void setPassThrough(boolean passThrough) { this.passThrough = passThrough; }
+        public List<Operation> getOperations() { return operations; }
+        public void setOperations(List<Operation> operations) { this.operations = operations; }
+
+        /** One operation of the MFE-facing API. */
+        public static class Operation {
+            /** The HTTP methods; at least one. */
+            private Set<HttpMethod> methods = Set.of();
+
+            /**
+             * The path the MFE calls, as a Spring path pattern: {@code {name}} matches one segment,
+             * as in an OpenAPI path, and a trailing {@code **} any number.
+             */
+            private String path;
+
+            /**
+             * The API-key scopes of which the request needs one; empty for any.
+             * Needs gateway trust, which verifies the scope.
+             */
+            private Set<ApiKeyScope> scopes = Set.of();
+
+            public Set<HttpMethod> getMethods() { return methods; }
+            public void setMethods(Set<HttpMethod> methods) { this.methods = methods; }
+            public String getPath() { return path; }
+            public void setPath(String path) { this.path = path; }
+            public Set<ApiKeyScope> getScopes() { return scopes; }
+            public void setScopes(Set<ApiKeyScope> scopes) { this.scopes = scopes; }
+        }
     }
 
     public static class Routing {

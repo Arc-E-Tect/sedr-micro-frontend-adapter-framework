@@ -63,13 +63,13 @@ class UnreachableMicroserviceTest {
     @Test
     @DisplayName("the MFE gets 503 problem details")
     void unreachable_is503Problem() throws Exception {
-        mockMvc.perform(get("/v1/familyties"))
+        mockMvc.perform(get("/v1/familyties/lastnames/Smith"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").doesNotExist())
                 .andExpect(jsonPath("$.title").value("Service Unavailable"))
                 .andExpect(jsonPath("$.status").value(503))
                 .andExpect(jsonPath("$.detail").value("The microservice is unavailable"))
-                .andExpect(jsonPath("$.instance").value("/v1/familyties"));
+                .andExpect(jsonPath("$.instance").value("/v1/familyties/lastnames/Smith"));
     }
 }

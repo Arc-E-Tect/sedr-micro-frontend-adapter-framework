@@ -8,6 +8,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -68,7 +70,7 @@ class MfeAdapterExceptionHandlerTest {
         logoutUserUseCase = mock(LogoutUserUseCase.class);
         mockMvc = MockMvcBuilders
                 .standaloneSetup(
-                        new MfeAdapterProxyController(handleRequestUseCase, Optional.empty()),
+                        new MfeAdapterProxyController(handleRequestUseCase, Optional.empty(), everything()),
                         new AuthenticationController(logoutUserUseCase),
                         new SessionController(),
                         new ConsumerController())
@@ -99,6 +101,20 @@ class MfeAdapterExceptionHandlerTest {
     // -----------------------------------------------------------------
     // The MFA's own answers
     // -----------------------------------------------------------------
+
+    @Test
+    @DisplayName("an operation that the MFA doesn't expose → 404 problem details, and nothing is forwarded")
+    void operationNotExposed_is404Problem() throws Exception {
+        MockMvc closed = MockMvcBuilders
+                .standaloneSetup(new MfeAdapterProxyController(handleRequestUseCase, Optional.empty(),
+                        ExposedOperations.of(new MfeAdapterProperties.ExposedOperations(), false)))
+                .setControllerAdvice(new MfeAdapterExceptionHandler())
+                .build();
+
+        expectProblem(closed.perform(get("/v1/secrets")),
+                404, "Not Found", "The MFA does not offer this operation", "/v1/secrets");
+        verifyNoInteractions(handleRequestUseCase);
+    }
 
     @Test
     @DisplayName("/auth/session without a user → 401 problem details, also in a security chain of the MFA's own")
@@ -245,5 +261,12 @@ class MfeAdapterExceptionHandlerTest {
         String fail() {
             throw new IllegalStateException("the consumer's own failure");
         }
+    }
+
+    // Pass-through: these tests are about the answers, not about which operations are exposed
+    private static ExposedOperations everything() {
+        MfeAdapterProperties.ExposedOperations operations = new MfeAdapterProperties.ExposedOperations();
+        operations.setPassThrough(true);
+        return ExposedOperations.of(operations, false);
     }
 }

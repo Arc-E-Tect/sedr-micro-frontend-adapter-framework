@@ -80,6 +80,8 @@ The checklist is organized by architectural layer.
 === 2.6 Security Capabilities of the MFE Adapter Framework
 The framework's security capabilities are off until switched on under `mfe-adapter.security`.
 
+- [ ] `mfe-adapter.exposed-operations` lists exactly the operations of the MFA's OpenAPI description, and the build checks that they stay in step.
+- [ ] `mfe-adapter.exposed-operations.pass-through` is off.
 - [ ] Gateway trust is on (`gateway-trust.enabled`), so the MFA rejects requests that don't come through the AG.
 - [ ] `mfe-adapter.api-gateway.trusted-subjects` names only the AG's client certificates, and `server.ssl.client-auth` is `need` or `want`.
 - [ ] A `GatewayTrustVerifier` that checks only headers is used only when the platform guarantees that nothing but the AG reaches the MFA.

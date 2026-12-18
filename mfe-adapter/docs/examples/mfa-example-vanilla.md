@@ -96,9 +96,9 @@ The `blue-needle` micro-frontend must be updated to support the features exposed
 It currently has a simple UI that shows the health of the microservice it connects to, this must be updated.
 
 ### MFA
-The `mfa` reference implementation already provides functionality to forward any request to the MS, without any processing.
+The `mfa` reference implementation already provides functionality to forward the operations it lists under `mfe-adapter.exposed-operations` to the MS, without any processing.
 This is for the vanilla implementation sufficient.
-The `mfa` to be implemented must forward every request from the MFE to the MS, unchallenged.
+The `mfa` to be implemented must forward every operation of its OpenAPI description from the MFE to the MS, unchallenged, and answer `404` for any other request.
 The `mfa` will not have to check for an API key, there is no need to handle a session cookie and no need to swap it with a user token.
 The `mfa` will not have to handle the authentication of the user, it will not have to handle the authorization of the user, and it will not have to handle any other security aspect.
 There is no need for the `mfa` to change the request or response format or headers.

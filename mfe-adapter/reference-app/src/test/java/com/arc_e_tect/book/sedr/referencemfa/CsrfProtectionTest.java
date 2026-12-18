@@ -46,7 +46,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * read the CSRF token, so it can't repeat that in a header.
  * {@link SessionTest} covers the logout and the token's renewal at login.
  */
-@SpringBootTest
+// Every method on one path: the protection is about methods, whatever the microservice offers
+@SpringBootTest(properties = {
+        "mfe-adapter.exposed-operations.operations[0].methods=GET,HEAD,OPTIONS,POST,PUT,PATCH,DELETE",
+        "mfe-adapter.exposed-operations.operations[0].path=/v1/familyties/lastnames/{lastName}"
+})
 @ActiveProfiles("test")
 @DisplayName("The CSRF protection")
 class CsrfProtectionTest {

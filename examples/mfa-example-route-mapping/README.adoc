@@ -21,6 +21,8 @@ The only behavioural additions are:
   the regex pattern and replacement string from YAML configuration.
 . Updated MFE service paths and proxy configuration to call
   `/v1/dutch/…` endpoints.
+. The operations under `mfe-adapter.exposed-operations` in `application.yml` are the `/v1/dutch/…` operations of `openapi/mfa-api.yaml`: the paths the MFE calls, before the routing strategy rewrites them.
+  Any other request gets `404`.
 
 The microservice is unchanged.
 All field-name transformers from the payload-shaping example are reused
