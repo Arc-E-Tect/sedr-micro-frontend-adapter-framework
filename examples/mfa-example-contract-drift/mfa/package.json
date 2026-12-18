@@ -1,0 +1,10 @@
+{
+  "name": "mfa-example-contract-drift",
+  "private": true,
+  "scripts": {
+    "apionly": "api-only-publisher"
+  },
+  "devDependencies": {
+    "@arc-e-tect/api-only-publisher": "0.21.0"
+  }
+}

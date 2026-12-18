@@ -1,0 +1,16 @@
+# contract-drift profile – no auth, no SSL, no token exchange, as in vanilla-mfa.
+# The MFA forwards the operations its own controller maps to the microservice, unchanged.
+
+server:
+  port: 8080
+  ssl:
+    enabled: false
+
+mfe-adapter:
+  microservice:
+    base-url: http://localhost:8081
+    context-path: ""
+
+  security:
+    mtls:
+      enabled: false

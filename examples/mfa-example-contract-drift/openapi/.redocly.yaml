@@ -1,0 +1,9 @@
+extends:
+  - recommended
+
+rules:
+  # Like vanilla-mfa, this MFA has no authentication: security is shown in mfa-example-security
+  security-defined: off
+  no-unused-components: error
+  operation-operationId: error
+  operation-summary: error

@@ -1,0 +1,33 @@
+schemaVersion: 1
+
+# The MFA's contract, in openapi/ beside mfa/ and mfe/, as in the other examples
+sources:
+  root: ../openapi
+  openapi: .
+
+defaults:
+  openapi:
+    lint: ../openapi/.redocly.yaml
+    outputName: openapi.yaml
+
+build:
+  staging: build/api-only/staging
+  dist: build/api-only/dist
+
+reports:
+  lint: build/api-only/reports/lint
+
+toolchain:
+  redocly: "@redocly/cli@2.57.0"
+
+# The contract never leaves this build: the Publisher publishes it into build/,
+# and the Subscriber fetches it from there
+channels:
+  file:
+    directory: build/api-only/publish
+    clean: true
+
+targets:
+  mfa-api:
+    openapi:
+      bundle: mfa-api.yaml
