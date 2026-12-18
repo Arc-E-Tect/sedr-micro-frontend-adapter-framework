@@ -303,6 +303,9 @@ class PersonsController {
   Without it, the controller's errors are handled as those of any other controller of the MFA.
 * With the catch-all off, a request that no controller maps gets Spring MVC's `404`, and `mfe-adapter.exposed-operations` is not used.
 
+The example `mfa-example-contract-drift` maps its operations this way, and its build fails when its controller, its contract tests and its OpenAPI description no longer agree.
+It uses the API-Only tools and Node.js in its build; its README describes what they check, and what they cost.
+
 === Verifying the Setup
 
 After starting the stack with Docker Compose and running the MFE Adapter with the `local` profile, send a request:

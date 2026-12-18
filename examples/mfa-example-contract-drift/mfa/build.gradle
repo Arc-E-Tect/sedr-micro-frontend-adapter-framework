@@ -1,0 +1,262 @@
+plugins {
+    id 'org.springframework.boot' version '4.2.0'
+    id 'java'
+    id 'jacoco'
+    // Generates the contract tests and the microservice's stubs from the subscribed contract,
+    // and applies the API-Only Subscriber, which fetches and locks it
+    id 'com.arc-e-tect.api-only-transcriberj' version '0.21.2'
+    // Shadow, Mirage and Doppelganger: undocumented, unimplemented and untested operations
+    id 'com.arc-e-tect.api-only-suite' version '3.12.2'
+}
+
+group = 'com.arc_e_tect.examples.mfeadapter'
+version = '1.0.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // BOM – imports Spring Boot and Spring dependency versions
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+
+    // The MFE Adapter framework, from mfe-adapter through the composite build (settings.gradle)
+    implementation 'com.arctect:mfe-adapter:1.0.0-SNAPSHOT'
+
+    // Testing
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
+
+    // What the generated contract tests need
+    transcriberjEmitters 'com.arc-e-tect:api-only-transcriberj-restdocs:0.5.2'
+    transcriberjEmitters 'com.arc-e-tect:api-only-transcriberj-wiremock:0.3.1'
+}
+
+// ---------------------------------------------------------------------------
+// The test suites. `check` runs all three.
+// ---------------------------------------------------------------------------
+
+testing {
+    suites {
+        // The MFA's own code, each part on its own, and its architecture
+        test {
+            useJUnitJupiter()
+        }
+
+        // The contract, against the MFA: Spring Boot on a random port and real HTTP, with
+        // the microservice simulated by WireMock serving the stubs generated from the same
+        // contract. This MFA forwards unchanged, so the microservice answers what the MFA
+        // promises.
+        contractTest(JvmTestSuite) {
+            useJUnitJupiter()
+            dependencies {
+                implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+                implementation project()
+                implementation 'org.springframework.boot:spring-boot-starter-test'
+                implementation 'org.springframework.boot:spring-boot-starter-webflux'
+                implementation 'org.springframework.restdocs:spring-restdocs-webtestclient'
+                implementation 'org.wiremock:wiremock-standalone:4.0.0-beta.44'
+            }
+            targets.configureEach {
+                testTask.configure {
+                    shouldRunAfter test
+                    dependsOn 'unpackMfaApiStubs'
+                    inputs.dir(stubsDir).withPropertyName('stubs')
+                    systemProperty 'mfa-api.stubs', stubsDir.get().asFile.path
+                    systemProperty 'org.springframework.restdocs.outputDir',
+                            layout.buildDirectory.dir('generated-snippets').get().asFile.path
+                }
+            }
+        }
+
+        // Each kind of drift fails the build: a copy of this example, changed, built with TestKit
+        driftTest(JvmTestSuite) {
+            useJUnitJupiter()
+            dependencies {
+                implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+                implementation gradleTestKit()
+                implementation 'org.assertj:assertj-core'
+            }
+            targets.configureEach {
+                testTask.configure {
+                    shouldRunAfter contractTest
+                    systemProperty 'example.dir', layout.projectDirectory.dir('..').asFile.path
+                    // What it copies: the example, without what a build makes
+                    inputs.files(fileTree('..') {
+                        include 'openapi/**', 'mfa/**'
+                        exclude 'mfa/build/**', 'mfa/.gradle/**', 'mfa/node_modules/**'
+                    }).withPropertyName('example')
+                    // Each test builds a copy of the example, which takes minutes
+                    timeout = java.time.Duration.ofMinutes(30)
+                }
+            }
+        }
+    }
+}
+
+tasks.withType(Test).configureEach {
+    systemProperty 'spring.profiles.active', 'contract-drift'
+}
+
+tasks.named('check') {
+    dependsOn testing.suites.contractTest, testing.suites.driftTest
+}
+
+// ---------------------------------------------------------------------------
+// Coverage: the MFA's own code, from `test` alone.
+// ---------------------------------------------------------------------------
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn(tasks.named('test'))
+    // The example holds only its own controllers and configuration;
+    // the framework's coverage is gated in mfe-adapter. Only the main class is excluded.
+    classDirectories.setFrom(
+        fileTree(layout.buildDirectory.dir('classes/java/main')) {
+            exclude '**/MfeAdapterApplication.class'
+        }
+    )
+    sourceDirectories.setFrom(layout.projectDirectory.dir('src/main/java'))
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+        }
+    }
+}
+
+tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) }
+
+// ---------------------------------------------------------------------------
+// The contract. The API-Only Publisher builds it from openapi/ into build/, and the
+// Subscriber fetches it from there and checks it against apionly.lock.
+// ---------------------------------------------------------------------------
+
+def npm = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
+
+def installApiOnlyPublisher = tasks.register('installApiOnlyPublisher', Exec) {
+    group = 'api-only'
+    description = 'Installs the API-Only Publisher at the version package-lock.json pins.'
+    inputs.files('package.json', 'package-lock.json').withPropertyName('manifests')
+    outputs.file('node_modules/.package-lock.json').withPropertyName('installation')
+    commandLine npm, 'ci', '--no-audit', '--no-fund'
+}
+
+def buildApiContract = tasks.register('buildApiContract', Exec) {
+    group = 'api-only'
+    description = "Bundles, stamps and lints the MFA's contract."
+    dependsOn installApiOnlyPublisher
+    inputs.dir('../openapi').withPropertyName('specification')
+    inputs.files('apionly.yaml', 'package-lock.json').withPropertyName('configuration')
+    outputs.dir('build/api-only/dist/mfa-api').withPropertyName('bundle')
+    commandLine npm, 'run', '--silent', 'apionly', '--', 'build', '--target', 'mfa-api'
+}
+
+def publishApiContract = tasks.register('publishApiContract', Exec) {
+    group = 'api-only'
+    description = "Publishes the MFA's contract to the file channel in build/api-only/publish."
+    dependsOn buildApiContract
+    inputs.dir('build/api-only/dist/mfa-api').withPropertyName('bundle')
+    outputs.dir('build/api-only/publish/mfa-api').withPropertyName('archive')
+    commandLine npm, 'run', '--silent', 'apionly', '--', 'publish', '--target', 'mfa-api', '--channel', 'file'
+}
+
+apiOnlySubscriber {
+    channel {
+        type = 'file'
+        directory = file('build/api-only/publish').path
+    }
+    // Only the contract tests read the contract: the MFA itself, and its Docker image,
+    // need neither Node.js nor the contract
+    sourceSet = 'contractTest'
+    subscribe('mfa-api')
+}
+
+tasks.named('fetchApiSpecMfaApi') { dependsOn publishApiContract }
+
+// ---------------------------------------------------------------------------
+// What the TranscriberJ generates from the contract
+// ---------------------------------------------------------------------------
+
+apiOnlyTranscriberJ {
+    subscription('mfa-api') {
+        basePackage = 'com.arc_e_tect.examples.mfeadapter.contract'
+        sourceSets = ['contractTest']
+
+        // The contract tests: one interface per operation, which the contract suite implements
+        emitter('restdocs') {
+            sourceSets = ['contractTest']
+            options = [tests: 'true']
+        }
+
+        // The microservice's stubs, packaged by packageMfaApiWiremock
+        emitter('wiremock') {}
+    }
+}
+
+def stubsArchive = layout.buildDirectory.file(
+        "distributions/mfa-api-wiremock-${providers.gradleProperty('apiContractVersion').get()}.zip")
+ext.stubsDir = layout.buildDirectory.dir('stubs/mfa-api')
+
+// A fresh copy on every run: WireMock deletes the mapping files in its working directory
+// when stubs are removed, so it never gets the archive's only copy
+tasks.register('unpackMfaApiStubs', Sync) {
+    group = 'stubs'
+    description = "Unpacks the stubs of the MFA's contract, which play the microservice."
+    dependsOn 'packageMfaApiWiremock'
+    from(zipTree(stubsArchive))
+    // The bodies of the two responses that are arrays, which the WireMock emitter 0.3.1 doesn't
+    // write although its mappings name them. Remove once the emitter writes them:
+    // https://github.com/Arc-E-Tect/SoftwareEngineeringDoneRight-Library/issues/144
+    from('src/contractTest/stubs')
+    into(stubsDir)
+}
+
+// ---------------------------------------------------------------------------
+// Drift: Shadow (implemented but undocumented), Mirage (documented but unimplemented)
+// and Doppelganger (implemented and documented, but without a contract test), each
+// against the subscribed contract. Any of them fails `check`.
+// ---------------------------------------------------------------------------
+
+def subscribedContract = layout.buildDirectory.file('api-spec/mfa-api/openapi.yaml')
+
+apiOnlySuite {
+    rootDocument = subscribedContract.get().asFile
+    controllerDirs.from('src/main/java')
+    failOnDetection = true
+    // The actuator's endpoints are Spring Boot's, not the MFA's controllers
+    excludeWellKnown.add('spring-boot-actuator')
+}
+
+doppelgangerApiDetector {
+    // The generated contract tests, whose paths are the operations' PATH constants
+    testDirs.from(layout.buildDirectory.dir('generated/sources/transcriberj'))
+    propertyFiles.from(apiOnlyTranscriberJ.subscriptions.named('mfa-api').flatMap { it.endpointIndex })
+}
+
+// The generated contract tests are what Doppelganger reads
+tasks.named('detectDoppelgangerApis') {
+    dependsOn 'generateContractSourcesMfaApiRestdocs', 'generateContractSourcesMfaApiWiremock'
+}
+
+['detectShadowApis', 'detectMirageApis', 'detectDoppelgangerApis'].each { name ->
+    tasks.named(name) { dependsOn 'fetchApiSpecMfaApi' }
+    tasks.named('check') { dependsOn name }
+}

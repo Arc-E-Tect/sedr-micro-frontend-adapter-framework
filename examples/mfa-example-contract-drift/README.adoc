@@ -1,0 +1,206 @@
+= Contract Drift MFA Example
+:toc: left
+:toclevels: 3
+:icons: font
+:source-highlighter: rouge
+
+An example of the Micro-Frontend Adapter (MFA) pattern whose build fails when the MFA's OpenAPI description, its implementation and its tests no longer agree.
+Drift between the contract and what is deployed is stopped in CI/CD, before it reaches production (OWASP API Security Top 10, API9: Improper Inventory Management).
+
+It behaves like the vanilla example: no authentication, no TLS and no session management, with the same MFE and microservice.
+What differs is how the MFA declares what it serves, and what its build checks.
+
+== The Approach
+
+The vanilla example lists the operations it forwards as configuration, under `mfe-adapter.exposed-operations`, and nothing compares that list with its `openapi/mfa-api.yaml`.
+This example declares them in code instead, and lets the build compare the code with the contract:
+
+* The MFA switches the framework's catch-all controller off with `mfe-adapter.catch-all-proxy.enabled=false`.
+  Its own `FamilyTiesController` maps each operation of the contract, with a literal path, and forwards it with the framework's `MfeAdapterProxy`.
+  A request that the controller doesn't map gets `404`, or `405` for another method on a mapped path.
+* The API-Only Publisher publishes the contract in `openapi/` with a version, and the build subscribes to that version with the API-Only Subscriber, which records it in `mfa/apionly.lock`.
+* The API-Only TranscriberJ generates a contract test for each response of each operation, and the stubs with which WireMock plays the microservice.
+* Three detectors compare the controller and the tests with the subscribed contract.
+
+`./gradlew check` fails on each kind of drift:
+
+[cols="2,3,2", options="header"]
+|===
+|Drift |Example |What fails
+
+|An operation that is implemented but not documented
+|A new mapping in `FamilyTiesController`
+|`detectShadowApis`
+
+|An operation that is documented but not implemented
+|A mapping removed from `FamilyTiesController`
+|`detectMirageApis`
+
+|An operation that is documented and implemented, but not tested
+|A contract-test class removed
+|`EveryOperationIsTestedTest` in `contractTest`
+
+|An implementation that no longer does what the contract says
+|A response that differs from the contract
+|The generated contract tests in `contractTest`
+
+|A contract that changed without a new version
+|A summary changed in `openapi/mfa-api.yaml`, with the version unchanged
+|`fetchApiSpecMfaApi`: the Subscriber finds the locked version with different content
+|===
+
+The `driftTest` suite proves the first three rows and the last: it copies the example, makes the change, and runs the copy's `check` with Gradle TestKit.
+The generated contract tests prove the fourth on every build.
+
+To change the contract, change `openapi/`, raise `version` in `openapi/mfa-api.bundle.properties` and `apiContractVersion` in `mfa/gradle.properties`, and delete `mfa/apionly.lock`, which the next build writes again.
+Commit all four.
+
+=== Trade-offs
+
+The approach is solid, but it brings tools into the build that a team may not want in its environment:
+
+* Node.js and npm in CI, for the API-Only Publisher and Redocly, which `mfa/package.json` pins.
+  The MFA itself and its Docker image need neither: only `check` uses them.
+* The API-Only Publisher, Subscriber, TranscriberJ and suite of detectors, published by Arc-E-Tect, and WireMock for the contract tests.
+* A controller method per operation, where the other examples need an entry in their configuration per operation.
+* A longer build: the drift tests build a copy of the example four times.
+
+The other examples keep the declarative list of exposed operations, which needs none of these tools.
+The developer guide describes both: see its sections Exposing Operations and Forwarding From Controllers of Your Own.
+
+=== The Detectors Read Literal Paths
+
+Shadow and Mirage read the paths in the controller's mapping annotations as they are written.
+A path built from constants, such as `BASE + "/lastnames/{lastName}"`, reads as `/`, so `FamilyTiesController` writes each path in full.
+
+=== Stubs Written by Hand
+
+The WireMock emitter 0.3.1 writes no body file for a response that is an array, although its mapping names one: https://github.com/Arc-E-Tect/SoftwareEngineeringDoneRight-Library/issues/144[SoftwareEngineeringDoneRight-Library#144].
+`mfa/src/contractTest/stubs/__files/` supplies the two that the contract needs, and `unpackMfaApiStubs` adds them to the generated stubs.
+Remove them once a fixed emitter is released.
+
+== Architecture Overview
+
+[source]
+----
+Browser
+  └─► MFE   (Angular, port 4200)
+        └─► MFA   (Spring Boot 4, port 8080, profile: contract-drift)
+              └─► MS    (Spring Boot 4, port 8081, Family Ties)
+----
+
+=== Components
+
+`openapi/`::
+The MFA's contract, `mfa-api.yaml`, with its version in `mfa-api.bundle.properties` and its lint rules in `.redocly.yaml`.
+Every error, of the MS and of the MFA, is RFC 9457 problem details, described once in `components/shared/ProblemDetail.yaml`.
+
+`mfa/`::
+Spring Boot 4 adapter built on the `mfe-adapter` framework, with the `contract-drift` Spring profile applied.
+Its application class and `FamilyTiesController` are all its code.
+`src/test/` holds its unit tests.
+`src/contractTest/` holds a class per operation that runs the operation's generated contract tests against the MFA, with WireMock as the microservice, and `EveryOperationIsTestedTest`.
+`src/driftTest/` holds the tests that each kind of drift fails the build.
++
+The framework itself is not in this folder: `mfa/settings.gradle` includes `../../../mfe-adapter` as a Gradle composite build, and the MFA depends on it like on any library.
+
+`mfe/`::
+Angular 22 single-page application, the vanilla example's.
+In development, `proxy.conf.json` routes all `/actuator/*` and `/v1/*` requests to `http://localhost:8080`.
+In Docker, nginx handles the proxying via `nginx.conf`.
+
+The microservice (MS) is not in this folder: it is the Family Ties microservice in `family-ties/` at the repository root.
+Docker Compose builds it from there and runs it on port 8081 with an in-memory H2 database.
+
+== Prerequisites
+
+* Java 25
+* Node.js 26 / npm 11, for the MFE and for the MFA's `check`
+* Docker & Docker Compose (for the containerised run)
+
+== Running the Checks
+
+[source,bash]
+----
+cd mfa
+./gradlew check
+----
+
+`check` runs:
+
+. `installApiOnlyPublisher`, `buildApiContract` and `publishApiContract`: `npm ci`, then the Publisher bundles and lints `openapi/` and publishes it to `build/api-only/publish`.
+. `fetchApiSpecMfaApi`: the Subscriber fetches the contract into `build/api-spec/mfa-api/` and checks it against `apionly.lock`.
+. `test`: the unit tests, with 100 % JaCoCo line coverage.
+. `contractTest`: the generated contract tests against the running MFA.
+. `detectShadowApis`, `detectMirageApis` and `detectDoppelgangerApis`, whose reports are in `build/reports/`.
+. `driftTest`: the drift tests, which take a few minutes.
+
+== Running Locally (without Docker)
+
+=== 1. Start the Microservice
+
+[source,bash]
+----
+cd ../../family-ties
+export H2_PASSWORD=""
+SERVER_PORT=8081 ./gradlew bootRun
+----
+
+It starts on `http://localhost:8081`.
+
+=== 2. Start the MFA
+
+[source,bash]
+----
+cd mfa
+./gradlew bootRun -Dspring.profiles.active=contract-drift
+----
+
+The MFA starts on `http://localhost:8080` and forwards requests to `http://localhost:8081`.
+
+=== 3. Start the MFE (dev server)
+
+[source,bash]
+----
+cd mfe
+npm install
+npm start
+----
+
+The Angular dev server starts on `http://localhost:4200` and proxies API calls to `http://localhost:8080`.
+Open `http://localhost:4200` in a browser.
+
+== Running with Docker Compose
+
+[source,bash]
+----
+cd examples/mfa-example-contract-drift
+docker compose up --build
+----
+
+[cols="1,1,2", options="header"]
+|===
+|Service |Port |Description
+|`ms`    |8081 |Family Ties microservice (H2 in-memory)
+|`mfa`   |8080 |MFA (contract-drift profile)
+|`mfe`   |4200 |Angular SPA served by nginx
+|===
+
+Open `http://localhost:4200` once all health checks pass.
+To stop and remove volumes, run `docker compose down -v`.
+
+The `MFE_ADAPTER_MICROSERVICE_BASE_URL` environment variable overrides `mfe-adapter.microservice.base-url`; `docker-compose.yml` sets it to `http://ms:8081`.
+
+== Running the MFE Tests
+
+[source,bash]
+----
+cd mfe
+npm install
+npm test
+----
+
+== References
+
+* link:../../mfe-adapter/docs/examples/mfa-example-contract-drift.md[Implementation Instructions]
+* link:../../mfe-adapter/docs/developer-guide.adoc[Developer guide], sections Exposing Operations and Forwarding From Controllers of Your Own

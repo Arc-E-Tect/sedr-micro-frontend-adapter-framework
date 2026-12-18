@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'mfa-example-contract-drift'
+
+// The MFE Adapter framework, consumed from source: no publication needed.
+includeBuild('../../../mfe-adapter')

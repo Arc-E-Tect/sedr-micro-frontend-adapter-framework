@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: mfe-adapter
+
+  # ── Session store: Spring Session JDBC on H2 ──────────────────────────────
+  datasource:
+    url: jdbc:h2:mem:mfe-adapter-db;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  h2:
+    console:
+      enabled: false   # Enable only in the local profile (application-local.yml)
+
+# ── Server ───────────────────────────────────────────────────────────────────
+# Plain HTTP: this example shows one feature of the framework, not TLS.
+# The reference MFA and the security example show TLS, and mutual TLS to the microservice.
+server:
+  port: 8080
+  ssl:
+    enabled: false
+
+# ── Actuator ─────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+
+# ── MFA Properties ──────────────────────────────────────────────────────────
+mfe-adapter:
+  # The MFA's own controller maps the operations of its contract (FamilyTiesController),
+  # so the framework's catch-all /** controller, and its list of exposed operations, are off
+  catch-all-proxy:
+    enabled: false
+
+  api-gateway:
+    validated-header: X-API-Key-Validated
+    validated-value: "true"
+
+  microservice:
+    base-url: ${MFE_ADAPTER_MS_BASE_URL:http://localhost:8081}
+    context-path: /api
+
+  security:
+    # Mutual TLS to the microservice is off here; see the reference MFA and the security example
+    mtls:
+      enabled: false
+
+
+# ── Logging ──────────────────────────────────────────────────────────────────
+logging:
+  level:
+    com.arc_e_tect.book.sedr.mfeadapter: INFO
+    org.springframework.security: WARN
+    org.springframework.web: WARN
