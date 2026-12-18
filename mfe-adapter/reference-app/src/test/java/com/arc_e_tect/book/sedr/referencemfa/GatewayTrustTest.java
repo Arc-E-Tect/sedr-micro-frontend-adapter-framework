@@ -50,6 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class GatewayTrustTest {
 
     private static final String PATH = "/v1/familyties/lastnames/Smith";
+    private static final String PERSONS = "/v1/familyties";
     private static final String SCOPE_DENIED = "The API key's scope does not allow this request";
 
     @Autowired
@@ -119,7 +120,7 @@ class GatewayTrustTest {
         @Test
         @DisplayName("a POST with the WRITE scope reaches the proxy")
         void postWithWrite_isProxied() throws Exception {
-            mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "WRITE"))
+            mockMvc.perform(fromGateway(post(PERSONS), "CN=api-gateway", "WRITE"))
                     .andExpect(status().isOk());
 
             then(handleRequestUseCase).should().handle(any(), any());
@@ -159,12 +160,41 @@ class GatewayTrustTest {
         @Test
         @DisplayName("a POST with the WRITE scope and a valid session reaches the proxy")
         void postWithWriteWithSession_isProxied() throws Exception {
-            mockMvc.perform(fromGateway(post(PATH), "CN=api-gateway", "WRITE")
+            mockMvc.perform(fromGateway(post(PERSONS), "CN=api-gateway", "WRITE")
                             .cookie(TestSessions.startSession(context))
                             .with(TestSessions.csrfToken()))
                     .andExpect(status().isOk());
 
             then(handleRequestUseCase).should().handle(any(), any());
+        }
+    }
+
+    @Nested
+    @TestPropertySource(properties = {
+            "mfe-adapter.security.session.enabled=false",
+            "mfe-adapter.exposed-operations.operations[0].methods=GET",
+            "mfe-adapter.exposed-operations.operations[0].path=/v1/audit/**",
+            "mfe-adapter.exposed-operations.operations[0].scopes=AUDIT",
+            "mfe-adapter.exposed-operations.operations[1].methods=GET",
+            "mfe-adapter.exposed-operations.operations[1].path=/v1/**"
+    })
+    @DisplayName("with an exposed operation that requires the AUDIT scope")
+    class ScopedOperation {
+
+        @Test
+        @DisplayName("a GET with the AUDIT scope reaches the proxy")
+        void withAudit_isProxied() throws Exception {
+            mockMvc.perform(fromGateway(get("/v1/audit/log"), "CN=api-gateway", "AUDIT"))
+                    .andExpect(status().isOk());
+
+            then(handleRequestUseCase).should().handle(any(), any());
+        }
+
+        @Test
+        @DisplayName("a GET with the READ scope → 403, although READ allows a GET")
+        void withRead_isRejected() throws Exception {
+            expectForbidden(mockMvc.perform(fromGateway(get("/v1/audit/log"), "CN=api-gateway", "READ")),
+                    SCOPE_DENIED);
         }
     }
 

@@ -27,10 +27,11 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * Catch-all controller that proxies every inbound HTTP request to the
+ * Catch-all controller that proxies the operations the MFA exposes to the
  * associated microservice.
  *
- * <p>The controller is intentionally generic: it maps {@code /**} and
+ * <p>The controller is intentionally generic: it maps {@code /**}, forwards only the
+ * operations of {@link ExposedOperations}, which answers {@code 404} for any other, and
  * delegates all routing decisions to the application service layer.
  * MFA-specific behaviour is injected through the SPI interfaces
  * ({@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer},
@@ -53,23 +54,28 @@ public class MfeAdapterProxyController {
     private final HandleRequestUseCase handleRequestUseCase;
     private final VersionExtractionStrategy versionExtractionStrategy;
     private final Function<HttpServletRequest, Optional<UserToken>> userToken;
+    private final ExposedOperations exposedOperations;
 
     /** A proxy that passes on the user token as it is in the session. */
     public MfeAdapterProxyController(HandleRequestUseCase handleRequestUseCase,
-                               Optional<VersionExtractionStrategy> versionExtractionStrategy) {
-        this(handleRequestUseCase, versionExtractionStrategy, UserSession::userToken);
+                               Optional<VersionExtractionStrategy> versionExtractionStrategy,
+                               ExposedOperations exposedOperations) {
+        this(handleRequestUseCase, versionExtractionStrategy, UserSession::userToken, exposedOperations);
     }
 
     /**
      * @param handleRequestUseCase      the request pipeline
      * @param versionExtractionStrategy reads the API version; empty for none
      * @param userToken                 finds the user token of a request, such as {@link ValidUserToken#of}
+     * @param exposedOperations         the operations that are forwarded
      */
     public MfeAdapterProxyController(HandleRequestUseCase handleRequestUseCase,
                                Optional<VersionExtractionStrategy> versionExtractionStrategy,
-                               Function<HttpServletRequest, Optional<UserToken>> userToken) {
+                               Function<HttpServletRequest, Optional<UserToken>> userToken,
+                               ExposedOperations exposedOperations) {
         this.handleRequestUseCase = handleRequestUseCase;
         this.userToken = userToken;
+        this.exposedOperations = exposedOperations;
         this.versionExtractionStrategy = versionExtractionStrategy.orElse(null);
         if (this.versionExtractionStrategy == null) {
             log.info("No VersionExtractionStrategy bean configured – version extraction is disabled");
@@ -80,10 +86,12 @@ public class MfeAdapterProxyController {
 
     /**
      * Proxy handler – matches all paths and HTTP methods that reach this
-     * controller (everything except the auth and actuator paths).
+     * controller (everything except the auth and actuator paths), and forwards
+     * those that the MFA exposes.
      */
     @RequestMapping("/**")
     public ResponseEntity<byte[]> proxy(HttpServletRequest httpRequest) throws IOException {
+        exposedOperations.check(httpRequest);
         ApiKeyScope scope = (ApiKeyScope) httpRequest.getAttribute(GatewayTrustFilter.SCOPE_ATTRIBUTE);
 
         String path = httpRequest.getRequestURI();

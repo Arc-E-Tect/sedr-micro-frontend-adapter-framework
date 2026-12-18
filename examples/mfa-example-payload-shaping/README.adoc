@@ -31,6 +31,8 @@ The two transformer beans are activated exclusively by the `payload-shaper`
 Spring profile.
 No MFA framework code was modified; the beans are injected via the SPI.
 
+The MFA forwards only the operations of `openapi/mfa-api.yaml`, which `mfe-adapter.exposed-operations` in its `application.yml` lists; any other request gets `404`.
+
 Error answers are RFC 9457 problem details (`application/problem+json`).
 `EnglishToDutchResponseTransformer` leaves them as they are, so their members, such as `type`, keep their standard names, and the MFE shows their `detail`.
 

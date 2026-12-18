@@ -11,6 +11,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ExposedOperations;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterExceptionHandler;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionInnerToken;
@@ -117,16 +118,28 @@ public class MfeAdapterAutoConfiguration {
                 Optional.ofNullable(tokenRelay.getIfAvailable()));
     }
 
+    /**
+     * The operations the MFA forwards, from {@code mfe-adapter.exposed-operations}; checked at
+     * startup.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public ExposedOperations exposedOperations(MfeAdapterProperties mfeAdapterProperties) {
+        return ExposedOperations.of(mfeAdapterProperties.getExposedOperations(),
+                mfeAdapterProperties.getSecurity().getGatewayTrust().isEnabled());
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public MfeAdapterProxyController mfeAdapterProxyController(
             HandleRequestUseCase handleRequestUseCase,
             ObjectProvider<VersionExtractionStrategy> versionExtractionStrategy,
-            ObjectProvider<ValidUserToken> validUserToken) {
+            ObjectProvider<ValidUserToken> validUserToken,
+            ExposedOperations exposedOperations) {
         ValidUserToken token = validUserToken.getIfAvailable();
         return new MfeAdapterProxyController(handleRequestUseCase,
                 Optional.ofNullable(versionExtractionStrategy.getIfAvailable()),
-                token != null ? token::of : UserSession::userToken);
+                token != null ? token::of : UserSession::userToken, exposedOperations);
     }
 
     /**

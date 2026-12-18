@@ -33,6 +33,19 @@ management:
 
 # ── MFA Properties ──────────────────────────────────────────────────────────
 mfe-adapter:
+  # The operations of the MFE-facing API that the MFA forwards: those in openapi/mfa-api.yaml.
+  # Every other request gets 404, without a call to the microservice.
+  exposed-operations:
+    operations:
+      - methods: [POST]
+        path: /v1/dutch/familyties
+      - methods: [GET, DELETE]
+        path: /v1/dutch/familyties/lastnames/{lastName}
+      - methods: [POST]
+        path: /v1/dutch/familyties/relationships
+      - methods: [GET]
+        path: /v1/dutch/familyties/relationships/{type}/lastnames/{lastName}
+
   api-gateway:
     validated-header: X-API-Key-Validated
     validated-value: "true"

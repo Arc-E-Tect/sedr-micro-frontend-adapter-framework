@@ -400,6 +400,7 @@ The trust chain has two links: the gateway checks the MFE, and the MFA checks th
   The MFA's server refuses every connection without a certificate of the example's CA (`server.ssl.client-auth: need`).
 . With gateway trust on (`mfe-adapter.security.gateway-trust.enabled=true`), the framework's `X509GatewayTrustVerifier` accepts only the common name in `mfe-adapter.api-gateway.trusted-subjects`, and only then reads the two headers.
 . The framework lets a request through only when the scope allows its method: `WRITE` for anything but `GET`, `HEAD` and `OPTIONS`.
+. The MFA forwards only the operations of `openapi/mfa-api.yaml`, which `mfe-adapter.exposed-operations` in its `application.yml` lists; any other request gets `404`, and never reaches the microservice.
 
 The login endpoints (`/auth/**`) need no API key, because the browser reaches them through redirects, which can't carry one.
 

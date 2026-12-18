@@ -61,7 +61,7 @@ class UpstreamErrorPropagationTest {
              "detail":"Person Ada Lovelace already exists","instance":"/v1/familyties"}""";
     private static final String SERVER_ERROR_PROBLEM = """
             {"title":"Internal Server Error","status":500,
-             "detail":"An unexpected error occurred","instance":"/v1/familyties"}""";
+             "detail":"An unexpected error occurred","instance":"/v1/familyties/lastnames/Smith"}""";
 
     @DynamicPropertySource
     static void microserviceBaseUrl(DynamicPropertyRegistry registry) {
@@ -105,13 +105,13 @@ class UpstreamErrorPropagationTest {
     @Test
     @DisplayName("the microservice's redirect reaches the MFE: the MFA doesn't follow it")
     void redirect_isForwarded() throws Exception {
-        microservice.stubFor(get(urlEqualTo("/v1/familyties/old")).willReturn(aResponse()
-                .withStatus(302).withHeader("Location", "/v1/familyties/new")));
-        microservice.stubFor(get(urlEqualTo("/v1/familyties/new")).willReturn(aResponse().withStatus(200)));
+        microservice.stubFor(get(urlEqualTo("/v1/familyties/lastnames/Old")).willReturn(aResponse()
+                .withStatus(302).withHeader("Location", "/v1/familyties/lastnames/New")));
+        microservice.stubFor(get(urlEqualTo("/v1/familyties/lastnames/New")).willReturn(aResponse().withStatus(200)));
 
-        mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties/old"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties/lastnames/Old"))
                 .andExpect(status().isFound())
-                .andExpect(header().string("Location", "/v1/familyties/new"));
+                .andExpect(header().string("Location", "/v1/familyties/lastnames/New"));
     }
 
     @Test
@@ -133,12 +133,12 @@ class UpstreamErrorPropagationTest {
     @Test
     @DisplayName("the microservice's 500 reaches the MFE as 500, with its body")
     void serverError_isForwarded() throws Exception {
-        microservice.stubFor(get(urlEqualTo("/v1/familyties")).willReturn(aResponse()
+        microservice.stubFor(get(urlEqualTo("/v1/familyties/lastnames/Smith")).willReturn(aResponse()
                 .withStatus(500)
                 .withHeader("Content-Type", "application/problem+json")
                 .withBody(SERVER_ERROR_PROBLEM)));
 
-        mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties/lastnames/Smith"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(content().json(SERVER_ERROR_PROBLEM, JsonCompareMode.STRICT));
@@ -147,16 +147,16 @@ class UpstreamErrorPropagationTest {
     @Test
     @DisplayName("a failure inside the MFA reaches the MFE as 500 problem details, without internal details")
     void mfaFailure_is500Problem() throws Exception {
-        microservice.stubFor(get(urlEqualTo("/v1/boom")).willReturn(aResponse().withStatus(200).withBody("{}")));
+        microservice.stubFor(get(urlEqualTo("/v1/familyties/lastnames/boom")).willReturn(aResponse().withStatus(200).withBody("{}")));
 
-        mockMvc.perform(MockMvcRequestBuilders.get("/v1/boom"))
+        mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties/lastnames/boom"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").doesNotExist())
                 .andExpect(jsonPath("$.title").value("Internal Server Error"))
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.detail").value("An unexpected error occurred"))
-                .andExpect(jsonPath("$.instance").value("/v1/boom"))
+                .andExpect(jsonPath("$.instance").value("/v1/familyties/lastnames/boom"))
                 .andExpect(content().string(not(containsString("transformer bug"))));
     }
 

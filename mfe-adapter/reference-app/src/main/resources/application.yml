@@ -88,6 +88,19 @@ management:
 
 # ── MFA Properties ──────────────────────────────────────────────────────────
 mfe-adapter:
+  # ── The operations of the MFE-facing API that the MFA forwards: those of Family Ties ──
+  # Every other request gets 404, without a call to the microservice.
+  exposed-operations:
+    operations:
+      - methods: [POST]
+        path: /v1/familyties
+      - methods: [GET, DELETE]
+        path: /v1/familyties/lastnames/{lastName}
+      - methods: [POST]
+        path: /v1/familyties/relationships
+      - methods: [GET]
+        path: /v1/familyties/relationships/{type}/lastnames/{lastName}
+
   # Security capabilities: each one is off unless switched on here
   security:
     login:

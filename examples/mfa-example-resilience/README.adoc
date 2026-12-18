@@ -37,7 +37,7 @@ In Docker, nginx handles the proxying via `nginx.conf`.
 `mfa/`::
 Spring Boot 4 adapter built on the `mfe-adapter` framework, with the `resilience` Spring profile applied.
 Under the resilience profile sessions, login and the token exchange are switched off by configuration, as in the vanilla example.
-Every incoming HTTP request is forwarded verbatim to the downstream microservice, through the circuit breaker.
+Every operation of `openapi/mfa-api.yaml` is forwarded verbatim to the downstream microservice, through the circuit breaker; `mfe-adapter.exposed-operations` in its `application.yml` lists them, and any other request gets `404`.
 
 The framework itself is not in this folder: `mfa/settings.gradle` includes `../../../mfe-adapter` as a Gradle composite build, and the MFA depends on it like on any library.
 The MFA holds only its application class, its configuration and its SPI implementations.

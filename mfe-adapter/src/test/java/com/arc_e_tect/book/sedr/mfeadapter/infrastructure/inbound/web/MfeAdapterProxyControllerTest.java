@@ -18,16 +18,19 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.ErrorResponseException;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,6 +40,9 @@ class MfeAdapterProxyControllerTest {
     private static final UserToken USER_TOKEN =
             new UserToken("tok", Instant.now().plusSeconds(300), "user-123");
 
+    // Pass-through: these tests are about what the controller passes on
+    private static final ExposedOperations EVERYTHING = ExposedOperations.of(passThrough(), false);
+
     @Mock
     private HandleRequestUseCase handleRequestUseCase;
 
@@ -44,7 +50,7 @@ class MfeAdapterProxyControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new MfeAdapterProxyController(handleRequestUseCase, Optional.empty());
+        controller = new MfeAdapterProxyController(handleRequestUseCase, Optional.empty(), EVERYTHING);
     }
 
     // -----------------------------------------------------------------
@@ -112,7 +118,7 @@ class MfeAdapterProxyControllerTest {
     void proxy_withVersionExtractionStrategy_extractsVersion() throws Exception {
         HeaderVersionExtractionStrategy strategy = mock(HeaderVersionExtractionStrategy.class);
         when(strategy.extract(any())).thenReturn(new VersionedPath("2", "/persons"));
-        controller = new MfeAdapterProxyController(handleRequestUseCase, Optional.of(strategy));
+        controller = new MfeAdapterProxyController(handleRequestUseCase, Optional.of(strategy), EVERYTHING);
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v2/persons");
         req.addHeader("X-API-Version", "2");
         ProxiedResponse response = ProxiedResponse.builder().statusCode(200)
@@ -130,7 +136,7 @@ class MfeAdapterProxyControllerTest {
         MfeAdapterProperties props = new MfeAdapterProperties();
         props.getVersioning().setChannels(List.of("web"));
         controller = new MfeAdapterProxyController(handleRequestUseCase,
-                Optional.of(new PathVersionExtractionStrategy(props)));
+                Optional.of(new PathVersionExtractionStrategy(props)), EVERYTHING);
         ArgumentCaptor<ProxiedRequest> request = ArgumentCaptor.captor();
         when(handleRequestUseCase.handle(request.capture(), isNull()))
                 .thenReturn(ProxiedResponse.builder().statusCode(200).build());
@@ -147,7 +153,7 @@ class MfeAdapterProxyControllerTest {
     void proxy_versionExtractorReturnsNull_pathUnchanged() throws Exception {
         HeaderVersionExtractionStrategy strategy = mock(HeaderVersionExtractionStrategy.class);
         when(strategy.extract(any())).thenReturn(null);
-        controller = new MfeAdapterProxyController(handleRequestUseCase, Optional.of(strategy));
+        controller = new MfeAdapterProxyController(handleRequestUseCase, Optional.of(strategy), EVERYTHING);
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/persons");
         ProxiedResponse response = ProxiedResponse.builder().statusCode(200).build();
         when(handleRequestUseCase.handle(any(ProxiedRequest.class), isNull())).thenReturn(response);
@@ -155,6 +161,18 @@ class MfeAdapterProxyControllerTest {
         ResponseEntity<byte[]> result = controller.proxy(req);
 
         assertThat(result.getStatusCode().value()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("proxy – an operation that the MFA doesn't expose → 404, and the pipeline isn't called")
+    void proxy_operationNotExposed_isNotForwarded() {
+        controller = new MfeAdapterProxyController(handleRequestUseCase, Optional.empty(),
+                ExposedOperations.of(new MfeAdapterProperties.ExposedOperations(), false));
+
+        assertThatThrownBy(() -> controller.proxy(new MockHttpServletRequest("GET", "/v1/persons")))
+                .isInstanceOfSatisfying(ErrorResponseException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(404));
+        verifyNoInteractions(handleRequestUseCase);
     }
 
     @Test
@@ -172,5 +190,11 @@ class MfeAdapterProxyControllerTest {
 
         assertThat(result.getStatusCode().value()).isEqualTo(201);
         assertThat(result.getHeaders().getFirst("X-Custom")).isEqualTo("value");
+    }
+
+    private static MfeAdapterProperties.ExposedOperations passThrough() {
+        MfeAdapterProperties.ExposedOperations operations = new MfeAdapterProperties.ExposedOperations();
+        operations.setPassThrough(true);
+        return operations;
     }
 }
