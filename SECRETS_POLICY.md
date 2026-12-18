@@ -6,17 +6,15 @@ This project enforces strict policies to prevent secrets from being committed to
 
 ## Pre-Commit Hook Protection
 
-The repository includes a pre-commit hook (`.githooks/pre-commit`) that automatically scans staged files for potential secrets before allowing a commit.
+The repository includes a pre-commit hook (`.githooks/pre-commit`) that scans the staged changes for secrets with [gitleaks](https://github.com/gitleaks/gitleaks) before allowing a commit.
+Install gitleaks first (on macOS: `brew install gitleaks`): without it, the hook refuses every commit.
 
 ### What is Detected
 
-The hook scans for common secret patterns including:
-- `password`, `passwd`, `pwd`
-- `secret`, `api_key`, `api-key`
-- `auth_token`, `access_token`, `bearer_token`
-- `private_key`, `client_secret`, `oauth_token`
-- `session_secret`, `encryption_key`, `signing_key`
-- `jwt_secret`
+gitleaks scans every file type with the rules of [.gitleaks.toml](.gitleaks.toml):
+- gitleaks' own rules: known token formats, such as GitHub, AWS and Slack tokens, private keys and JWTs, and high-entropy values
+- `literal-credential-in-configuration`: a key named like a credential, such as `password`, `secret`, `token`, `api-key`, `private-key` or `credentials`, with a value written as it is, in configuration files (`yml`, `yaml`, `properties`, `toml`, `ini`, `conf`, `cfg`, `.env`)
+- `literal-credential-in-code`: a string literal assigned to a variable or key named like a credential, such as `password`, `apiKey` or `client_secret`, in every other file but documentation
 
 ### What is Allowed
 
@@ -34,21 +32,27 @@ password: ${PASSWORD}
 secret: ${API_SECRET}
 ```
 
-#### 3. Security Documentation Files Only
-- Git hooks: `.githooks/*` (may contain pattern examples)
-- Security-related markdown/asciidoc files: `*SECURITY*.md`, `*POLICY*.md`, `*SECRET*.md`, `*.adoc`
-- Example: `SECRETS_POLICY.md`, `SECRETS_AUDIT.md`, `SECURITY.md`, `ZERO_CREDENTIALS_POLICY.md`
-- Files ending in `.example` (e.g., `.env.example`)
-- Files ending in `.sample` (e.g., `config.sample`)
-- Files ending in `.template` (e.g., `secrets.template`)
+#### 3. Empty Values, Paths and Comments
+```yaml
+password: ""
+private-key: file:/certs/tls.key
+client-secret: # Set via SECURITY_MFA_CLIENT_SECRET
+```
+
+#### 4. Examples in Documentation
+Documentation (`.md`, `.adoc`) may show a credential written as it is, as an example of what not to do; gitleaks' own rules still apply to it.
+
+#### 5. Allow-listed Values
+What is known not to be a secret is allow-listed in `.gitleaks.toml`, in the rule it concerns and with the reason.
 
 ### What is Blocked
 
 Any file with actual secret values will be rejected:
 
 ```yaml
-# ❌ BLOCKED - hardcoded password
+# ❌ BLOCKED - hardcoded password, however weak
 password: EXAMPLE_PASSWORD
+client-secret: local-secret
 
 # ❌ BLOCKED - hardcoded API key
 api_key: EXAMPLE_API_KEY_VALUE
@@ -88,13 +92,19 @@ bearer_token: EXAMPLE_TOKEN_eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
 
 ## Testing the Hook
 
-To verify the hook is working:
+The hook's tests run it in scratch repositories, with the repository's `.gitleaks.toml`:
+
+```bash
+node --test .githooks/*.test.js
+```
+
+To try it by hand:
 
 ### Test 1: Try to commit a file with a secret
 ```bash
 # Create a test file with a secret
-echo "password: secretValue123" > test-secret.txt
-git add test-secret.txt
+echo "password: secretValue123" > test-secret.yml
+git add test-secret.yml
 git commit -m "Test secret detection"
 ```
 
@@ -103,8 +113,8 @@ git commit -m "Test secret detection"
 ### Test 2: Try to commit with a placeholder
 ```bash
 # Create a file with a placeholder
-echo "password: <your-password>" > test-placeholder.txt
-git add test-placeholder.txt
+echo "password: <your-password>" > test-placeholder.yml
+git add test-placeholder.yml
 git commit -m "Test placeholder"
 ```
 
@@ -113,8 +123,8 @@ git commit -m "Test placeholder"
 ### Test 3: Try to commit with an environment variable
 ```bash
 # Create a file with an environment variable
-echo "password: \${PASSWORD}" > test-envvar.txt
-git add test-envvar.txt
+echo "password: \${PASSWORD}" > test-envvar.yml
+git add test-envvar.yml
 git commit -m "Test environment variable"
 ```
 
@@ -132,12 +142,13 @@ git commit --no-verify -m "Emergency commit"
 
 ## False Positives
 
-If the hook incorrectly flags something as a secret:
+If the hook incorrectly flags something as a secret, its message names the rule, the file and the line:
 
 1. **Use placeholders**: `password: <your-password>`
 2. **Use environment variables**: `password: ${PASSWORD}`
-3. **Use example files**: Rename to `.env.example` or `config.sample`
-4. **Add inline comment**: `password: # Set via environment variable`
+3. **Allow the line**: add the comment `gitleaks:allow` on it
+4. **Allow the finding**: add its fingerprint to `.gitleaksignore`
+5. **Allow a known value**: add an allow-list to the rule in `.gitleaks.toml`, with the reason
 
 ## Reporting Issues
 
@@ -145,4 +156,4 @@ If you find a legitimate case that should be allowed but is being blocked, or vi
 
 1. Document the specific case
 2. Explain why it should/shouldn't be blocked
-3. Open an issue or submit a PR to update `.githooks/pre-commit`
+3. Open an issue or submit a PR to update `.gitleaks.toml`

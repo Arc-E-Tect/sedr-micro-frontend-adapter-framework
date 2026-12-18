@@ -17,47 +17,19 @@ if [[ -n "$staged_keystores" ]]; then
   exit 1
 fi
 
-# Secret detection: check for hardcoded secrets in staged files
-# Exclude .env.example files (these contain documentation placeholders)
-# Allow placeholders like <password>, ${VAR}, or password: # comment
+# Secret detection: gitleaks scans what is staged, every file type, with the rules and the
+# allow-list of .gitleaks.toml at the repository's root.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  printf 'Error: gitleaks is not installed, and it scans every commit for secrets.\n' >&2
+  printf 'See https://github.com/gitleaks/gitleaks#installing for installation instructions (for example, on macOS: "brew install gitleaks").\n' >&2
+  exit 1
+fi
 
-staged_files=$(git diff --cached --name-only --diff-filter=ACM | grep -Ev '\.(md|adoc|sh|gradle|xml|yml|yaml|json|properties|txt|lock|sum|jar|class|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot|pdf|zip|tar|gz|bz2|xz|7z|rar|exe|dll|so|dylib)$' || true)
-
-if [[ -n "$staged_files" ]]; then
-  # Pattern: Match secret-like keys with non-placeholder values
-  # Match: password=value, api_key: value, secret = value, token=value
-  # Skip: password=<password>, password=${VAR}, password: # comment
-
-  secret_pattern='(password|passwd|pwd|secret|api[-_]?key|auth[-_]?token|access[-_]?token|private[-_]?key|client[-_]?secret|api[-_]?secret|bearer[-_]?token|oauth[-_]?token|session[-_]?secret|encryption[-_]?key|signing[-_]?key|jwt[-_]?secret)[[:space:]]*[:=][[:space:]]*[^<$#][^$#]{2,}'
-
-  while IFS= read -r file; do
-    [[ -z "$file" ]] && continue
-    # Skip git hooks (may contain pattern examples in comments)
-    [[ "$file" =~ ^\.githooks/ ]] && continue
-    # Skip security-related documentation files (can contain examples)
-    [[ "$file" =~ (SECURITY|POLICY|SECRET).*\.(md|adoc)$ ]] && continue
-    [[ "$file" =~ \.example$ ]] && continue
-    [[ "$file" =~ \.sample$ ]] && continue
-    [[ "$file" =~ \.template$ ]] && continue
-
-    # Check staged content for secrets.
-    # Filter out lines that are clearly dynamic env-var lookups (e.g. Groovy
-    # System.getenv() / project.findProperty() in Gradle build files) — these
-    # are not hardcoded secrets.
-    matched_secrets=$(git show ":$file" | grep -E "$secret_pattern" | grep -Ev '(System\.getenv|project\.findProperty|System\.getProperty)' || true)
-    if [[ -n "$matched_secrets" ]]; then
-      printf 'Error: Potential secret detected in %s\n' "$file" >&2
-      printf 'Matched lines:\n' >&2
-      printf '%s\n' "$matched_secrets" | head -5 >&2
-      printf '\n' >&2
-      printf 'Secrets must not be committed. Use environment variables or .env files instead.\n' >&2
-      printf 'If this is a false positive (e.g., documentation), use:\n' >&2
-      printf '  - Placeholders: password=<your-password> or password=${PASSWORD}\n' >&2
-      printf '  - Comments: password: # Set this via environment variable\n' >&2
-      printf '  - Example files: .env.example, config.sample, etc.\n' >&2
-      failed=1
-    fi
-  done <<< "$staged_files"
+if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose .; then
+  printf 'Error: gitleaks found what looks like a secret in the staged changes (see above).\n' >&2
+  printf 'Secrets must not be committed: read them from the environment instead, as ZERO_CREDENTIALS_POLICY.md describes.\n' >&2
+  printf 'If it is not a secret, allow it: "gitleaks:allow" in a comment on its line, its fingerprint in .gitleaksignore, or an allow-list in .gitleaks.toml.\n' >&2
+  failed=1
 fi
 
 if [[ -n "$changed_workflows" ]]; then

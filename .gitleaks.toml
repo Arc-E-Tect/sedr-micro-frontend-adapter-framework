@@ -1,0 +1,53 @@
+# gitleaks configuration: the pre-commit hook (.githooks/pre-commit) scans what is staged with it.
+# See ZERO_CREDENTIALS_POLICY.md.
+
+title = "sedr-micro-frontend-adapter-framework"
+
+# gitleaks' own rules, maintained upstream, for every file type
+[extend]
+useDefault = true
+
+# gitleaks' own rules know token formats and flag high-entropy values only. The two rules
+# below also refuse a weak credential written as it is, such as client-secret: local-secret,
+# as ZERO_CREDENTIALS_POLICY.md requires. Allowed: empty values, ${VAR} references,
+# <placeholders>, file:, classpath: and optional: paths, and comments.
+
+# Configuration files, whose values need no quotes: a key that ends in a credential's name,
+# at the start of a line, with a value on the same line
+[[rules]]
+id = "literal-credential-in-configuration"
+description = "A credential written as it is in a configuration file"
+path = '''(?i)(\.(ya?ml|properties|toml|ini|conf|cfg)$|(^|/)\.env(\.[\w.-]+)?$)'''
+regex = '''(?im)^[ \t]*-?[ \t]*["']?[\w.\-]*(?:password|passwd|pwd|secret|token|api[-_.]?key|private[-_.]?key|credentials?)["']?[ \t]*[:=][ \t]*["']?([^\s"'#$\[{<][^\s"'#]*)'''
+secretGroup = 1
+keywords = ["pass", "pwd", "secret", "token", "key", "credential"]
+
+  [[rules.allowlists]]
+  description = "Paths, not credentials"
+  regexes = ['''^(file|classpath|optional):''']
+
+# Code and other files: a quoted literal assigned to a variable or key named like a credential,
+# such as password, apiKey or client_secret; not to an UPPER_CASE constant, which in practice
+# holds a header's name, a path or a message
+[[rules]]
+id = "literal-credential-in-code"
+description = "A credential written as a string literal"
+regex = '''\b(?:[a-z][A-Za-z0-9_]*)?(?:[Pp]assword|[Pp]asswd|[Pp]wd|[Ss]ecret|[Tt]oken|[Aa]pi[-_]?[Kk]ey|[Pp]rivate[-_]?[Kk]ey|[Cc]redentials?)["']?[ \t]*[:=][ \t]*["']([^"'\s$<{][^"'\r\n]*)["']'''
+secretGroup = 1
+keywords = ["pass", "pwd", "secret", "token", "key", "credential"]
+
+  [[rules.allowlists]]
+  description = "Documentation, which shows what not to do; configuration files, which the rule above covers"
+  paths = ['''(?i)\.(md|adoc)$''', '''(?i)(\.(ya?ml|properties|toml|ini|conf|cfg)$|(^|/)\.env(\.[\w.-]+)?$)''']
+
+  [[rules.allowlists]]
+  description = "The security example's MFE identifies itself to the API gateway with this key; it ships in the browser's bundle, so it names the client and protects nothing"
+  # Both must match: only this value, only in these files
+  condition = "AND"
+  paths = ['''(^|/)examples/mfa-example-security/mfe/src/environments/environment(\.[\w-]+)?\.ts$''']
+  regexes = ['''^security-example-mfe$''']
+
+# Allow-list what is known not to be a secret in the rule it concerns, with the reason, as above:
+# an allow-list of its own with paths makes gitleaks skip those files for every rule.
+# A single line can also carry the comment gitleaks:allow, and a single finding can be listed
+# by its fingerprint in .gitleaksignore.

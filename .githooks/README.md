@@ -20,9 +20,10 @@ This configures Git to use hooks from this directory instead of `.git/hooks`.
 Validates changes before they are committed:
 
 1. **Keystore Detection**: Blocks commits containing keystore files, recognised by their extension (.p12, .pfx, .jks, .ks, .keystore, .truststore)
-2. **Secret Detection**: Scans staged files for hardcoded credentials (passwords, API keys, tokens, etc.)
-   - Allows placeholders: `password: <your-password>`, `password: ${PASSWORD}`
-   - Allows environment variables and comments
+2. **Secret Detection**: [gitleaks](https://github.com/gitleaks/gitleaks) scans the staged changes, in every file type, with the rules of [.gitleaks.toml](../.gitleaks.toml)
+   - gitleaks' own rules: known token formats (GitHub, AWS, Slack, private keys, JWTs, …) and high-entropy values
+   - The repository's own two rules: a credential written as it is, such as `client-secret: local-secret`, in configuration files and as a string literal in code
+   - Allowed: empty values (`password: ""`), references (`${PASSWORD}`), placeholders (`<your-password>`), `file:` and `classpath:` paths, and comments
    - See [ZERO_CREDENTIALS_POLICY.md](../ZERO_CREDENTIALS_POLICY.md) for details
 3. **UTF-8 BOM Detection**: Prevents files with UTF-8 BOM markers from being committed
 4. **Workflow Validation**: Runs `actionlint` on modified GitHub Actions workflows
@@ -72,6 +73,10 @@ Only bypass hooks if you understand the implications and have a valid reason.
 
 ## Dependencies
 
+- **gitleaks**: Required for secret detection, on every commit
+  - Install: `brew install gitleaks` (macOS)
+  - Download: https://github.com/gitleaks/gitleaks#installing
+
 - **actionlint**: Required for workflow validation
   - Install: `brew install actionlint` (macOS)
   - Download: https://github.com/rhysd/actionlint
@@ -84,6 +89,13 @@ Only bypass hooks if you understand the implications and have a valid reason.
   - Should already be available for Node.js projects
 
 ## Troubleshooting
+
+### "gitleaks is not installed"
+
+Install gitleaks:
+```bash
+brew install gitleaks
+```
 
 ### "actionlint: command not found"
 
@@ -111,7 +123,8 @@ Add to `~/.zshrc` for persistence.
 
 ### Secret Detection False Positives
 
-If a file is incorrectly flagged for secrets:
-- Use placeholders: `password: <description>` or `password: ${VAR}`
-- Use environment variable syntax: `${SECRET_NAME}`
-- For documentation files, use `.example`, `.sample`, or `.template` extensions
+If something that is not a secret is flagged, the hook's message names the rule and the line:
+- Use a reference or a placeholder instead of a value: `password: ${VAR}` or `password: <description>`
+- For one line, add the comment `gitleaks:allow` on it
+- For one finding, add its fingerprint, which `gitleaks git --pre-commit --staged --verbose` prints, to `.gitleaksignore`
+- For a known value in known files, add an allow-list to the rule in `.gitleaks.toml`, with the reason
