@@ -189,29 +189,6 @@ class MfeAdapterPropertiesSupplementTest {
     }
 
     // -----------------------------------------------------------------
-    // Mtls
-    // -----------------------------------------------------------------
-
-    @Test
-    @DisplayName("Mtls – all fields can be set and retrieved")
-    void mtls_settersGetters() {
-        MfeAdapterProperties.Mtls mtls = new MfeAdapterProperties.Mtls();
-        mtls.setKeyStore("classpath:ssl/ks.p12");
-        mtls.setKeyStorePassword("ks-pass");
-        mtls.setKeyStoreType("JKS");
-        mtls.setTrustStore("classpath:ssl/ts.p12");
-        mtls.setTrustStorePassword("ts-pass");
-        mtls.setTrustStoreType("JKS");
-
-        assertThat(mtls.getKeyStore()).isEqualTo("classpath:ssl/ks.p12");
-        assertThat(mtls.getKeyStorePassword()).isEqualTo("ks-pass");
-        assertThat(mtls.getKeyStoreType()).isEqualTo("JKS");
-        assertThat(mtls.getTrustStore()).isEqualTo("classpath:ssl/ts.p12");
-        assertThat(mtls.getTrustStorePassword()).isEqualTo("ts-pass");
-        assertThat(mtls.getTrustStoreType()).isEqualTo("JKS");
-    }
-
-    // -----------------------------------------------------------------
     // Root MfeAdapterProperties wiring
     // -----------------------------------------------------------------
 
@@ -226,7 +203,6 @@ class MfeAdapterPropertiesSupplementTest {
         p.setMicroservice(new MfeAdapterProperties.Microservice());
         p.setVersioning(new MfeAdapterProperties.Versioning());
         p.setRouting(new MfeAdapterProperties.Routing());
-        p.setMtls(new MfeAdapterProperties.Mtls());
         p.setSecurity(new MfeAdapterProperties.Security());
 
         assertThat(p.getSession()).isNotNull();
@@ -236,7 +212,6 @@ class MfeAdapterPropertiesSupplementTest {
         assertThat(p.getMicroservice()).isNotNull();
         assertThat(p.getVersioning()).isNotNull();
         assertThat(p.getRouting()).isNotNull();
-        assertThat(p.getMtls()).isNotNull();
         assertThat(p.getSecurity()).isNotNull();
     }
 }

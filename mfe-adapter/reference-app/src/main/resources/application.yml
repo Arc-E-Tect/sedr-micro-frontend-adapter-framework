@@ -35,6 +35,29 @@ spring:
 
   # The framework sets up the login's client itself. Without this exclusion Spring Boot sets
   # one up when login is off, and then needs the identity provider to start the application.
+  # ── TLS: one PEM bundle, from files that the platform provides ─────────────
+  # The MFA's certificate serves inbound TLS, and is its client certificate for mutual TLS to the
+  # microservice and the Authorization Service; it needs both serverAuth and clientAuth.
+  # ca.crt holds the certificate authorities whose certificates the MFA trusts.
+  ssl:
+    bundle:
+      pem:
+        reference-mfa:
+          reload-on-update: true
+          keystore:
+            certificate: ${MFE_ADAPTER_TLS_CERTIFICATE:}
+            private-key: ${MFE_ADAPTER_TLS_PRIVATE_KEY:}
+          truststore:
+            certificate: ${MFE_ADAPTER_TLS_CA:}
+  http:
+    serviceclient:
+      microservice:
+        ssl:
+          bundle: reference-mfa
+      authorization-service:
+        ssl:
+          bundle: reference-mfa
+
   autoconfigure:
     exclude:
       - org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration
@@ -48,13 +71,10 @@ server:
   port: 8443
   ssl:
     enabled: true
+    bundle: reference-mfa
+    # The API gateway's certificate is checked by gateway trust (mfe-adapter.security.gateway-trust);
+    # with it on, set client-auth to need
     client-auth: none
-    key-store: classpath:ssl/keystore.p12
-    key-store-type: PKCS12
-    key-store-password: ${MFE_ADAPTER_KEYSTORE_PASSWORD}
-    trust-store: classpath:ssl/truststore.p12
-    trust-store-type: PKCS12
-    trust-store-password: ${MFE_ADAPTER_TRUSTSTORE_PASSWORD}
 
 # ── Actuator ─────────────────────────────────────────────────────────────────
 management:
@@ -91,13 +111,6 @@ mfe-adapter:
     base-url: ${MFE_ADAPTER_MS_BASE_URL}
     context-path: /api
 
-  mtls:
-    key-store: classpath:ssl/keystore.p12
-    key-store-password: ${MFE_ADAPTER_KEYSTORE_PASSWORD}
-    key-store-type: PKCS12
-    trust-store: classpath:ssl/truststore.p12
-    trust-store-password: ${MFE_ADAPTER_TRUSTSTORE_PASSWORD}
-    trust-store-type: PKCS12
 
 
 # ── Logging ──────────────────────────────────────────────────────────────────

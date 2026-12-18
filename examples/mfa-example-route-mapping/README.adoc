@@ -211,7 +211,8 @@ Under `spring.profiles.active=route-mapping` the security capabilities of the `m
 * token exchange and token relay off — no inner token from the Authorization Service (`AuthorizationServiceAdapter`), and no token sent to the microservice
 * gateway trust off — no check of gateway headers
 
-With `mfe-adapter.security.mtls.enabled=false` the framework's `WebClient` for the microservice uses plain HTTP.
+The example uses plain HTTP, also in its base `application.yml`: it shows one feature of the framework, and TLS would only add certificates to set up.
+A production MFA uses TLS, and mutual TLS to the microservice with `mfe-adapter.security.mtls.enabled=true`; the reference MFA (`mfe-adapter/reference-app`) and the security example show how.
 The framework is not in this folder: `mfa/settings.gradle` includes `../../../mfe-adapter` as a Gradle composite build.
 
 == Further Reading

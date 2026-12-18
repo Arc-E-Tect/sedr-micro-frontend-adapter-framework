@@ -521,7 +521,8 @@ Under `spring.profiles.active=security-mfa`:
 |===
 
 .Disabled (not on classpath in this example)
-* mTLS to the microservice (`mfe-adapter.security.mtls.enabled=false`) — plain HTTP to keep the topology simple; the gateway's connection to the MFA does use mutual TLS
+* mTLS to the microservice and the Authorization Service (`mfe-adapter.security.mtls.enabled=false` in the security-mfa profile) — plain HTTP in Docker Compose for now; the gateway's connection to the MFA does use mutual TLS.
+  The base `application.yml` has it on, with an SSL bundle from the files that `MFE_ADAPTER_TLS_CERTIFICATE`, `MFE_ADAPTER_TLS_PRIVATE_KEY` and `MFE_ADAPTER_TLS_CA` name.
 
 == Further Reading
 

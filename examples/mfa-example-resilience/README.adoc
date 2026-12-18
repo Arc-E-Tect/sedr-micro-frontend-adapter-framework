@@ -261,7 +261,8 @@ Under `spring.profiles.active=resilience` the security capabilities of the frame
 * token exchange and token relay off — no inner token from the Authorization Service (`AuthorizationServiceAdapter`), and no token sent to the microservice
 * gateway trust off — no check of gateway headers
 
-With `mfe-adapter.security.mtls.enabled=false` the framework's `WebClient` for the microservice uses plain HTTP.
+The example uses plain HTTP, also in its base `application.yml`: it shows one feature of the framework, and TLS would only add certificates to set up.
+A production MFA uses TLS, and mutual TLS to the microservice with `mfe-adapter.security.mtls.enabled=true`; the reference MFA (`mfe-adapter/reference-app`) and the security example show how.
 
 == Key Configuration (application-resilience.yml)
 

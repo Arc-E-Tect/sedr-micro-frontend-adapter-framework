@@ -96,7 +96,8 @@ The framework's security capabilities are off until switched on under `mfe-adapt
 - [ ] Token exchange and token relay are on (`token-exchange.enabled`, `token-relay.enabled`) when the MS expects an inner token.
 - [ ] The user token itself goes to the MS (`token-relay.token=user`) only when there is no Authorization Service, and its audience (`aud`) names the MS.
 - [ ] The Authorization Service issues inner tokens that live for minutes, because changed roles take effect with the next one.
-- [ ] mTLS is on for outbound connections (`mtls.enabled`).
+- [ ] The check that mTLS is in place is on (`mtls.enabled`): the MS, and with token exchange the Authorization Service, have `https` addresses and an SSL bundle with a client certificate (`spring.http.serviceclient.<service>.ssl.bundle` or `spring.http.clients.ssl.bundle`).
+- [ ] The trust store of each SSL bundle holds only the CAs that issue the certificates of the services the MFA calls.
 - [ ] The timeouts (`spring.http.clients`, `spring.http.serviceclient`) are shorter than the AG's, so a service that hangs can't use up the MFA's threads.
 - [ ] A `FallbackStrategy` that answers from what it kept earlier keeps it per user, so no user gets another user's data.
 - [ ] Every default replaced by a bean of the MFA (a `GatewayTrustVerifier`, `TokenRelay`, `SessionRepository`, …) is reviewed with the same care as the default it replaces.

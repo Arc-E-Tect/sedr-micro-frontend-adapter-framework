@@ -97,20 +97,30 @@ The following table lists all required and optional variables.
 | Base URL of the target microservice.
   Example: `https://customer-ms.internal.example.com`.
 
-| `MFE_ADAPTER_KEYSTORE_PASSWORD`
-| Yes (mTLS)
-| Password for the PKCS#12 keystore used in mTLS connections.
+| `MFE_ADAPTER_TLS_CERTIFICATE`
+| Yes (TLS)
+| The MFA's certificate, PEM, for example `file:/mnt/certs/tls.crt`.
+  It serves inbound TLS, and is the client certificate for mTLS to the microservice and the Authorization Service.
 
-| `MFE_ADAPTER_TRUSTSTORE_PASSWORD`
-| Yes (mTLS)
-| Password for the PKCS#12 truststore used in mTLS connections.
+| `MFE_ADAPTER_TLS_PRIVATE_KEY`
+| Yes (TLS)
+| The certificate's private key, PEM, for example `file:/mnt/certs/tls.key`.
+
+| `MFE_ADAPTER_TLS_CA`
+| Yes (TLS)
+| The certificates of the CAs that the MFA trusts, PEM, for example `file:/mnt/certs/ca.crt`.
 
 |===
 
 == mTLS Certificate Setup
 
-The MFE Adapter uses PKCS#12 keystores for mTLS.
+The MFE Adapter's certificates are Spring Boot SSL bundles, from PEM files that the platform provides, such as a Kubernetes `Secret` of type `kubernetes.io/tls` or a certificate manager.
+PEM files need no password.
 A dedicated PKI should issue certificates for the AG→MFE Adapter and MFE Adapter→MS trust chains.
+
+The reference MFA reads one bundle, `reference-mfa`, from the files that the `MFE_ADAPTER_TLS_*` variables name.
+Its certificate serves inbound TLS and is the client certificate to the microservice and the Authorization Service, so it needs both uses, `serverAuth` and `clientAuth`.
+Spring Boot reloads the files when they change, so a renewed certificate needs no restart.
 
 === Generate a Self-Signed Certificate (Non-Production)
 
@@ -121,39 +131,54 @@ openssl req -x509 -newkey rsa:4096 -keyout ca.key -out ca.crt \
   -days 3650 -nodes -subj "/CN=MFE-Adapter-CA"
 
 # Generate MFE Adapter key and CSR
-openssl req -newkey rsa:4096 -keyout mfe-adapter.key -out mfe-adapter.csr \
+openssl req -newkey rsa:4096 -keyout tls.key -out mfe-adapter.csr \
   -nodes -subj "/CN=mfe-adapter.internal.example.com"
 
-# Sign the MFE Adapter certificate with the CA
+# Sign the MFE Adapter certificate with the CA, for server and client use
+printf 'subjectAltName=DNS:mfe-adapter.internal.example.com\nextendedKeyUsage=serverAuth,clientAuth\n' > mfe-adapter.ext
 openssl x509 -req -in mfe-adapter.csr -CA ca.crt -CAkey ca.key \
-  -CAcreateserial -out mfe-adapter.crt -days 365
-
-# Bundle into PKCS#12 keystore
-openssl pkcs12 -export -in mfe-adapter.crt -inkey mfe-adapter.key \
-  -certfile ca.crt -name mfe-adapter \
-  -out keystore.p12 -passout pass:changeit
-
-# Create truststore containing the CA certificate
-keytool -import -trustcacerts -alias mfe-adapter-ca \
-  -file ca.crt -keystore truststore.p12 \
-  -storetype PKCS12 -storepass changeit -noprompt
+  -CAcreateserial -out tls.crt -days 365 -extfile mfe-adapter.ext
 ----
 
-Place `keystore.p12` and `truststore.p12` under the MFA's `src/main/resources/ssl/`.
-Reference them in `application.yml`:
+Never put the files in the image or the repository.
+Mount them, and name them in the environment:
+
+[source,bash]
+----
+MFE_ADAPTER_TLS_CERTIFICATE=file:/mnt/certs/tls.crt
+MFE_ADAPTER_TLS_PRIVATE_KEY=file:/mnt/certs/tls.key
+MFE_ADAPTER_TLS_CA=file:/mnt/certs/ca.crt
+----
+
+An MFA of your own configures its bundles with Spring Boot's properties, and switches on the check that mTLS is in place:
 
 [source,yaml]
 ----
+spring:
+  ssl:
+    bundle:
+      pem:
+        mfa:
+          reload-on-update: true
+          keystore:
+            certificate: file:/mnt/certs/tls.crt
+            private-key: file:/mnt/certs/tls.key
+          truststore:
+            certificate: file:/mnt/certs/ca.crt
+  http:
+    clients:
+      ssl:
+        bundle: mfa
+server:
+  ssl:
+    bundle: mfa
 mfe-adapter:
   security:
     mtls:
       enabled: true
-  mtls:
-    key-store: classpath:ssl/keystore.p12
-    trust-store: classpath:ssl/truststore.p12
 ----
 
-In production, mount the keystores from a Kubernetes `Secret` or a vault and reference them via file-system paths (e.g. `file:/mnt/certs/keystore.p12`).
+See the link:developer-guide.adoc#_mutual_tls[Developer Guide — Mutual TLS] for the bundle per service, and for what the check requires.
 
 [[oidc-provider]]
 == OIDC Provider (Local / Test Environments)
@@ -362,8 +387,9 @@ docker run -p 8443:8443 \
   -e MFE_ADAPTER_AUTHZ_CLIENT_ID=my-mfe-adapter \
   -e MFE_ADAPTER_AUTHZ_CLIENT_SECRET=<secret> \
   -e MFE_ADAPTER_MS_BASE_URL=https://customer-ms.internal.example.com \
-  -e MFE_ADAPTER_KEYSTORE_PASSWORD=<password> \
-  -e MFE_ADAPTER_TRUSTSTORE_PASSWORD=<password> \
+  -e MFE_ADAPTER_TLS_CERTIFICATE=file:/mnt/certs/tls.crt \
+  -e MFE_ADAPTER_TLS_PRIVATE_KEY=file:/mnt/certs/tls.key \
+  -e MFE_ADAPTER_TLS_CA=file:/mnt/certs/ca.crt \
   -v /path/to/certs:/mnt/certs \
   my-mfe-adapter:latest
 ----
@@ -383,8 +409,6 @@ type: Opaque
 stringData:
   MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET: "<secret>"
   MFE_ADAPTER_AUTHZ_CLIENT_SECRET: "<secret>"
-  MFE_ADAPTER_KEYSTORE_PASSWORD: "<password>"
-  MFE_ADAPTER_TRUSTSTORE_PASSWORD: "<password>"
 ----
 
 === Deployment
@@ -429,6 +453,12 @@ spec:
               value: "my-mfe-adapter"
             - name: MFE_ADAPTER_MS_BASE_URL
               value: "https://customer-ms.internal.example.com"
+            - name: MFE_ADAPTER_TLS_CERTIFICATE
+              value: "file:/mnt/certs/tls.crt"
+            - name: MFE_ADAPTER_TLS_PRIVATE_KEY
+              value: "file:/mnt/certs/tls.key"
+            - name: MFE_ADAPTER_TLS_CA
+              value: "file:/mnt/certs/ca.crt"
           volumeMounts:
             - name: certs
               mountPath: /mnt/certs
