@@ -267,6 +267,7 @@ For comprehensive system test documentation including real PostgreSQL integratio
 		```
 3. Expected result: both suites should pass just like they do against the real service. If they fail, either the WireMock stubs in [app/src/main/resources/wiremock](app/src/main/resources/wiremock) or the implementation behind [app/src/main/resources/openapi_familyties.yaml](app/src/main/resources/openapi_familyties.yaml) has drifted—fix whichever side is out of sync.
 
-## Semantic Release
+## Releases
 
-CI is configured to run semantic-release on `main` using conventional commits with `release.config.js`.
+Family Ties is released on its own, with tags `family-ties-v<version>`, by [.github/workflows/family-ties-release.yml](../.github/workflows/family-ties-release.yml) when a change to `family-ties/` reaches `main`.
+[release.config.js](release.config.js) holds its configuration; see [CONTRIBUTING.md](../CONTRIBUTING.md#releases) for how versions are worked out.

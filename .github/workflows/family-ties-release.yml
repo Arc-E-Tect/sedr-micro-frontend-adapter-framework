@@ -1,0 +1,113 @@
+name: Family Ties - Release
+# Releases family-ties when a change to family-ties/ reaches main: semantic-release works out the next version
+# from the commits that changed family-ties/ since its last tag (family-ties-v<version>), the project is built
+# and tested with that version, and the release is tagged, its CHANGELOG.md updated and a GitHub
+# release created. Nothing is published to a registry. See CONTRIBUTING.md#releases.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'family-ties/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  Calculate-Version:
+    uses: ./.github/workflows/semantic-version-calculate.yml
+    with:
+      # A push to family-ties/ can be a commit type that releases nothing (test, build, ci, chore), which
+      # is a normal no-op, not a failure: the jobs below check next_version_empty.
+      fail_on_empty_version: false
+      fail_on_existing_tag: false
+      project_dir: family-ties
+      tag_format: 'family-ties-v${version}'
+    secrets:
+      sem_rel_token_token: ${{ secrets.SEMANTIC_RELEASE_TOKEN }}
+
+  Build:
+    name: Build Family Ties
+    needs: Calculate-Version
+    if: ${{ needs.Calculate-Version.outputs.next_version_empty == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.Calculate-Version.outputs.next_version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Set the version of family-ties
+        run: |
+          sed -i "s/^version = 0\.0\.0$/version = ${VERSION}/" family-ties/gradle.properties
+          grep '^version = ' family-ties/gradle.properties
+
+      - name: Build and test family-ties
+        working-directory: family-ties
+        run: ./gradlew build
+
+      - name: Upload the reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: family-ties-release-build-reports
+          path: |
+            family-ties/**/build/reports/
+          if-no-files-found: ignore
+
+  Release:
+    name: Release Family Ties
+    needs: [Calculate-Version, Build]
+    if: ${{ needs.Calculate-Version.outputs.next_version_empty == 'false' }}
+    uses: ./.github/workflows/semantic-version-apply.yml
+    with:
+      project_dir: family-ties
+    secrets:
+      sem_rel_token_token: ${{ secrets.SEMANTIC_RELEASE_TOKEN }}
+
+  Determine-Release-Type:
+    needs: [Calculate-Version]
+    if: ${{ needs.Calculate-Version.outputs.next_version_empty == 'false' }}
+    uses: ./.github/workflows/determine-release-type.yml
+
+  Workflow-Summary:
+    name: Workflow Summary
+    needs: [Calculate-Version, Build, Release, Determine-Release-Type]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Output release completion
+        env:
+          NOTHING_TO_RELEASE: ${{ needs.Calculate-Version.outputs.next_version_empty }}
+          VERSION: ${{ needs.Calculate-Version.outputs.next_version }}
+          RELEASE_TYPE: ${{ needs.Determine-Release-Type.outputs.release_type }}
+          RESULT: ${{ needs.Release.result }}
+        run: |
+          if [ "${NOTHING_TO_RELEASE}" = "true" ]; then
+            echo "::notice title=Nothing to release::No commit since the last release of family-ties releases a new version."
+          else
+            echo "::notice title=Release ${RESULT}::Family Ties ${VERSION} (${RELEASE_TYPE}) release: ${RESULT}"
+          fi

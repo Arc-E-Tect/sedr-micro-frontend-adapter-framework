@@ -5,7 +5,6 @@ plugins {
 }
 
 group = 'com.arc_e_tect.examples.gateway'
-version = '1.0.0-SNAPSHOT'
 
 java {
     toolchain {

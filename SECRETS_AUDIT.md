@@ -25,6 +25,7 @@ This document tracks the implementation and verification of the zero-credentials
 | Workflow | Status | Details |
 |----------|--------|---------|
 | [build.yml](.github/workflows/build.yml) | ✅ Compliant | No credentials stored in the workflow and no repository secrets used. The stack tests generate their passwords for each run (random, masked in the log, environment only). Read-only `contents` permission, actions pinned to commit SHAs. Verified 2026-12-18 (#25). |
+| `<project>-release.yml` (nine), [semantic-version-calculate.yml](.github/workflows/semantic-version-calculate.yml), [semantic-version-apply.yml](.github/workflows/semantic-version-apply.yml), [determine-release-type.yml](.github/workflows/determine-release-type.yml) | ✅ Compliant | The only secret is `SEMANTIC_RELEASE_TOKEN`, read from the repository's secrets and passed only to the jobs that run semantic-release. Read-only `contents` permission, actions pinned to commit SHAs. Verified 2026-12-19 (#25). |
 | [setup-gitleaks](.github/actions/setup-gitleaks/action.yml) | ✅ Compliant | Installs the released gitleaks binary after checking its pinned SHA-256 checksum. Verified 2026-12-18 (#25). |
 
 ### Secret Scanning in CI

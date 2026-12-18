@@ -5,7 +5,6 @@ plugins {
 }
 
 group = 'com.arc_e_tect.examples.mfeadapter'
-version = '1.0.0-SNAPSHOT'
 
 java {
     toolchain {
@@ -22,7 +21,7 @@ dependencies {
     implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
 
     // The MFE Adapter framework, from mfe-adapter through the composite build (settings.gradle)
-    implementation 'com.arctect:mfe-adapter:1.0.0-SNAPSHOT'
+    implementation 'com.arctect:mfe-adapter'
 
     // The circuit breaker around the microservice: Spring Cloud Circuit Breaker with Resilience4j
     implementation platform('org.springframework.cloud:spring-cloud-dependencies:2026.0.1')

@@ -40,9 +40,12 @@ includeBuild('../path/to/mfe-adapter')
 [source,groovy]
 ----
 dependencies {
-    implementation 'com.arctect:mfe-adapter:1.0.0-SNAPSHOT'
+    implementation 'com.arctect:mfe-adapter'
 }
 ----
+
+The dependency needs no version: the composite build substitutes the framework's source for it.
+The framework is released as a GitHub release, tagged `mfe-adapter-v<version>`, and not published to a registry yet.
 
 The MFA needs nothing more than a `@SpringBootApplication` class and its `application.yml`.
 Its application class must not sit in the framework's package (`com.arc_e_tect.book.sedr.mfeadapter`): the framework's beans come from its auto-configuration, not from component scanning.

@@ -37,8 +37,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DriftTest {
 
     private static final Path EXAMPLE = Path.of(System.getProperty("example.dir"));
-    // Not copied: what a build makes, and the MFE, which the MFA's build doesn't use
-    private static final Set<String> NOT_COPIED = Set.of("build", ".gradle", "mfe");
+    // Not copied: what a build or npm install makes, and the MFE, which the MFA's build doesn't use
+    private static final Set<String> NOT_COPIED = Set.of("build", ".gradle", "mfe", "node_modules");
 
     private static final String CONTROLLER =
             "mfa/src/main/java/com/arc_e_tect/examples/mfeadapter/FamilyTiesController.java";
