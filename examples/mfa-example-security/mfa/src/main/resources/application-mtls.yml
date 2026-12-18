@@ -1,23 +1,34 @@
-# The connection from the API gateway over mutual TLS, next to the security-mfa profile:
-# a client without a certificate from the example's CA gets no connection.
+# Mutual TLS, next to the security-mfa profile, on every connection of the MFA but the login's:
+# - from the API gateway: a client without a certificate from the example's CA gets no connection;
+# - to the microservice and the Authorization Service: the MFA presents its own certificate.
+# The certificate is the SSL bundle 'mfa' of application.yml, from the files that
+# MFE_ADAPTER_TLS_CERTIFICATE, MFE_ADAPTER_TLS_PRIVATE_KEY and MFE_ADAPTER_TLS_CA name.
 # Docker Compose uses this profile and mounts the certificates in /certs.
 server:
   port: 8443
   ssl:
     enabled: true
-    bundle: mfa-server
+    bundle: mfa
     client-auth: need
   # The gateway passes on the address the browser uses in X-Forwarded headers, for the login's
   # callback URL. Safe here, because only the gateway can connect.
   forward-headers-strategy: framework
 
 spring:
-  ssl:
-    bundle:
-      pem:
-        mfa-server:
-          keystore:
-            certificate: file:/certs/tls.crt
-            private-key: file:/certs/tls.key
-          truststore:
-            certificate: file:/certs/ca.crt
+  security:
+    oauth2:
+      client:
+        provider:
+          authorization-service:
+            token-uri: https://wiremock-authz:8443/authz/oauth2/token
+            jwk-set-uri: https://wiremock-authz:8443/authz/oauth2/jwks
+
+mfe-adapter:
+  security:
+    # The MFA starts only when the microservice and the Authorization Service have https addresses
+    # and the bundle has a client certificate
+    mtls:
+      enabled: true
+
+  microservice:
+    base-url: https://ms:8081

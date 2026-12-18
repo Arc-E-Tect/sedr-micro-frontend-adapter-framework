@@ -24,6 +24,7 @@ The additions are:
 . A `SecurityMfaProperties` `@ConfigurationProperties` class that carries the routing pattern from YAML configuration.
 . An Angular `authGuard` (functional `CanActivateFn`) that asks the MFA for a valid session before allowing route activation.
 . An API gateway (Spring Cloud Gateway) that checks the MFE's API key and is the only one the MFA answers, over mutual TLS.
+. Mutual TLS from the MFA to the microservice and the Authorization Service, and from the microservice to the Authorization Service, with Spring Boot SSL bundles.
 . An Angular `apiKeyInterceptor` (functional `HttpInterceptorFn`) that sends the MFE's API key with every outbound request.
 . An OpenAPI contract, `openapi/mfa-api.yaml`, that documents the `__Host-mfa-session` cookie as a security scheme, the CSRF token, the `/auth` endpoints, and the gateway headers with the `403` without them.
 
@@ -44,13 +45,15 @@ API gateway (:8080, Spring Cloud Gateway)
   ▼
 MFA (:8443, not published; security-mfa and mtls profiles)
   │  OAuth 2.0 client ─────── OpenID Connect ──────────────────▶ Keycloak (:8082)
-  │  AuthorizationServiceAdapter ─ token exchange (RFC 8693) ──▶ WireMock Authz (:8083)
+  │  AuthorizationServiceAdapter ─ token exchange (RFC 8693) ──▶ WireMock Authz (:8083, mutual TLS)
   │  GatewayTrustVerifier ─── checks the gateway's certificate, then its headers
   │  RegexRoutingStrategy ─── /v1/dutch/… → /v1/…
   │  DutchToEnglishRequestTransformer / EnglishToDutchResponseTransformer
+  │  mutual TLS with the MFA's client certificate (CN=mfa)
   ▼
 MS Family Ties (:8081)
-     checks the inner token and the user's roles in it
+     checks the inner token and the user's roles in it,
+     with the keys of WireMock Authz, over mutual TLS with its own client certificate (CN=ms)
 ----
 
 All security capabilities are switched on exclusively by the `security-mfa` Spring profile, under `mfe-adapter.security`.
@@ -121,11 +124,14 @@ Choose two client secrets for the MFA, one for Keycloak and one for the Authoriz
 export SECURITY_MFA_CLIENT_SECRET=$(openssl rand -hex 24)
 export SECURITY_MFA_AUTHZ_CLIENT_SECRET=$(openssl rand -hex 24)
 export SECURITY_MFA_USER_PASSWORD=<a password of your own>
-docker compose up keycloak wiremock-authz
+docker compose -f docker-compose.yml -f docker-compose.local.yml up keycloak wiremock-authz
 ----
 
 Keycloak starts on `http://localhost:8082`.
-WireMock Authz starts on `http://localhost:8083`.
+WireMock Authz starts on `http://localhost:8083`: `docker-compose.local.yml` gives it plain HTTP, because the microservice and the MFA run here without certificates.
+
+WARNING: The local run has no mutual TLS, and no API gateway.
+It is for working on the MFA and the MFE; Docker Compose alone shows the whole chain.
 
 === 2. Start the Microservice
 
@@ -137,7 +143,7 @@ export SERVER_PORT=8081
 # Check the inner token; these are the addresses of WireMock Authz outside Docker Compose
 export FAMILYTIES_SECURITY_ENABLED=true
 export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI=http://localhost:8083/authz/oauth2/jwks
-export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=http://wiremock-authz:8080/authz
+export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI=https://wiremock-authz:8443/authz
 export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=family-ties
 ./gradlew bootRun
 ----
@@ -193,10 +199,10 @@ This builds and starts all services in dependency order:
 [cols="1,1,2", options="header"]
 |===
 |Service          |External Port |Description
-|`ms`             |8081          |Family Ties microservice (H2 in-memory), which checks the inner token
+|`ms`             |8081          |Family Ties microservice (H2 in-memory), which checks the inner token; only over mutual TLS
 |`keycloak`       |8082          |Keycloak, the identity provider, with the realm `mfa`
 |`keycloak-forward` |—           |Makes Keycloak reachable for the MFA at the browser's address, `localhost:8082`
-|`wiremock-authz` |8083          |WireMock Authorization Service (token exchange)
+|`wiremock-authz` |8083          |WireMock Authorization Service (token exchange); only over mutual TLS
 |`authz-token`    |—             |Creates the inner tokens and the key that checks them, for WireMock, then exits
 |`certs`          |—             |Creates the certificates for mutual TLS, then exits
 |`mfa`            |—             |MFA proxy (security-mfa and mtls profiles), reachable only for the gateway
@@ -281,7 +287,8 @@ It checks that:
 
 * only the gateway reaches the MFA,
 * a user can log in at Keycloak through the MFE, and can add a person and log out, but only with the CSRF token,
-* the microservice refuses a request without an inner token, and allows each demo user only what their role allows.
+* the microservice refuses a request without an inner token, and allows each demo user only what their role allows,
+* the microservice and the Authorization Service give no connection to a client without a certificate from the example's CA.
 
 It makes random secrets when the three variables aren't set.
 
@@ -400,7 +407,7 @@ NOTE: The API key is public: everybody can read it in the JavaScript the browser
 It identifies the calling application, for example to limit or block it, and says nothing about the user.
 The session protects the data.
 
-The `certs` container creates a CA, the gateway's client certificate and the MFA's server certificate when the example starts, and keeps them as long as they are valid.
+The `certs` container creates a CA and the certificates of the gateway, the MFA, the microservice and the Authorization Service when the example starts, and keeps them as long as they are valid.
 Each service gets a Docker volume with only its own private key, and `docker compose down -v` removes them.
 
 The Relationships tab (`RelationshipsService`) deliberately uses the native `fetch()` API instead of `HttpClient`, which bypasses the `apiKeyInterceptor`.
@@ -408,7 +415,21 @@ As a result, the gateway receives requests to `/v1/dutch/familyties/relationship
 The service does send the CSRF token, so the API key is the only thing missing.
 Opening the Relaties tab fires this probe automatically so the forbidden response is visible without any manual form submission.
 
-=== 7. Angular Route Guard
+=== 7. Mutual TLS Behind the MFA
+
+The MFA's connections to the microservice and the Authorization Service use mutual TLS too, and so does the microservice's connection to the Authorization Service for the keys of the inner token.
+
+* The MFA's certificate is the SSL bundle `mfa` of its `application.yml`, from the files that `MFE_ADAPTER_TLS_CERTIFICATE`, `MFE_ADAPTER_TLS_PRIVATE_KEY` and `MFE_ADAPTER_TLS_CA` name.
+  It serves the gateway's connection and is the client certificate for both services.
+* The `mtls` profile switches on `mfe-adapter.security.mtls.enabled`: the MFA starts only when the microservice and the Authorization Service have `https` addresses and the bundle has a client certificate.
+* The microservice gets its certificate from Spring Boot's own properties in Docker Compose: a PEM bundle `ms`, `server.ssl.client-auth=need`, and `spring.http.clients.ssl.bundle` for its call for the keys.
+* WireMock speaks only HTTPS and asks every client for a certificate.
+  It reads only Java key stores, so `create-certs.sh` also gives it PKCS#12 stores, with a password that is new with every set of certificates.
+
+The microservice and WireMock trust every certificate of the example's CA, also the gateway's.
+A real microservice trusts only the CA that issues the MFA's certificates, or checks the name in the certificate.
+
+=== 8. Angular Route Guard
 
 The `authGuard` (`CanActivateFn`) asks the MFA with `GET /auth/session` whether the user has a valid session, before activating any protected route.
 On `401` the `apiKeyInterceptor` sends the browser to `/auth/login`, as it does for every request.
@@ -463,9 +484,10 @@ Field _values_ are not translated; only JSON key names are renamed.
 ----
 mfa-example-security/
 ├── docker-compose.yml                   # orchestrates MFE + gateway + MFA + MS + Keycloak + WireMock Authz
+├── docker-compose.local.yml             # WireMock Authz on plain HTTP, for the local run
 ├── smoke-test.sh                        # end-to-end check of the trust chain, the login and the roles
 ├── certs/
-│   └── create-certs.sh                  # creates the certificates for mutual TLS
+│   └── create-certs.sh                  # creates the certificates for mutual TLS, for every service
 ├── gateway/                             # API gateway (Spring Cloud Gateway)
 │   └── src/main/java/.../
 │       ├── ApiKeyFilter.java            # checks the API key, sets the gateway headers
@@ -520,9 +542,9 @@ Under `spring.profiles.active=security-mfa`:
 |`GatewayTrustFilter`, `X509GatewayTrustVerifier` |`gateway-trust.enabled=true`
 |===
 
-.Disabled (not on classpath in this example)
-* mTLS to the microservice and the Authorization Service (`mfe-adapter.security.mtls.enabled=false` in the security-mfa profile) — plain HTTP in Docker Compose for now; the gateway's connection to the MFA does use mutual TLS.
-  The base `application.yml` has it on, with an SSL bundle from the files that `MFE_ADAPTER_TLS_CERTIFICATE`, `MFE_ADAPTER_TLS_PRIVATE_KEY` and `MFE_ADAPTER_TLS_CA` name.
+.Switched on by the `mtls` profile, which Docker Compose adds
+* mTLS from the gateway, and to the microservice and the Authorization Service (`mtls.enabled=true`); see <<_7_mutual_tls_behind_the_mfa>>.
+  The `local` profile switches it off.
 
 == Further Reading
 

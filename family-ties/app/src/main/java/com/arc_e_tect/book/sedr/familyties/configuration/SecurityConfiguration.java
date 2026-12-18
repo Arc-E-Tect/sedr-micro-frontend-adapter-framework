@@ -9,6 +9,7 @@ import org.springframework.boot.security.oauth2.server.resource.autoconfigure.OA
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -28,6 +29,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.AuthenticationEntryPointFailureHandler;
+import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.util.Collection;
@@ -40,6 +42,10 @@ import java.util.List;
  * <p>The inner token is an access token of the Authorization Service: a signed JWT (RFC 9068) in the
  * {@code Authorization} header, with the user's roles in its {@code roles} claim.
  * The role {@code READER} allows every {@code GET}, and {@code EDITOR} allows everything.
+ *
+ * <p>The keys that check the token come from the Authorization Service's {@code jwk-set-uri}, through
+ * Spring Boot's HTTP client settings: {@code spring.http.clients.ssl.bundle} gives the connection a
+ * client certificate, for an Authorization Service that requires mutual TLS, and the CAs it trusts.
  *
  * <p>Without the switch the microservice answers everybody.
  */
@@ -98,16 +104,21 @@ public class SecurityConfiguration {
         /**
          * Accepts only access tokens for this microservice: signed with a key of the Authorization
          * Service, not expired, from the right issuer and for one of the right audiences.
+         * The keys come with the HTTP client of {@code spring.http.clients.*}.
          */
         @Bean
-        JwtDecoder innerTokenDecoder(OAuth2ResourceServerProperties properties) {
+        JwtDecoder innerTokenDecoder(OAuth2ResourceServerProperties properties, ClientHttpRequestFactory httpClient) {
             OAuth2ResourceServerProperties.Jwt jwt = properties.getJwt();
             String jwkSetUri = required("jwk-set-uri", jwt.getJwkSetUri());
             String issuer = required("issuer-uri", jwt.getIssuerUri());
             List<String> audiences = required("audiences", jwt.getAudiences());
 
             // The validator checks the type: at+jwt, which the decoder itself would refuse
-            NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).validateType(false).build();
+            NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
+                    // A RestTemplate, which Spring Framework 7.1 marks for removal: the decoder takes nothing else
+                    .restOperations(new RestTemplate(httpClient))
+                    .validateType(false)
+                    .build();
             decoder.setJwtValidator(JwtValidators.createAtJwtValidator()
                     .issuer(issuer)
                     .validators(validators -> validators.put(JwtClaimNames.AUD, oneOf(audiences)))

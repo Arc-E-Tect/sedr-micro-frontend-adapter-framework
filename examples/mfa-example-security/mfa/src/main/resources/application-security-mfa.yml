@@ -1,10 +1,10 @@
 # Security-MFA profile – session-based authentication, API-key validation, and token exchange at the Authorization Service.
 #
 # Topology:
-#   Browser → mfe (ng serve :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443) → ms (:8081)
+#   Browser → mfe (ng serve :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443) ═mTLS═▶ ms (:8081)
 #                                        ↕
 #                              keycloak (:8082) – identity provider (OpenID Connect)
-#                                        ↕
+#                                        ↕ mTLS
 #                              wiremock-authz (:8083) – Authorization Service (token exchange)
 #
 # Security features demonstrated:
@@ -19,8 +19,8 @@
 #   - login and session on (Spring Security's OAuth 2.0 client, the logout and the session store)
 #   - token-exchange and token-relay on (AuthorizationServiceAdapter; the inner token reaches the microservice)
 #   - gateway-trust on (the gateway's client certificate and its headers are checked)
-#   - mtls off: that is the MFA's own connection to the microservice, plain HTTP to keep the
-#     topology simple. The gateway's connection to the MFA is mutual TLS, in application-mtls.yml.
+#   - mtls off here: the mtls profile, which Docker Compose adds, switches it on, with mutual TLS
+#     from the gateway to the MFA and from the MFA to the microservice and the Authorization Service.
 
 # Plain HTTP here; the mtls profile adds the mutual TLS that gateway trust needs.
 server:

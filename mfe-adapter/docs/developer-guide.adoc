@@ -1381,6 +1381,7 @@ Property spring.http.serviceclient.microservice.ssl.bundle with value 'null' is 
 
 Switch it on in every MFA that runs in production.
 A local or test profile without certificates switches it off.
+The security example (`examples/mfa-example-security`) shows it end to end, with mutual TLS to the microservice and the Authorization Service in Docker Compose.
 
 PEM files are the format of choice: a platform such as Kubernetes or a certificate manager provides them as they are, and they need no password.
 Spring Boot reads PKCS#12 and JKS stores too, under `spring.ssl.bundle.jks`.

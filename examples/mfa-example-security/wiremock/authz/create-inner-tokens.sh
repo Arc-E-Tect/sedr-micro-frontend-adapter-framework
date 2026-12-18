@@ -35,7 +35,7 @@ header=$(printf '{"alg":"RS256","typ":"at+jwt","kid":"%s"}' "$key_id" | base64ur
 
 # The inner token (RFC 9068) for this user, with these roles as a JSON array
 inner_token() {
-  claims=$(printf '{"iss":"http://wiremock-authz:8080/authz","aud":"family-ties","client_id":"security-mfa","sub":"%s","roles":%s,"jti":"%s","iat":%s,"exp":%s}' \
+  claims=$(printf '{"iss":"https://wiremock-authz:8443/authz","aud":"family-ties","client_id":"security-mfa","sub":"%s","roles":%s,"jti":"%s","iat":%s,"exp":%s}' \
     "$1" "$2" "$(openssl rand -hex 16)" "$now" $((now + DAYS * 86400)) | base64url)
   signature=$(printf '%s' "$header.$claims" | openssl dgst -sha256 -sign "$work/key.pem" | base64url)
   printf '%s' "$header.$claims.$signature"

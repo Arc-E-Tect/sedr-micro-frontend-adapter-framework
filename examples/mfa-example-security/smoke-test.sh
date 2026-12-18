@@ -21,6 +21,8 @@
 #      what the roles in the inner token allow,
 #  10. a logout, which needs the CSRF token too and revokes the token at the identity
 #      provider, ends the session,
+#  11. the microservice and the Authorization Service answer only over mutual TLS: no client
+#      without a certificate from the example's CA gets a connection,
 # and stops the example again, with its volumes and network.
 #
 # The demo users' password and the MFA's client secrets come from SECURITY_MFA_USER_PASSWORD,
@@ -36,8 +38,12 @@ GATEWAY=http://localhost:8080
 API_KEY=security-example-mfe
 PATH_UNDER_TEST=/v1/dutch/familyties/lastnames/Smit
 IDP=http://localhost:8082
-AUTHZ=http://localhost:8083
-MS=http://localhost:8081
+# Only over mutual TLS
+AUTHZ=https://localhost:8083
+MS=https://localhost:8081
+# The addresses inside the network, which the MFA uses
+INNER_AUTHZ=https://wiremock-authz:8443
+INNER_MS=https://ms:8081
 # The demo users, by the role that the Authorization Service gives them
 EDITOR=jan
 READER=lisa
@@ -60,9 +66,19 @@ status_of() {
 
 # The status and, for an error, the detail of its problem details
 answer_of() {
-  curl -s -w '\n%{http_code}' "$@" \
+  answer_of_command curl "$@"
+}
+
+# The same, of the request that this command, a curl, makes
+answer_of_command() {
+  "$@" -s -w '\n%{http_code}' \
     | awk '{ if (match($0, /"detail":"[^"]*"/)) detail = " " substr($0, RSTART + 10, RLENGTH - 11); status = $0 }
            END { print status detail }' || true
+}
+
+# curl in the MFA's container, with the MFA's client certificate
+as_mfa() {
+  docker compose exec -T mfa curl --cacert /certs/ca.crt --cert /certs/tls.crt --key /certs/tls.key "$@"
 }
 
 # Signs this user in as a browser with this cookie file does: follows the login to the identity
@@ -139,13 +155,19 @@ check "adding a person with the CSRF token works" 201 "$(answer_of \
 check "the added person can be found" 200 "$(status_of \
   -b "$cookies" -H "X-API-Key: $API_KEY" "$MFE/v1/dutch/familyties/lastnames/Test")"
 # WireMock, the simulated Authorization Service, counts the token exchanges (RFC 8693)
-check "both requests used the same inner token" 1 "$(curl -s "$AUTHZ/__admin/requests/count" --json '{
+check "both requests used the same inner token" 1 "$(as_mfa -s "$INNER_AUTHZ/__admin/requests/count" --json '{
   "method": "POST", "urlPath": "/authz/oauth2/token",
   "formParameters": { "grant_type": { "equalTo": "urn:ietf:params:oauth:grant-type:token-exchange" } } }' \
   | grep -o '"count"[^,}]*' | tr -dc '0-9')"
 
-check "the microservice refuses a request without an inner token" "401 A valid inner token is required" \
-  "$(answer_of "$MS/v1/familyties/lastnames/Test")"
+check "the microservice gets no connection from a client without a certificate" 000 \
+  "$(status_of -k "$MS/v1/familyties/lastnames/Test")"
+check "the Authorization Service gets no connection from a client without a certificate" 000 \
+  "$(status_of -k "$AUTHZ/authz/oauth2/jwks")"
+check "with the MFA's certificate the Authorization Service gives the keys of the inner token" 200 \
+  "$(as_mfa -s -o /dev/null -w '%{http_code}' "$INNER_AUTHZ/authz/oauth2/jwks" || true)"
+check "with the MFA's certificate the microservice refuses a request without an inner token" \
+  "401 A valid inner token is required" "$(answer_of_command as_mfa "$INNER_MS/v1/familyties/lastnames/Test")"
 check "a user who may only read can sign in" "200 $MFE/persons" "$(sign_in "$READER" "$reader_cookies")"
 check "that user can look up a person" 200 "$(status_of \
   -b "$reader_cookies" -H "X-API-Key: $API_KEY" "$MFE/v1/dutch/familyties/lastnames/Test")"

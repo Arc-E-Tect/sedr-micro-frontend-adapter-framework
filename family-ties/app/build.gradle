@@ -113,6 +113,8 @@ dependencies {
 	implementation(ftlibs.spring.boot.starter.data.jpa)
 	implementation(ftlibs.spring.boot.starter.actuator)
 	implementation(ftlibs.spring.boot.starter.oauth2.resource.server)
+	// The HTTP client of spring.http.clients.*, which fetches the Authorization Service's keys
+	implementation(ftlibs.spring.boot.http.client)
 	implementation(ftlibs.springdoc.openapi.ui)
 	implementation(ftlibs.jackson.databind)
 

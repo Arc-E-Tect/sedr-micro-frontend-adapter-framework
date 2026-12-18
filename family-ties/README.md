@@ -190,6 +190,18 @@ The `roles` claim of the token says what the user may do:
 `/actuator/health` and `/actuator/info` never need a token.
 The [security example](../examples/mfa-example-security/README.adoc) runs the microservice with the check on.
 
+#### Mutual TLS
+
+Spring Boot's own properties give the microservice mutual TLS, without a change to it:
+
+| Setting | Meaning |
+|---|---|
+| `spring.ssl.bundle.pem.<name>.*` | An SSL bundle: the microservice's certificate and key, and the CAs it trusts |
+| `server.ssl.bundle`, `server.ssl.client-auth=need` | Only a client with a certificate from those CAs gets a connection, the MFA for one |
+| `spring.http.clients.ssl.bundle` | The bundle for the call for the Authorization Service's keys: the CAs it trusts, and the client certificate when the Authorization Service requires one |
+
+The security example sets them through environment variables in its `docker-compose.yml`.
+
 ## Run locally
 
 ```bash

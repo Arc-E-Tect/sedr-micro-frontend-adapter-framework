@@ -1,6 +1,7 @@
 #!/bin/sh
-# Creates the example's certificates: a certificate authority (CA), a client certificate
-# for the API gateway and a server certificate for the MFA.
+# Creates the example's certificates: a certificate authority (CA), a client certificate for the
+# API gateway, and certificates for the MFA, the microservice and the Authorization Service, which
+# each serve TLS and are the client certificate for their own calls over mutual TLS.
 #
 # Runs in the `certs` container (see docker-compose.yml). Each service gets a volume with only
 # its own private key. The CA's private key never leaves this container.
@@ -9,12 +10,15 @@ set -eu
 
 GATEWAY=/certs/gateway
 MFA=/certs/mfa
+MS=/certs/ms
+AUTHZ=/certs/authz
 DAYS=30
 
-# The CA and both certificates belong together, so keep them as long as they are valid:
-# new ones would break the connection between containers that are still running.
+# The CA and the certificates belong together, so keep them as long as they are valid:
+# new ones would break the connections between containers that are still running.
 if openssl x509 -checkend 86400 -noout -in "$GATEWAY/tls.crt" 2>/dev/null \
-  && openssl verify -CAfile "$GATEWAY/ca.crt" "$MFA/tls.crt" >/dev/null 2>&1; then
+  && openssl verify -CAfile "$GATEWAY/ca.crt" "$MFA/tls.crt" "$MS/tls.crt" "$AUTHZ/tls.crt" >/dev/null 2>&1 \
+  && [ -s "$AUTHZ/keystore.p12" ]; then
   echo "The certificates are still valid"
   exit 0
 fi
@@ -39,8 +43,25 @@ issue() {
 
 # The MFA trusts this common name: mfe-adapter.api-gateway.trusted-subjects
 issue "$GATEWAY" api-gateway "extendedKeyUsage=clientAuth"
-# Also a client certificate, for the container's own health check; the MFA doesn't trust its name as a gateway
+# Each of these is a client certificate too: the MFA's for the microservice and the Authorization
+# Service, the microservice's for the Authorization Service's keys, and every one for the
+# container's own health check. The MFA doesn't trust their names as a gateway.
 issue "$MFA" mfa "extendedKeyUsage=serverAuth,clientAuth
 subjectAltName=DNS:mfa,DNS:localhost"
+issue "$MS" ms "extendedKeyUsage=serverAuth,clientAuth
+subjectAltName=DNS:ms,DNS:localhost"
+issue "$AUTHZ" wiremock-authz "extendedKeyUsage=serverAuth,clientAuth
+subjectAltName=DNS:wiremock-authz,DNS:localhost"
+
+# WireMock reads only Java key stores, so the Authorization Service also gets its key and the CA
+# in PKCS#12, with a password that is new every time and is next to them in its volume:
+# it protects nothing that the volume doesn't, and is never written anywhere else.
+openssl rand -hex 24 > "$AUTHZ/store-password"
+openssl pkcs12 -export -name wiremock-authz -inkey "$AUTHZ/tls.key" -in "$AUTHZ/tls.crt" \
+  -passout "file:$AUTHZ/store-password" -out "$AUTHZ/keystore.p12"
+# -jdktrust marks the CA as trusted for Java
+openssl pkcs12 -export -nokeys -in "$work/ca.crt" -jdktrust anyExtendedKeyUsage \
+  -passout "file:$AUTHZ/store-password" -out "$AUTHZ/truststore.p12"
+chmod 644 "$AUTHZ/store-password" "$AUTHZ/keystore.p12" "$AUTHZ/truststore.p12"
 
 echo "Created new certificates, valid for $DAYS days"
