@@ -14,7 +14,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -26,16 +28,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Each kind of drift between the MFA's contract, its implementation and its tests fails the
  * build, so it never reaches production.
  *
- * <p>The example is copied once; each test changes the copy the way a developer might, builds
- * it with Gradle TestKit as CI would, and puts the files it changed back. The copy keeps its
- * build output between tests, so only the first build is slow.
+ * <p>The example is copied once, without its MFE, and committed to a git repository of its own
+ * on {@code main}, as CI checks it out. Each test changes the copy the way a developer might,
+ * builds it with Gradle TestKit as CI would, and puts the files it changed back. The copy keeps
+ * its build output between tests, so only the first build is slow.
  */
 @DisplayName("Drift fails the build")
 class DriftTest {
 
     private static final Path EXAMPLE = Path.of(System.getProperty("example.dir"));
-    // Not copied: what a build makes
-    private static final Set<String> BUILD_OUTPUT = Set.of("build", ".gradle");
+    // Not copied: what a build makes, and the MFE, which the MFA's build doesn't use
+    private static final Set<String> NOT_COPIED = Set.of("build", ".gradle", "mfe");
 
     private static final String CONTROLLER =
             "mfa/src/main/java/com/arc_e_tect/examples/mfeadapter/FamilyTiesController.java";
@@ -47,14 +50,16 @@ class DriftTest {
     private final Map<Path, byte[]> originals = new HashMap<>();
 
     @BeforeAll
-    static void copyTheExample() throws IOException {
-        copyTree(EXAMPLE.resolve("openapi"), copy.resolve("openapi"));
-        copyTree(EXAMPLE.resolve("mfa"), copy.resolve("mfa"));
+    static void copyTheExample() throws IOException, InterruptedException {
+        copyTree(EXAMPLE, copy);
         // The framework, through the composite build, from where the example is, not from the copy
         Path settings = copy.resolve("mfa/settings.gradle");
         Path framework = EXAMPLE.resolve("../../mfe-adapter").toRealPath();
         Files.writeString(settings, Files.readString(settings)
                 .replace("'../../../mfe-adapter'", "'" + framework.toString().replace('\\', '/') + "'"));
+        git("init", "--quiet", "--initial-branch=main");
+        git("add", "--all");
+        git("commit", "--quiet", "--message=The example as it is on main");
     }
 
     @AfterEach
@@ -62,6 +67,14 @@ class DriftTest {
         for (Map.Entry<Path, byte[]> original : originals.entrySet()) {
             Files.write(original.getKey(), original.getValue());
         }
+    }
+
+    @Test
+    @DisplayName("none, in the example as committed: its build passes")
+    void noDrift() {
+        BuildResult build = build().build();
+
+        assertThat(build.getOutput()).contains("BUILD SUCCESSFUL");
     }
 
     @Test
@@ -110,15 +123,16 @@ class DriftTest {
     }
 
     @Test
-    @DisplayName("a contract changed without a new version: the Subscriber")
+    @DisplayName("a contract changed without a new version: the Publisher's version guard")
     void contractChangedWithoutNewVersion() throws IOException {
         change(CONTRACT, contract -> contract.replace(
                 "summary: Add a new person to the family tree",
                 "summary: Add a person to the family tree"));
 
         assertThat(failingBuild().getOutput())
-                .contains("1.0.0 was published to the file channel again, with different content")
-                .contains("openapi.yaml differs");
+                .contains("Execution failed for task ':publishApiContract'")
+                .contains("mfa-api changed since the merge-base with main")
+                .contains("but its version is still 1.0.0");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -136,27 +150,50 @@ class DriftTest {
         return Files.readString(copy.resolve("mfa/build/reports").resolve(path));
     }
 
-    // The build as CI runs it, without this suite itself
     private static BuildResult failingBuild() {
+        return build().buildAndFail();
+    }
+
+    // The build as CI runs it, without this suite itself
+    private static GradleRunner build() {
         return GradleRunner.create()
                 .withProjectDir(copy.resolve("mfa").toFile())
                 .withArguments("check", "-x", "driftTest", "--continue", "--stacktrace")
-                .forwardOutput()
-                .buildAndFail();
+                .forwardOutput();
+    }
+
+    // Without the user's own git configuration: no identity, signing or hooks needed
+    private static void git(String... arguments) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>(List.of("git",
+                "-c", "user.name=Drift Test", "-c", "user.email=drift-test@example.invalid",
+                "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + copy.resolve(".no-hooks")));
+        command.addAll(List.of(arguments));
+        Process git = new ProcessBuilder(command).directory(copy.toFile()).inheritIO().start();
+        assertThat(git.waitFor()).as("git %s", String.join(" ", arguments)).isZero();
     }
 
     private static void copyTree(Path from, Path to) throws IOException {
         try (Stream<Path> paths = Files.walk(from)) {
             paths.filter(path -> from.relativize(path).toString().isEmpty()
-                            || !BUILD_OUTPUT.contains(from.relativize(path).getName(0).toString()))
+                            || !notCopied(from.relativize(path)))
                     .forEach(path -> {
                         try {
-                            Files.copy(path, to.resolve(from.relativize(path).toString()),
-                                    StandardCopyOption.COPY_ATTRIBUTES);
+                            Path target = to.resolve(from.relativize(path).toString());
+                            if (!Files.isDirectory(target)) {
+                                Files.copy(path, target, StandardCopyOption.COPY_ATTRIBUTES);
+                            }
                         } catch (IOException e) {
                             throw new UncheckedIOException(e);
                         }
                     });
         }
+    }
+
+    // The MFE at the top, and a build's output at the top or in mfa/
+    private static boolean notCopied(Path relative) {
+        String first = relative.getName(0).toString();
+        return NOT_COPIED.contains(first)
+                || (first.equals("mfa") && relative.getNameCount() > 1
+                    && NOT_COPIED.contains(relative.getName(1).toString()));
     }
 }
