@@ -4,3 +4,4 @@ com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.SessionAutoCo
 com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.TokenExchangeAutoConfiguration
 com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.TokenRelayAutoConfiguration
 com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.GatewayTrustAutoConfiguration
+com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.CircuitBreakerAutoConfiguration

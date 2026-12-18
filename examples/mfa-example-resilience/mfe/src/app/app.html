@@ -1,0 +1,13 @@
+<header class="shell-header">
+  <h1>{{ title() }}</h1>
+  <p class="subtitle">Angular micro-frontend — no auth, plain HTTP; reads keep working while the microservice is down.</p>
+  <nav class="shell-nav">
+    <a routerLink="/persons" routerLinkActive="active">Persons</a>
+    <a routerLink="/relationships" routerLinkActive="active">Relationships</a>
+    <a routerLink="/system" routerLinkActive="active">System</a>
+  </nav>
+</header>
+
+<main class="container">
+  <router-outlet />
+</main>

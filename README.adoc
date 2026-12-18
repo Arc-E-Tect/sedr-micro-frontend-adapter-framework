@@ -18,7 +18,7 @@ The Family Ties microservice (MS), a Spring Boot application for managing family
 The reference micro-frontend (MFE), an Angular client for Family Ties through the reference MFA.
 
 `examples/`::
-Four examples that each derive an MFA from the framework: `vanilla-mfa`, `mfa-example-payload-shaping`, `mfa-example-route-mapping` and `mfa-example-security`.
+Five examples that each derive an MFA from the framework: `vanilla-mfa`, `mfa-example-payload-shaping`, `mfa-example-route-mapping`, `mfa-example-security` and `mfa-example-resilience`.
 Each example holds its own MFA and MFE.
 Its MFA includes `mfe-adapter/` as a Gradle composite build, and its Docker Compose stack builds the MS from `family-ties/`.
 

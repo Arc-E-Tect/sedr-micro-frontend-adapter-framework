@@ -1,0 +1,38 @@
+# Resilience profile – the vanilla configuration, with a circuit breaker around the microservice.
+# No auth, no SSL, no token exchange.
+
+server:
+  port: 8080
+  ssl:
+    enabled: false
+
+spring:
+  http:
+    serviceclient:
+      microservice:
+        connect-timeout: 2s
+        read-timeout: 5s
+
+mfe-adapter:
+  microservice:
+    base-url: http://localhost:8081
+    context-path: ""
+    circuit-breaker:
+      enabled: true
+
+  security:
+    mtls:
+      enabled: false
+
+# The circuit breaker named microservice: open when at least half of the last ten calls failed,
+# counted from the fifth call; after ten seconds, two trial calls decide whether it closes again
+resilience4j:
+  circuitbreaker:
+    instances:
+      microservice:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2

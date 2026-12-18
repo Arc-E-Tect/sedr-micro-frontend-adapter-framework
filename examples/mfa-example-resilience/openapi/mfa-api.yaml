@@ -1,0 +1,340 @@
+openapi: 3.1.0
+
+info:
+  title: Family Ties MFA (Micro-Frontend Adapter) API
+  version: 1.0.0
+  description: |
+    REST API exposed by the Micro-Frontend Adapter (MFA) to the Angular MFE.
+    The MFA forwards all requests transparently to the Family Ties microservice.
+    No authentication, session management, or header transformation is performed
+    in this configuration.
+  contact:
+    name: Arc-E-Tect
+    url: https://arc-e-tect.com
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+tags:
+  - name: persons
+    description: Manage persons in the family tree (proxied to MS)
+  - name: relationships
+    description: Manage relationships between persons (proxied to MS)
+
+paths:
+  /v1/familyties:
+    post:
+      tags: [persons]
+      operationId: addPerson
+      summary: Add a new person to the family tree
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/shared/PersonRequest.yaml'
+      responses:
+        '201':
+          description: Person created successfully
+          headers:
+            Location:
+              schema:
+                type: string
+              description: URL of the created person resource
+          content:
+            application/json:
+              schema:
+                $ref: './components/shared/PersonResponse.yaml'
+        '400':
+          description: Invalid request payload (the microservice's answer, forwarded)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '409':
+          description: Person already exists (the microservice's answer, forwarded)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The microservice cannot be reached, or the circuit breaker around it is open, and for a read the MFA has no cached answer (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
+  /v1/familyties/lastnames/{lastName}:
+    get:
+      tags: [persons]
+      operationId: findByLastName
+      summary: Find persons by last name
+      parameters:
+        - name: lastName
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-zA-Z0-9\\s'-]+$"
+          example: Smith
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: List of persons with the given last name; while the microservice is unavailable, the MFA's cached answer, when it has one
+          headers:
+            Cache-Status:
+              $ref: '#/components/headers/CacheStatus'
+            Age:
+              $ref: '#/components/headers/Age'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './components/shared/PersonResponse.yaml'
+        '404':
+          description: No persons found (the microservice's answer, forwarded)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The microservice cannot be reached, or the circuit breaker around it is open, and for a read the MFA has no cached answer (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
+    delete:
+      tags: [persons]
+      operationId: deletePerson
+      summary: Delete a person by first name and last name
+      parameters:
+        - name: lastName
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-zA-Z0-9\\s'-]+$"
+          example: Smith
+        - name: firstname
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-zA-Z0-9\\s'-]+$"
+          example: John
+      responses:
+        '204':
+          description: Person deleted successfully
+        '404':
+          description: Person not found (the microservice's answer, forwarded)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The microservice cannot be reached, or the circuit breaker around it is open, and for a read the MFA has no cached answer (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
+  /v1/familyties/relationships:
+    post:
+      tags: [relationships]
+      operationId: addRelationship
+      summary: Add a relationship between two persons
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components/shared/RelationshipRequest.yaml'
+      responses:
+        '201':
+          description: Relationship created successfully
+          content:
+            application/json:
+              schema:
+                $ref: './components/shared/RelationshipResponse.yaml'
+        '400':
+          description: Invalid request payload (the microservice's answer, forwarded)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '404':
+          description: One or more persons not found (the microservice's answer, forwarded)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '409':
+          description: Relationship already exists (the microservice's answer, forwarded)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The microservice cannot be reached, or the circuit breaker around it is open, and for a read the MFA has no cached answer (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
+  /v1/familyties/relationships/{type}/lastnames/{lastName}:
+    get:
+      tags: [relationships]
+      operationId: findRelations
+      summary: Find all persons related to a last name by relationship type
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z]+$"
+          example: parent
+        - name: lastName
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-zA-Z0-9\\s'-]+$"
+          example: Smith
+      responses:
+        '200':
+          description: List of related persons; while the microservice is unavailable, the MFA's cached answer, when it has one
+          headers:
+            Cache-Status:
+              $ref: '#/components/headers/CacheStatus'
+            Age:
+              $ref: '#/components/headers/Age'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './components/shared/PersonResponse.yaml'
+        '404':
+          description: No relations found (the microservice's answer, forwarded)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '503':
+          description: The microservice cannot be reached, or the circuit breaker around it is open, and for a read the MFA has no cached answer (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+        '504':
+          description: The microservice did not respond in time (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
+  /actuator/health:
+    get:
+      tags: [system]
+      operationId: health
+      summary: Health check endpoint
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: UP
+
+components:
+  headers:
+    CacheStatus:
+      description: |
+        Present only on an answer from the MFA's cache (RFC 9211).
+        The detail says why the MFA answers from its cache: unreachable, timeout, failed-answer or circuit-open.
+      schema:
+        type: string
+        example: 'MFA; hit; detail=circuit-open'
+    Age:
+      description: |
+        Present only on an answer from the MFA's cache: how many seconds ago the MFA got it from the microservice (RFC 9111).
+      schema:
+        type: integer
+        minimum: 0
+        example: 42

@@ -109,9 +109,12 @@ mfe-adapter/
 │   │   │       ├── inbound/
 │   │   │       │   └── web/          # Controllers, filter, DTOs
 │   │   │       └── outbound/
-│   │   │           └── http/         # WebClient adapters
-│   │   └── resources/META-INF/spring/
-│   │       └── org.springframework.boot.autoconfigure.AutoConfiguration.imports
+│   │   │           ├── http/         # WebClient adapters
+│   │   │           └── resilience/   # Circuit breaker around the microservice
+│   │   └── resources/META-INF/
+│   │       ├── spring.factories      # Defaults of the circuit breaker
+│   │       └── spring/
+│   │           └── org.springframework.boot.autoconfigure.AutoConfiguration.imports
 │   └── test/
 │       └── java/com/arc_e_tect/book/sedr/mfeadapter/
 │           ├── application/service/  # Unit tests for services
@@ -1068,6 +1071,9 @@ Every default steps aside for a bean the MFA defines itself:
 
 |Security filter chain (`SecurityConfiguration`)
 |type `SecurityFilterChain`
+
+|Fallback of the circuit breaker (`DefaultFallbackStrategy`)
+|type `FallbackStrategy`; see <<_a_fallback_of_your_own>>
 |===
 
 The defaults of the security capabilities are listed in <<_security_capabilities>>.
@@ -1276,6 +1282,7 @@ The problem holds no internal details; the exception is logged.
 |`503`
 |`The microservice is unavailable`, or the same for the authorization service or the OIDC provider
 |A service behind the MFA cannot be reached at all: the connection is refused, the host is unknown, or the connection closes before an answer.
+Also the answer of the circuit breaker around the microservice while its circuit is open; see <<_circuit_breaker>>.
 
 |`504`
 |`The microservice did not respond in time`, or the same for the authorization service or the OIDC provider
@@ -1319,6 +1326,99 @@ They are rare, because the MFA keeps what it gets.
 
 A `WebClient` bean of the MFA's own, which replaces one of the framework's, brings its own timeouts; see <<_replacing_other_defaults>>.
 So do beans for the login's code exchange, `OAuth2AccessTokenResponseClient<OAuth2AuthorizationCodeGrantRequest>`, and for the user, `OAuth2UserService<OidcUserRequest, OidcUser>`.
+
+[[_circuit_breaker]]
+== Circuit Breaker
+
+A circuit breaker around the microservice call stops calling a microservice that keeps failing, so that the MFA answers at once instead of waiting for every request to fail.
+It is off by default.
+
+The framework uses Spring Cloud Circuit Breaker, so the MFA chooses the implementation.
+With Resilience4j, the MFA adds its starter:
+
+[source,groovy]
+----
+dependencies {
+    implementation platform('org.springframework.cloud:spring-cloud-dependencies:2026.0.1')
+    implementation 'org.springframework.cloud:spring-cloud-starter-circuitbreaker-resilience4j'
+}
+----
+
+and switches the circuit breaker on, with the settings of the breaker named `microservice`:
+
+[source,yaml]
+----
+mfe-adapter:
+  microservice:
+    circuit-breaker:
+      enabled: true
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      microservice:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10        # the last ten calls
+        minimum-number-of-calls: 5     # counted from the fifth call
+        failure-rate-threshold: 50     # open when half of them failed
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+----
+
+With the switch on and no implementation, the MFA doesn't start.
+
+These count as failures of the microservice:
+
+* it can't be reached, or doesn't respond in time (see <<_timeouts>>);
+* it answers `502`, `503` or `504`: it, or something behind it, is overloaded or down.
+
+Other answers, `500` included, and errors inside the MFA don't count, because they can come from one bad request.
+While the circuit is closed, a failure gets the answer it gets without a circuit breaker: `503`, `504`, or the microservice's own answer.
+While it is open, the MFA doesn't call the microservice, and answers `503` with `The microservice is unavailable`.
+
+The breaker guards the `MicroserviceClientPort`, also one of the MFA's own.
+
+Resilience4j's implementation cuts every call off after one second by default.
+The framework switches that off for the breaker named `microservice`, so that the timeouts of <<_timeouts>> are the only ones; `spring.cloud.circuitbreaker.resilience4j.disable-time-limiter-map.microservice=false` switches it back on.
+
+[[_a_fallback_of_your_own]]
+=== A Fallback of Your Own
+
+Every counted failure, and every call that an open circuit stops, goes to the `FallbackStrategy`.
+It gets the request for the microservice and a `MicroserviceFailure`, and returns the answer for the MFE, or throws the failure to answer with a problem detail:
+
+[cols="1,2"]
+|===
+|`MicroserviceFailure` |When
+
+|`CircuitOpen`
+|The circuit breaker didn't call the microservice: the circuit is open, or the implementation refused the call for another reason, such as a full bulkhead.
+
+|`Unavailable`
+|The microservice can't be reached, or doesn't respond in time: then `cause()` is an `UpstreamTimeoutException`.
+
+|`FailedAnswer`
+|The microservice answered `502`, `503` or `504`; `response()` is that answer.
+|===
+
+A bean of type `FallbackStrategy` replaces the framework's `DefaultFallbackStrategy`, and can hand it the failures it doesn't handle itself:
+
+[source,java]
+----
+@Component
+public class CachedReads implements FallbackStrategy {
+
+    private final FallbackStrategy framework = new DefaultFallbackStrategy();
+
+    @Override
+    public ProxiedResponse fallback(ProxiedRequest request, MicroserviceFailure failure) {
+        return cachedAnswer(request).orElseGet(() -> framework.fallback(request, failure));
+    }
+}
+----
+
+An answer that the MFA keeps for later must not reach another user: an MFA with users keeps such answers per user.
+The example `mfa-example-resilience` answers reads from a cache while the microservice is down, and says so with `Cache-Status` (RFC 9211) and `Age` (RFC 9111).
 
 == Configuration Reference
 
@@ -1383,6 +1483,12 @@ The following table lists every supported property.
 | `mfe-adapter.microservice.context-path`
 | `/api`
 | Context path prefix used by `PrefixStrippingRoutingStrategy`.
+
+| `mfe-adapter.microservice.circuit-breaker.enabled`
+| `false`
+| Whether a circuit breaker guards the microservice call; requires an implementation of Spring Cloud Circuit Breaker.
+  Its settings are those of the implementation, for the breaker named `microservice`.
+  See <<_circuit_breaker>>.
 
 | `spring.http.clients.connect-timeout`, `spring.http.serviceclient.<service>.connect-timeout`
 | `2s`

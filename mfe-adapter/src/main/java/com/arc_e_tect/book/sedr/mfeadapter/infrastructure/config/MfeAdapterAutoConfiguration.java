@@ -18,6 +18,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.UserSessio
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ValidUserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionExtractionStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.MicroserviceRestClientAdapter;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.resilience.MicroserviceCircuitBreaker;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -77,12 +78,14 @@ public class MfeAdapterAutoConfiguration {
             MicroserviceClientPort microserviceClient,
             ObjectProvider<RequestValidator> requestValidators,
             ObjectProvider<RequestTransformer> requestTransformers,
-            ObjectProvider<ResponseTransformer> responseTransformers) {
+            ObjectProvider<ResponseTransformer> responseTransformers,
+            ObjectProvider<MicroserviceCircuitBreaker> circuitBreaker) {
+        MicroserviceCircuitBreaker breaker = circuitBreaker.getIfAvailable();
         return new MfeAdapterRequestApplicationService(
                 relaysUserToken(mfeAdapterProperties.getSecurity().getTokenRelay())
                         ? userToken -> userToken
                         : innerToken(innerTokenService.getIfAvailable(), sessionInnerToken.getIfAvailable()),
-                microserviceClient,
+                breaker == null ? microserviceClient : breaker.around(microserviceClient),
                 requestValidators.orderedStream().toList(),
                 requestTransformers.orderedStream().toList(),
                 responseTransformers.orderedStream().toList());

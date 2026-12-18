@@ -1,0 +1,67 @@
+spring:
+  application:
+    name: mfe-adapter
+
+  # ── Session store: Spring Session JDBC on H2 ──────────────────────────────
+  datasource:
+    url: jdbc:h2:mem:mfe-adapter-db;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  h2:
+    console:
+      enabled: false   # Enable only in the local profile (application-local.yml)
+
+# ── Server / SSL ─────────────────────────────────────────────────────────────
+server:
+  port: 8443
+  ssl:
+    enabled: true
+    client-auth: none
+    key-store: classpath:ssl/keystore.p12
+    key-store-type: PKCS12
+    key-store-password: ${MFE_ADAPTER_KEYSTORE_PASSWORD:placeholder}
+    trust-store: classpath:ssl/truststore.p12
+    trust-store-type: PKCS12
+    trust-store-password: ${MFE_ADAPTER_TRUSTSTORE_PASSWORD:placeholder}
+
+# ── Actuator ─────────────────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+
+# ── MFA Properties ──────────────────────────────────────────────────────────
+mfe-adapter:
+  api-gateway:
+    validated-header: X-API-Key-Validated
+    validated-value: "true"
+
+  microservice:
+    base-url: ${MFE_ADAPTER_MS_BASE_URL:http://localhost:8081}
+    context-path: /api
+
+  security:
+    mtls:
+      enabled: true
+
+  mtls:
+    key-store: classpath:ssl/keystore.p12
+    key-store-password: ${MFE_ADAPTER_KEYSTORE_PASSWORD}
+    key-store-type: PKCS12
+    trust-store: classpath:ssl/truststore.p12
+    trust-store-password: ${MFE_ADAPTER_TRUSTSTORE_PASSWORD}
+    trust-store-type: PKCS12
+
+
+# ── Logging ──────────────────────────────────────────────────────────────────
+logging:
+  level:
+    com.arc_e_tect.book.sedr.mfeadapter: INFO
+    org.springframework.security: WARN
+    org.springframework.web: WARN

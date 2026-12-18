@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:mfe-adapter-testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+server:
+  port: 0   # Random port for tests
+  ssl:
+    enabled: false
+
+mfe-adapter:
+  api-gateway:
+    validated-header: X-API-Key-Validated
+    validated-value: "true"
+
+  microservice:
+    base-url: http://localhost:8082
+    context-path: /api
+
+  security:
+    mtls:
+      enabled: false
