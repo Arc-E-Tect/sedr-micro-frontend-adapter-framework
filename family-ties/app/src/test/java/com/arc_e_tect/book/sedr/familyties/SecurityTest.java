@@ -58,10 +58,14 @@ class SecurityTest {
     private static final String ROLE_MISSING = "The user's roles don't allow this request";
 
     private static final StubAuthorizationService authorizationService = new StubAuthorizationService();
+    private static final TestCertificates certificates = TestCertificates.create();
+    private static final StubAuthorizationService mutualTlsAuthorizationService =
+            StubAuthorizationService.overMutualTls(certificates);
 
     @AfterAll
     static void stopAuthorizationService() {
         authorizationService.stop();
+        mutualTlsAuthorizationService.stop();
     }
 
     @LocalServerPort
@@ -193,6 +197,56 @@ class SecurityTest {
             expectProblem(request(HttpMethod.GET, "/v3/api-docs", null, null), 401, INVALID_TOKEN, "/v3/api-docs");
             expectProblem(request(HttpMethod.GET, "/nothing", null, authorizationService.token()),
                     403, ROLE_MISSING, "/nothing");
+        }
+    }
+
+    @Nested
+    @TestPropertySource(properties = {"familyties.security.enabled=true", "spring.http.clients.ssl.bundle=family-ties"})
+    @DisplayName("when it is on and the Authorization Service requires mutual TLS")
+    class OverMutualTls {
+
+        @DynamicPropertySource
+        static void authorizationService(DynamicPropertyRegistry registry) {
+            mutualTlsAuthorizationService.register(registry);
+            bundle(registry, "family-ties", "client");
+        }
+
+        @BeforeEach
+        void setUp() {
+            mutualTlsAuthorizationService.publishesItsKey();
+        }
+
+        @Test
+        @DisplayName("the microservice fetches the keys with the client certificate of spring.http.clients.ssl.bundle")
+        void withClientCertificate() {
+            request(HttpMethod.GET, SMITHS, null, mutualTlsAuthorizationService.token("READER")).expectStatus().isOk()
+                    .expectBody().jsonPath("$[0].firstName").isEqualTo("Jane");
+        }
+
+        @Nested
+        @DisplayName("without a client certificate")
+        class WithoutClientCertificate {
+
+            @DynamicPropertySource
+            static void noCertificate(DynamicPropertyRegistry registry) {
+                registry.add("spring.http.clients.ssl.bundle", () -> "no-certificate");
+                bundle(registry, "no-certificate", null);
+            }
+
+            @Test
+            @DisplayName("the microservice gets no keys, and a request gets 503")
+            void withoutClientCertificate() {
+                expectProblem(request(HttpMethod.GET, SMITHS, null, mutualTlsAuthorizationService.token("READER")),
+                        503, "The inner token can't be checked now", SMITHS);
+            }
+        }
+    }
+
+    // A bundle that trusts the Authorization Service, with this key store or without one
+    private static void bundle(DynamicPropertyRegistry registry, String name, String keyStore) {
+        for (String property : certificates.bundle(name, keyStore, "trusts-server")) {
+            String[] setting = property.split("=", 2);
+            registry.add(setting[0], () -> setting[1]);
         }
     }
 

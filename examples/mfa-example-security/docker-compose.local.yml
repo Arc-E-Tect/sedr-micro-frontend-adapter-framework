@@ -1,0 +1,16 @@
+# The local run of the README ("Running Locally"), next to docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up keycloak wiremock-authz
+#
+# The microservice and the MFA run on the host, without certificates and with mutual TLS off,
+# so WireMock, the Authorization Service, answers on plain HTTP at localhost:8083 here.
+# Not secure: docker-compose.yml alone shows the whole chain, with mutual TLS.
+
+services:
+  wiremock-authz:
+    entrypoint: !reset null
+    command: ["--port=8080"]
+    ports: !override
+      - "8083:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/__admin/health"]

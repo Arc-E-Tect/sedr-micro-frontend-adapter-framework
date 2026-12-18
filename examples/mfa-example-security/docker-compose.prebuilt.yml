@@ -29,13 +29,29 @@ services:
       SERVER_PORT: "8081"
       # Only a user with the right role in the inner token gets an answer; off without this switch
       FAMILYTIES_SECURITY_ENABLED: "true"
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://wiremock-authz:8080/authz/oauth2/jwks
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://wiremock-authz:8080/authz
+      # The keys come over mutual TLS, with the client certificate of the bundle below
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: https://wiremock-authz:8443/authz/oauth2/jwks
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: https://wiremock-authz:8443/authz
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES: family-ties
+      # Mutual TLS, with Spring Boot's own properties: the microservice's certificate and the
+      # example's CA, for the server and for its calls; only a client with a certificate from the CA
+      # gets a connection
+      SPRING_SSL_BUNDLE_PEM_MS_KEYSTORE_CERTIFICATE: file:/certs/tls.crt
+      SPRING_SSL_BUNDLE_PEM_MS_KEYSTORE_PRIVATEKEY: file:/certs/tls.key
+      SPRING_SSL_BUNDLE_PEM_MS_TRUSTSTORE_CERTIFICATE: file:/certs/ca.crt
+      SERVER_SSL_BUNDLE: ms
+      SERVER_SSL_CLIENTAUTH: need
+      SPRING_HTTP_CLIENTS_SSL_BUNDLE: ms
+    volumes:
+      - ms-certs:/certs:ro
+    depends_on:
+      certs:
+        condition: service_completed_successfully
     ports:
       - "8081:8081"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      # The microservice answers nobody without a client certificate, so the check presents its own
+      test: ["CMD", "curl", "-f", "--cacert", "/certs/ca.crt", "--cert", "/certs/tls.crt", "--key", "/certs/tls.key", "https://localhost:8081/actuator/health"]
       interval: 30s
       timeout: 5s
       start_period: 45s
@@ -80,26 +96,40 @@ services:
   # ── WireMock Authorization Service (token exchange, RFC 8693) ────────────────
   wiremock-authz:
     image: wiremock/wiremock:4.0.0-beta.44-1
-    command:
-      - "--port=8080"
+    # Only HTTPS, and only for a client with a certificate from the example's CA: the MFA, the
+    # microservice, and the container itself for its health check. WireMock takes the stores'
+    # password only on its command line; it is new with every set of certificates.
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >-
+        password=$$(cat /certs/store-password) &&
+        exec /docker-entrypoint.sh --disable-http --https-port 8443
+        --https-keystore /certs/keystore.p12 --keystore-type PKCS12
+        --keystore-password "$$password" --key-manager-password "$$password"
+        --https-require-client-cert
+        --https-truststore /certs/truststore.p12 --truststore-type PKCS12 --truststore-password "$$password"
     volumes:
       - authz-mappings:/home/wiremock/mappings:ro
+      - authz-certs:/certs:ro
     environment:
       # WireMock doesn't read it; with another secret Compose then restarts it with the new mappings
       SECURITY_MFA_AUTHZ_CLIENT_SECRET: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:?set SECURITY_MFA_AUTHZ_CLIENT_SECRET to a client secret of your own}
     depends_on:
       authz-token:
         condition: service_completed_successfully
+      certs:
+        condition: service_completed_successfully
     ports:
-      - "8083:8080"
+      - "8083:8443"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/__admin/health"]
+      test: ["CMD", "curl", "-f", "--cacert", "/certs/ca.crt", "--cert", "/certs/tls.crt", "--key", "/certs/tls.key", "https://localhost:8443/__admin/health"]
       interval: 15s
       timeout: 5s
       start_period: 20s
       retries: 3
 
-  # ── Certificates for mutual TLS between the gateway and the MFA ──────────────
+  # ── Certificates for mutual TLS: gateway → MFA → microservice and Authorization Service ───
   certs:
     image: alpine/openssl:3.5.10
     entrypoint: ["/bin/sh", "/create-certs.sh"]
@@ -107,6 +137,8 @@ services:
       - ./certs/create-certs.sh:/create-certs.sh:ro
       - gateway-certs:/certs/gateway
       - mfa-certs:/certs/mfa
+      - ms-certs:/certs/ms
+      - authz-certs:/certs/authz
 
   # ── Micro-Frontend Adapter (security-mfa proxy) ──────────────────────────────
   mfa:
@@ -116,7 +148,12 @@ services:
     image: security-mfa/mfa:latest
     environment:
       SPRING_PROFILES_ACTIVE: security-mfa,mtls
-      MFE_ADAPTER_MICROSERVICE_BASE_URL: http://ms:8081
+      MFE_ADAPTER_MICROSERVICE_BASE_URL: https://ms:8081
+      # The MFA's certificate: for the gateway's connection, and its client certificate for the
+      # microservice and the Authorization Service
+      MFE_ADAPTER_TLS_CERTIFICATE: file:/certs/tls.crt
+      MFE_ADAPTER_TLS_PRIVATE_KEY: file:/certs/tls.key
+      MFE_ADAPTER_TLS_CA: file:/certs/ca.crt
       SECURITY_MFA_CLIENT_SECRET: ${SECURITY_MFA_CLIENT_SECRET:?set SECURITY_MFA_CLIENT_SECRET to a client secret of your own}
       SECURITY_MFA_AUTHZ_CLIENT_SECRET: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:?set SECURITY_MFA_AUTHZ_CLIENT_SECRET to a client secret of your own}
     volumes:
@@ -195,4 +232,6 @@ services:
 volumes:
   gateway-certs:
   mfa-certs:
+  ms-certs:
+  authz-certs:
   authz-mappings:

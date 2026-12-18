@@ -27,7 +27,8 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMoc
 
 /**
  * An Authorization Service for tests: it signs inner tokens (RFC 9068), and WireMock
- * publishes the key that checks them.
+ * publishes the key that checks them, over HTTP or, with {@link #overMutualTls}, only to a client
+ * with a certificate that it trusts.
  */
 final class StubAuthorizationService {
 
@@ -36,8 +37,30 @@ final class StubAuthorizationService {
 
     private static final String KEYS = "/keys";
 
-    private final WireMockServer server = new WireMockServer(wireMockConfig().dynamicPort());
+    private final WireMockServer server;
+    private final boolean https;
     private RSAKey signingKey = newKey();
+
+    StubAuthorizationService() {
+        this(new WireMockServer(wireMockConfig().dynamicPort()), false);
+    }
+
+    private StubAuthorizationService(WireMockServer server, boolean https) {
+        this.server = server;
+        this.https = https;
+    }
+
+    /** Over HTTPS only, with the certificate for localhost, to a client with the client certificate. */
+    static StubAuthorizationService overMutualTls(TestCertificates certificates) {
+        return new StubAuthorizationService(new WireMockServer(wireMockConfig()
+                .httpDisabled(true)
+                .dynamicHttpsPort()
+                .keystoreType("PKCS12").keystorePath(certificates.path("server"))
+                .keystorePassword(certificates.password()).keyManagerPassword(certificates.password())
+                .needClientAuth(true)
+                .trustStoreType("PKCS12").trustStorePath(certificates.path("trusts-client"))
+                .trustStorePassword(certificates.password())), true);
+    }
 
     /** Starts the service, when it isn't running, and points the microservice to it. */
     void register(DynamicPropertyRegistry registry) {
@@ -45,9 +68,13 @@ final class StubAuthorizationService {
             server.start();
         }
         publishesItsKey();
-        registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> server.baseUrl() + KEYS);
+        registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> baseUrl() + KEYS);
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> ISSUER);
         registry.add("spring.security.oauth2.resourceserver.jwt.audiences", () -> AUDIENCE);
+    }
+
+    private String baseUrl() {
+        return https ? "https://localhost:" + server.httpsPort() : server.baseUrl();
     }
 
     void stop() {
