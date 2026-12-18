@@ -1,2 +1,3 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.CircuitBreakerDefaults
+com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.CircuitBreakerDefaults,\
+com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.CatchAllProxyDefaults

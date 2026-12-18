@@ -140,7 +140,7 @@ public class MfeAdapterAutoConfiguration {
      * operations, and forward with the {@link MfeAdapterProxy}.
      */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnBooleanProperty(name = "mfe-adapter.catch-all-proxy.enabled", matchIfMissing = true)
+    @ConditionalOnBooleanProperty(name = CatchAllProxyDefaults.SWITCH, matchIfMissing = true)
     static class CatchAllProxyConfiguration {
 
         /**
