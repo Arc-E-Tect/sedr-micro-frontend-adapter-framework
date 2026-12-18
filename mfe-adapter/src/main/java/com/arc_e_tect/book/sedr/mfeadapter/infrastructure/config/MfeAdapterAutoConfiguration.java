@@ -13,6 +13,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ExposedOperations;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterExceptionHandler;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionInnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.UserSession;
@@ -23,12 +24,14 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.resilience.Mi
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.http.client.autoconfigure.service.HttpServiceClientProperties;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -118,28 +121,45 @@ public class MfeAdapterAutoConfiguration {
                 Optional.ofNullable(tokenRelay.getIfAvailable()));
     }
 
-    /**
-     * The operations the MFA forwards, from {@code mfe-adapter.exposed-operations}; checked at
-     * startup.
-     */
+    /** Forwards a request to the microservice: for the catch-all controller, and for an MFA's own. */
     @Bean
     @ConditionalOnMissingBean
-    public ExposedOperations exposedOperations(MfeAdapterProperties mfeAdapterProperties) {
-        return ExposedOperations.of(mfeAdapterProperties.getExposedOperations(),
-                mfeAdapterProperties.getSecurity().getGatewayTrust().isEnabled());
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    public MfeAdapterProxyController mfeAdapterProxyController(
+    public MfeAdapterProxy mfeAdapterProxy(
             HandleRequestUseCase handleRequestUseCase,
             ObjectProvider<VersionExtractionStrategy> versionExtractionStrategy,
-            ObjectProvider<ValidUserToken> validUserToken,
-            ExposedOperations exposedOperations) {
+            ObjectProvider<ValidUserToken> validUserToken) {
         ValidUserToken token = validUserToken.getIfAvailable();
-        return new MfeAdapterProxyController(handleRequestUseCase,
+        return new MfeAdapterProxy(handleRequestUseCase,
                 Optional.ofNullable(versionExtractionStrategy.getIfAvailable()),
-                token != null ? token::of : UserSession::userToken, exposedOperations);
+                token != null ? token::of : UserSession::userToken);
+    }
+
+    /**
+     * The catch-all {@code /**} controller and the operations it exposes, unless
+     * {@code mfe-adapter.catch-all-proxy.enabled=false}: then the MFA's own controllers map its
+     * operations, and forward with the {@link MfeAdapterProxy}.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnBooleanProperty(name = "mfe-adapter.catch-all-proxy.enabled", matchIfMissing = true)
+    static class CatchAllProxyConfiguration {
+
+        /**
+         * The operations the MFA forwards, from {@code mfe-adapter.exposed-operations}; checked at
+         * startup.
+         */
+        @Bean
+        @ConditionalOnMissingBean
+        public ExposedOperations exposedOperations(MfeAdapterProperties mfeAdapterProperties) {
+            return ExposedOperations.of(mfeAdapterProperties.getExposedOperations(),
+                    mfeAdapterProperties.getSecurity().getGatewayTrust().isEnabled());
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        public MfeAdapterProxyController mfeAdapterProxyController(MfeAdapterProxy mfeAdapterProxy,
+                                                                   ExposedOperations exposedOperations) {
+            return new MfeAdapterProxyController(mfeAdapterProxy, exposedOperations);
+        }
     }
 
     /**

@@ -14,6 +14,8 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefresh
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.AuthenticationController;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ExposedOperations;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.GatewayTrustAutoConfiguration;
@@ -166,6 +168,8 @@ class MfeAdapterAutoConfigurationTest {
                 assertThat(context).getBean(MicroserviceClientPort.class)
                         .isInstanceOf(MicroserviceRestClientAdapter.class);
                 assertThat(context).hasSingleBean(MfeAdapterProxyController.class);
+                assertThat(context).hasSingleBean(MfeAdapterProxy.class);
+                assertThat(context).hasSingleBean(ExposedOperations.class);
                 assertThat(context).hasBean("microserviceWebClient");
             });
         }
@@ -581,6 +585,31 @@ class MfeAdapterAutoConfigurationTest {
                 assertThat(context).hasSingleBean(SecurityFilterChain.class);
                 assertThat(context).hasBean("ownSecurityFilterChain");
             });
+        }
+    }
+
+    @Nested
+    @DisplayName("with the catch-all proxy switched off")
+    class CatchAllProxyOff {
+
+        @Test
+        @DisplayName("provides the proxy for the MFA's own controllers, and no /** controller")
+        void providesOnlyTheProxy() {
+            contextRunner.withPropertyValues("mfe-adapter.catch-all-proxy.enabled=false").run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).hasSingleBean(MfeAdapterProxy.class);
+                assertThat(context).doesNotHaveBean(MfeAdapterProxyController.class);
+                assertThat(context).doesNotHaveBean(ExposedOperations.class);
+            });
+        }
+
+        @Test
+        @DisplayName("doesn't check the exposed operations, which only the /** controller uses")
+        void ignoresExposedOperations() {
+            contextRunner.withPropertyValues("mfe-adapter.catch-all-proxy.enabled=false",
+                            "mfe-adapter.exposed-operations.operations[0].methods=GET",
+                            "mfe-adapter.exposed-operations.operations[0].path=not-a-path")
+                    .run(context -> assertThat(context).hasNotFailed());
         }
     }
 

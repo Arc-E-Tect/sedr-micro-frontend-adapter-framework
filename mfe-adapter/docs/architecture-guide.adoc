@@ -207,6 +207,7 @@ It adapts the domain ports to concrete technologies.
 
 .Inbound adapters
 * Spring MVC controllers (`MfeAdapterProxyController`, and `AuthenticationController` for the logout) translate HTTP to domain use-case calls.
+* `MfeAdapterProxy` turns an MFE request into a call of the request pipeline and its answer into the response; the catch-all `MfeAdapterProxyController` uses it, and so can an MFA's own controllers, with the catch-all switched off (`mfe-adapter.catch-all-proxy.enabled=false`).
 * `ExposedOperations` holds the operations the proxy controller forwards, from `mfe-adapter.exposed-operations`, and answers `404` for any other request; see <<_exposed_operations>>.
 * `OidcLogin` adds the login to the security filter chain: Spring Security's OAuth 2.0 client at `/auth/login` and `/auth/callback`, the check of the page after the login, and the start of the user's session; see <<_login>>.
 * `SessionController` answers `GET /auth/session`, with which the MFE checks whether the user has a valid session.
@@ -295,6 +296,9 @@ Keeping the list, the OpenAPI description and the implementation in step belongs
 
 An operation may name API-key scopes, of which the request needs one; the scope is the one that gateway trust verified, so scopes require gateway trust.
 The MFA doesn't start with an invalid list.
+
+An MFA can also leave the catch-all out, and map its operations in controllers of its own that forward with the `MfeAdapterProxy`.
+What it serves is then in its code, so tools that scan controllers can compare it with the OpenAPI description in the build.
 
 [[_login]]
 === Login
