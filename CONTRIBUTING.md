@@ -44,8 +44,7 @@ Found a bug or security issue?
 5. **Push** to your fork and **create a Pull Request**
 
 6. **Ensure all checks pass**:
-   - ✅ Build and tests pass
-   - ✅ Security scan passes
+   - ✅ Build and tests pass, and the secret scan finds nothing (the **Build result** check)
    - ✅ Code review approved
    - ✅ Pre-commit hooks pass
 
@@ -134,6 +133,40 @@ Your PR will be merged once:
 1. ✅ The **Build result** check passes: every project builds and its tests pass, and gitleaks finds no secrets
 2. ✅ Code review approved
 3. ✅ Branch is up-to-date with `main`
+
+## Releases
+
+Each project has a release cycle and a semantic version of its own:
+
+| Project | Folder | Tag |
+|---------|--------|-----|
+| The MFA framework, with its reference app | `mfe-adapter/` | `mfe-adapter-v<version>` |
+| Family Ties | `family-ties/` | `family-ties-v<version>` |
+| Blue Needle | `blue-needle/` | `blue-needle-v<version>` |
+| Each example, with its MFA and MFE | `examples/<example>/` | `<example>-v<version>`, for example `vanilla-mfa-v<version>` |
+
+When a pull request that changes a project's folder is merged, the project's release workflow (`.github/workflows/<project>-release.yml`) runs:
+1. semantic-release works out the next version from the Conventional Commits that changed the project's folder since its last tag; commits that change only other folders do not count.
+2. The project is built and tested with that version.
+3. The release is tagged, the project's `CHANGELOG.md` gets its release notes, and a GitHub release is created.
+
+Nothing is published to a registry.
+In git, each Gradle build's `gradle.properties` says `version = 0.0.0`; the release workflow sets the released version before it builds, and the tag records it.
+
+The commit types decide the version:
+- `feat` and `improvement` release a minor version;
+- `fix`, `docs`, `refactor`, `perf`, `revert`, `scenario` and `maintenance` release a patch;
+- `test`, `build`, `ci`, `chore` and `style` release nothing;
+- a breaking change (`feat!:` or a `BREAKING CHANGE` footer) releases a major version, but only from 1.0.0 on.
+
+Every project starts at 0.0.1, from a seed tag `<project>-v0.0.0`.
+Until a project's 1.0.0 is released, no change counts as breaking, even one that breaks compatibility: it releases a minor version.
+Releasing 1.0.0 is a decision, never the side effect of a commit.
+
+Each project's `release.config.js` and `package.json` hold its release configuration and tooling; the scripts they share are in `release/`, with their tests (`node --test release/*.test.js`).
+The release workflows need the repository secret `SEMANTIC_RELEASE_TOKEN`, a token that may push to `main`, tag and create releases.
+
+A new project gets a `release.config.js`, a `package.json` with the release tooling, a release workflow, an entry in `release/release-setup.test.js` and in the table above, and a seed tag `<project>-v0.0.0` before its first change is merged.
 
 ## License
 

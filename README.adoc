@@ -25,7 +25,8 @@ Each example holds its own MFA and MFE.
 Its MFA includes `mfe-adapter/` as a Gradle composite build, and its Docker Compose stack builds the MS from `family-ties/`.
 
 `release/`::
-Scripts used by the release process.
+The scripts every project's release shares, with their tests.
+Each project is released on its own: see link:CONTRIBUTING.md#releases[CONTRIBUTING.md].
 
 == Continuous Integration
 

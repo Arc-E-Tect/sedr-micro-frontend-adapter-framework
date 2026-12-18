@@ -7,7 +7,6 @@ plugins {
 }
 
 group = 'com.arctect'
-version = '1.0.0-SNAPSHOT'
 
 java {
     toolchain {

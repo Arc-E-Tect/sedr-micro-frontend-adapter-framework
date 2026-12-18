@@ -1,0 +1,93 @@
+name: Blue Needle - Release
+# Releases blue-needle when a change to blue-needle/ reaches main: semantic-release works out the next version
+# from the commits that changed blue-needle/ since its last tag (blue-needle-v<version>), the project is built
+# and tested with that version, and the release is tagged, its CHANGELOG.md updated and a GitHub
+# release created. Nothing is published to a registry. See CONTRIBUTING.md#releases.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'blue-needle/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  Calculate-Version:
+    uses: ./.github/workflows/semantic-version-calculate.yml
+    with:
+      # A push to blue-needle/ can be a commit type that releases nothing (test, build, ci, chore), which
+      # is a normal no-op, not a failure: the jobs below check next_version_empty.
+      fail_on_empty_version: false
+      fail_on_existing_tag: false
+      project_dir: blue-needle
+      tag_format: 'blue-needle-v${version}'
+    secrets:
+      sem_rel_token_token: ${{ secrets.SEMANTIC_RELEASE_TOKEN }}
+
+  Build:
+    name: Build Blue Needle
+    needs: Calculate-Version
+    if: ${{ needs.Calculate-Version.outputs.next_version_empty == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.Calculate-Version.outputs.next_version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Build and test blue-needle
+        working-directory: blue-needle
+        run: |
+          npm ci --no-audit --no-fund
+          npm test -- --watch=false
+          npm run build
+
+  Release:
+    name: Release Blue Needle
+    needs: [Calculate-Version, Build]
+    if: ${{ needs.Calculate-Version.outputs.next_version_empty == 'false' }}
+    uses: ./.github/workflows/semantic-version-apply.yml
+    with:
+      project_dir: blue-needle
+    secrets:
+      sem_rel_token_token: ${{ secrets.SEMANTIC_RELEASE_TOKEN }}
+
+  Determine-Release-Type:
+    needs: [Calculate-Version]
+    if: ${{ needs.Calculate-Version.outputs.next_version_empty == 'false' }}
+    uses: ./.github/workflows/determine-release-type.yml
+
+  Workflow-Summary:
+    name: Workflow Summary
+    needs: [Calculate-Version, Build, Release, Determine-Release-Type]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Output release completion
+        env:
+          NOTHING_TO_RELEASE: ${{ needs.Calculate-Version.outputs.next_version_empty }}
+          VERSION: ${{ needs.Calculate-Version.outputs.next_version }}
+          RELEASE_TYPE: ${{ needs.Determine-Release-Type.outputs.release_type }}
+          RESULT: ${{ needs.Release.result }}
+        run: |
+          if [ "${NOTHING_TO_RELEASE}" = "true" ]; then
+            echo "::notice title=Nothing to release::No commit since the last release of blue-needle releases a new version."
+          else
+            echo "::notice title=Release ${RESULT}::Blue Needle ${VERSION} (${RELEASE_TYPE}) release: ${RESULT}"
+          fi

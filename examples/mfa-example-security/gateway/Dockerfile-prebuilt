@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r security-gateway && useradd -r -g security-gateway security-gateway
 
 # Copy the pre-built jar from the host build output
-COPY build/libs/security-gateway-*-SNAPSHOT.jar app.jar
+COPY build/libs/security-gateway-*.jar app.jar
 
 # Change ownership
 RUN chown -R security-gateway:security-gateway /app
