@@ -1,0 +1,31 @@
+# Findings of gitleaks in the history that are not secrets.
+# Each line is a fingerprint, <commit>:<file>:<rule>:<line>, so it applies to that commit only and can
+# never hide a secret committed later. The CI scan of main's whole history reads this file.
+# Add a fingerprint here only for a value that protects nothing; a real secret must be rotated instead.
+
+# Local and test placeholders in the framework's and the first example's profiles, from the initial commit.
+# Removed by #88, which moved the client secret to SECURITY_MFA_CLIENT_SECRET.
+6f4e664f82c1197ab72ba6a7fff551cac9e5f520:examples/vanilla-mfa/mfa/src/main/resources/application-local.yml:literal-credential-in-configuration:27
+6f4e664f82c1197ab72ba6a7fff551cac9e5f520:examples/vanilla-mfa/mfa/src/test/resources/application-test.yml:literal-credential-in-configuration:39
+6f4e664f82c1197ab72ba6a7fff551cac9e5f520:mfe-adapter/src/main/resources/application-local.yml:literal-credential-in-configuration:27
+6f4e664f82c1197ab72ba6a7fff551cac9e5f520:mfe-adapter/src/test/resources/application-test.yml:literal-credential-in-configuration:39
+
+# The same placeholders in the payload-shaping example's profiles. Removed by #88.
+e00d084062225677e06a87b394255c663558784e:examples/mfa-example-payload-shaping/mfa/src/main/resources/application-local.yml:literal-credential-in-configuration:27
+e00d084062225677e06a87b394255c663558784e:examples/mfa-example-payload-shaping/mfa/src/test/resources/application-test.yml:literal-credential-in-configuration:39
+
+# The same placeholders in the route-mapping example's profiles. Removed by #88.
+0a8b09712f3bbd63169771f819af12330ee59165:examples/mfa-example-route-mapping/mfa/src/main/resources/application-local.yml:literal-credential-in-configuration:27
+0a8b09712f3bbd63169771f819af12330ee59165:examples/mfa-example-route-mapping/mfa/src/test/resources/application-test.yml:literal-credential-in-configuration:39
+
+# The security example's first version: the client secret of its local Keycloak client, test placeholders,
+# and the tokens its WireMock stubs answer with (a JWT signed "stub-signature", and "inner-token-abc123").
+# Removed by #88 and #94.
+3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/docker-compose.prebuilt.yml:literal-credential-in-configuration:81
+3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/docker-compose.yml:literal-credential-in-configuration:87
+3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/mfa/src/main/resources/application-local.yml:literal-credential-in-configuration:27
+3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/mfa/src/main/resources/application-security-mfa.yml:literal-credential-in-configuration:68
+3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/mfa/src/test/resources/application-test.yml:literal-credential-in-configuration:39
+3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/wiremock/authz/mappings/token-swap.json:literal-credential-in-code:18
+3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/wiremock/idp/mappings/token-endpoint.json:jwt:19
+3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/wiremock/idp/mappings/token-endpoint.json:literal-credential-in-code:19

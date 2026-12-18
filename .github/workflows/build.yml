@@ -1,0 +1,320 @@
+name: Build
+# Builds and tests every project of the repository on every pull request and on main:
+# each Gradle build's check, each Angular app's tests and build, family-ties' stack tests,
+# Blue Needle's smoke tests, the repository's own scripts, and a gitleaks scan.
+# Every example includes the framework (includeBuild), so every project runs on every change.
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: 25
+  NODE_VERSION: 26
+
+jobs:
+  Gradle-Check:
+    name: Check ${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - mfe-adapter
+          - family-ties
+          - examples/vanilla-mfa/mfa
+          - examples/mfa-example-payload-shaping/mfa
+          - examples/mfa-example-route-mapping/mfa
+          - examples/mfa-example-security/mfa
+          - examples/mfa-example-security/gateway
+          - examples/mfa-example-resilience/mfa
+          - examples/mfa-example-contract-drift/mfa
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      # The contract-drift example's check runs the API-Only Publisher, an npm package.
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event_name != 'push' }}
+
+      - name: Check
+        working-directory: ${{ matrix.project }}
+        run: ./gradlew check
+
+      - name: Name the reports
+        if: failure()
+        id: reports
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: echo "name=reports-${PROJECT//\//-}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.reports.outputs.name }}
+          path: ${{ matrix.project }}/**/build/reports/
+          if-no-files-found: ignore
+
+  Angular-App:
+    name: Test and build ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - blue-needle
+          - examples/vanilla-mfa/mfe
+          - examples/mfa-example-payload-shaping/mfe
+          - examples/mfa-example-route-mapping/mfe
+          - examples/mfa-example-security/mfe
+          - examples/mfa-example-resilience/mfe
+          - examples/mfa-example-contract-drift/mfe
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Test
+        run: npm test -- --watch=false
+
+      - name: Build
+        run: npm run build
+
+  Family-Ties-Stack-Tests:
+    name: Stack tests family-ties
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: family-ties
+    env:
+      H2_USERNAME: sa
+      POSTGRES_DB: familyties
+      POSTGRES_USER: familyties
+      SERVER_PORT: 8443
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event_name != 'push' }}
+
+      # The secrets live only for this run: random, masked in the log, and in the environment only,
+      # as ZERO_CREDENTIALS_POLICY.md requires. No repository secret is needed.
+      - name: Generate the run's secrets
+        run: |
+          for name in SSL_KEYSTORE_PASSWORD POSTGRES_PASSWORD H2_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::${value}"
+            echo "${name}=${value}" >> "$GITHUB_ENV"
+          done
+
+      - name: Set up the test environment
+        run: ./setup-test-env.sh
+
+      - name: Contract tests
+        run: ./gradlew testContract
+
+      - name: System tests
+        run: ./gradlew testSystem
+
+      - name: System tests against the WireMock stubs
+        run: ./gradlew testSystemWiremock
+
+      - name: Contract tests against the WireMock stubs
+        run: ./gradlew testContractWiremock
+
+      - name: End-to-end tests
+        run: ./gradlew testE2E
+
+      - name: Upload the reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-family-ties-stack-tests
+          path: family-ties/**/build/reports/
+          if-no-files-found: ignore
+
+  Blue-Needle-Smoke-Tests:
+    name: Smoke tests blue-needle (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mode:
+          - stubs
+          - real
+    defaults:
+      run:
+        working-directory: blue-needle
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Real mode runs the reference MFA from source.
+      - name: Setup Java
+        if: matrix.mode == 'real'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle
+        if: matrix.mode == 'real'
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event_name != 'push' }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: blue-needle/package-lock.json
+
+      # Real mode starts family-ties' own Docker Compose stack, which needs this secret.
+      - name: Generate the run's secret
+        if: matrix.mode == 'real'
+        run: |
+          value="$(openssl rand -hex 24)"
+          echo "::add-mask::${value}"
+          echo "SSL_KEYSTORE_PASSWORD=${value}" >> "$GITHUB_ENV"
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Smoke tests
+        env:
+          SMOKE_MODE: ${{ matrix.mode }}
+        run: npm run smoke:test
+
+  Repository-Scripts:
+    name: Test the repository's scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # The pre-commit hook's tests commit through the hook, which runs gitleaks.
+      - name: Setup gitleaks
+        uses: ./.github/actions/setup-gitleaks
+
+      - name: Test the Git hooks and the release scripts
+        run: node --test .githooks/*.test.js release/*.test.js
+
+  Secret-Scan:
+    name: Scan for secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup gitleaks
+        uses: ./.github/actions/setup-gitleaks
+
+      # A pull request scans its own commits; .gitleaks.toml holds the rules and their allow-lists.
+      - name: Scan the pull request's commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gitleaks git --redact --no-banner --verbose --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+
+      # main scans its whole history; .gitleaksignore names the findings in it that are not secrets.
+      - name: Scan the whole history
+        if: github.event_name != 'pull_request'
+        run: gitleaks git --redact --no-banner --verbose .
+
+  Build-Result:
+    name: Build result
+    # The one check branch protection requires: it fails when any job above failed or was cancelled.
+    needs:
+      - Gradle-Check
+      - Angular-App
+      - Family-Ties-Stack-Tests
+      - Blue-Needle-Smoke-Tests
+      - Repository-Scripts
+      - Secret-Scan
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the jobs' results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            if [ "${result}" != "success" ]; then
+              echo "::error title=Build failed::At least one job did not succeed."
+              exit 1
+            fi
+          done

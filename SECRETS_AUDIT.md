@@ -24,9 +24,16 @@ This document tracks the implementation and verification of the zero-credentials
 
 | Workflow | Status | Details |
 |----------|--------|---------|
-| build-and-test.yml | ✅ Compliant | Uses environment variables only |
-| security-scan.yml | ✅ Compliant | No credentials stored in workflow |
-| release.yml | ✅ Compliant | Uses GitHub Secrets |
+| [build.yml](.github/workflows/build.yml) | ✅ Compliant | No credentials stored in the workflow and no repository secrets used. The stack tests generate their passwords for each run (random, masked in the log, environment only). Read-only `contents` permission, actions pinned to commit SHAs. Verified 2026-12-18 (#25). |
+| [setup-gitleaks](.github/actions/setup-gitleaks/action.yml) | ✅ Compliant | Installs the released gitleaks binary after checking its pinned SHA-256 checksum. Verified 2026-12-18 (#25). |
+
+### Secret Scanning in CI
+
+| Check | Status | Last Verified |
+|-------|--------|----------------|
+| Every pull request's commits scanned with gitleaks and `.gitleaks.toml` | ✅ Active | 2026-12-18 (#25) |
+| `main`'s whole history scanned with gitleaks on every push | ✅ Active | 2026-12-18 (#25) |
+| Findings in the history that are not secrets listed in `.gitleaksignore`, by fingerprint | ✅ 16 entries: local and test placeholders, and stub tokens, all since removed | 2026-12-18 (#25) |
 
 ## Pre-Commit Hook Validation
 
