@@ -1,6 +1,7 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefreshPort;
 import jakarta.servlet.ServletException;
@@ -16,6 +17,7 @@ import org.springframework.session.MapSessionRepository;
 import org.springframework.session.web.http.SessionRepositoryFilter;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -34,6 +36,7 @@ class ValidUserTokenTest {
 
     private static final UserToken EXPIRED = new UserToken("expired", Instant.now().minusSeconds(1), "jdoe", "refresh-1");
     private static final UserToken REFRESHED = new UserToken("refreshed", Instant.now().plusSeconds(600), "jdoe", "refresh-3");
+    private static final UserToken EXPIRING = new UserToken("expiring", Instant.now().plusSeconds(30), "jdoe", "refresh-1");
     private static final UserToken OF_OTHER_REPLICA = new UserToken("new", Instant.now().plusSeconds(600), "jdoe", "refresh-2");
 
     private final Map<String, org.springframework.session.Session> store = new ConcurrentHashMap<>();
@@ -105,6 +108,74 @@ class ValidUserTokenTest {
     }
 
     @Test
+    @DisplayName("a token that is valid for long enough → used as it is, without a refresh")
+    void validToken() throws Exception {
+        UserToken valid = new UserToken("valid", Instant.now().plusSeconds(600), "jdoe", "refresh-1");
+        UserTokenRefreshPort never = token -> {
+            throw new AssertionError("no refresh expected");
+        };
+
+        assertThat(validTokenIn(startSession(valid), never)).contains(valid);
+    }
+
+    @Test
+    @DisplayName("a token that is about to expire, without a way to refresh it → used until it expires")
+    void expiringWithoutRefresh() throws Exception {
+        String session = startSession(EXPIRING);
+
+        AtomicReference<Optional<UserToken>> token = new AtomicReference<>();
+        inSession(session, request -> token.set(new ValidUserToken(sessions, Optional.empty()).of(request)));
+        assertThat(token.get()).contains(EXPIRING);
+    }
+
+    @Test
+    @DisplayName("an expired token whose refresh is refused, and no other replica was first → the session ends")
+    void refusedAndExpired() throws Exception {
+        UserTokenRefreshPort refused = token -> {
+            throw new AuthenticationException("The refresh token was refused");
+        };
+        String session = startSession();
+
+        assertThatThrownBy(() -> validTokenIn(session, refused)).isInstanceOf(AuthenticationException.class)
+                .hasMessage("A valid session is required");
+        assertThat(store).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a token that is about to expire, whose refresh is refused while the session ends → used until it expires")
+    void refusedWhileSessionEnds() throws Exception {
+        UserTokenRefreshPort refused = token -> {
+            store.clear();
+            throw new AuthenticationException("The refresh token was refused");
+        };
+
+        assertThat(validTokenIn(startSession(EXPIRING), refused)).contains(EXPIRING);
+    }
+
+    @Test
+    @DisplayName("the OIDC Provider fails, the token is about to expire → used until it expires, and the session is kept")
+    void providerFailsBeforeExpiry() throws Exception {
+        UserTokenRefreshPort failing = token -> {
+            throw new UpstreamUnavailableException("OIDC provider", new ConnectException());
+        };
+
+        assertThat(validTokenIn(startSession(EXPIRING), failing)).contains(EXPIRING);
+        assertThat(store).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("the OIDC Provider fails, the token has expired → the provider's failure, and the session is kept")
+    void providerFailsAfterExpiry() throws Exception {
+        UserTokenRefreshPort failing = token -> {
+            throw new UpstreamUnavailableException("OIDC provider", new ConnectException());
+        };
+        String session = startSession();
+
+        assertThatThrownBy(() -> validTokenIn(session, failing)).isInstanceOf(UpstreamUnavailableException.class);
+        assertThat(store).hasSize(1);
+    }
+
+    @Test
     @DisplayName("a request without a session → no token")
     void withoutSession() {
         assertThat(new ValidUserToken(sessions, Optional.empty()).of(new MockHttpServletRequest())).isEmpty();
@@ -117,9 +188,13 @@ class ValidUserTokenTest {
     }
 
     private String startSession() throws Exception {
+        return startSession(EXPIRED);
+    }
+
+    private String startSession(UserToken userToken) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
         perform(new MockHttpServletRequest(), response,
-                request -> UserSession.start(request, response, EXPIRED));
+                request -> UserSession.start(request, response, userToken));
         return response.getCookie("SESSION").getValue();
     }
 
