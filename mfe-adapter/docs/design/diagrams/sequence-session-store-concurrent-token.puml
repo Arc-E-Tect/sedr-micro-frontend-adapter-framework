@@ -1,0 +1,37 @@
+@startuml sequence-session-store-concurrent-token
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam backgroundColor white
+
+title Two Requests of One Session, One of Which Gets a New Token
+
+participant "Request A" as A
+participant "Request B" as B
+participant "MFE Adapter" as MFA
+database "Session store" as Store
+
+A -> Store : read the session
+Store --> A : copy with T1
+B -> Store : read the session
+Store --> B : copy with T1
+A -> MFA : T1 about to expire
+MFA -> Store : write T2
+MFA -> A : put T2 into A's copy
+A -> Store : save A's copy at its end
+B -> Store : save B's copy at its end, after A
+
+alt the store saves what changed (JDBC, Redis)
+  note over Store
+    B changed only the time of its last access, so the store keeps T2.
+    The next request uses T2.
+  end note
+else the store saves the whole session (MapSessionRepository)
+  note over Store #FFDDDD
+    B's copy replaces the session: T1 is back.
+    For a user token, the next request refreshes again, with a refresh token
+    that a provider which accepts it only once refuses: T1 is used until it
+    expires, then the session ends and the user has to log in again.
+    For an inner token, the next request exchanges it again.
+  end note
+end
+@enduml

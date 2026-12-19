@@ -44,13 +44,16 @@ public class SessionInnerToken {
     }
 
     private InnerToken renewed(String sessionId, UserToken userToken, InnerTokenServicePort exchange) {
-        return store.oneByOne(sessionId, () ->
+        InnerToken renewed = store.oneByOne(sessionId, () ->
                 // Another request may have been first
                 reusable(store.find(sessionId).flatMap(UserSession::innerToken)).orElseGet(() -> {
                     InnerToken token = exchange.swapForInnerToken(userToken);
-                    store.change(sessionId, session -> UserSession.replaceInnerToken(session, token));
+                    store.change(currentRequest, session -> UserSession.replaceInnerToken(session, token));
                     return token;
                 }));
+        // The request's copy of the session is saved when the request ends
+        UserSession.keepInnerToken(currentRequest, renewed);
+        return renewed;
     }
 
     private static Optional<InnerToken> reusable(Optional<InnerToken> token) {
