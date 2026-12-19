@@ -168,7 +168,7 @@ public class SecurityConfiguration {
         }
 
         // Login: /auth/login and /auth/callback are answered by the chain itself
-        oidcLogin.ifAvailable(login -> login.customize(http));
+        oidcLogin.ifAvailable(login -> login.applyTo(http));
 
         return http.build();
     }
