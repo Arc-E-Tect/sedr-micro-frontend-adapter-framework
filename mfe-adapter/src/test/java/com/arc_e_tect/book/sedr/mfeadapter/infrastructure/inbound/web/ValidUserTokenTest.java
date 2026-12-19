@@ -33,13 +33,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ValidUserTokenTest {
 
     private static final UserToken EXPIRED = new UserToken("expired", Instant.now().minusSeconds(1), "jdoe", "refresh-1");
+    private static final UserToken REFRESHED = new UserToken("refreshed", Instant.now().plusSeconds(600), "jdoe", "refresh-3");
     private static final UserToken OF_OTHER_REPLICA = new UserToken("new", Instant.now().plusSeconds(600), "jdoe", "refresh-2");
 
     private final Map<String, org.springframework.session.Session> store = new ConcurrentHashMap<>();
     private final MapSessionRepository sessions = new MapSessionRepository(store);
 
     @Test
-    @DisplayName("shared session: the refresh is refused because another replica was first → uses that one's token")
+    @DisplayName("shared session: the refresh is refused because another replica was first → uses that one's token, also for the next request")
     void otherReplicaWasFirst() throws Exception {
         UserTokenRefreshPort refused = token -> {
             storedSession().setAttribute(attributeName(), OF_OTHER_REPLICA);
@@ -48,10 +49,11 @@ class ValidUserTokenTest {
 
         assertThat(validTokenIn(startSession(), refused)).contains(OF_OTHER_REPLICA);
         assertThat(store).hasSize(1);
+        assertThat(UserSession.userToken(storedSession())).contains(OF_OTHER_REPLICA);
     }
 
     @Test
-    @DisplayName("shared session: another replica refreshed the token just before → uses that one, without a refresh")
+    @DisplayName("shared session: another replica refreshed the token just before → uses that one, without a refresh, also for the next request")
     void otherReplicaIsDone() throws Exception {
         AtomicReference<Optional<UserToken>> token = new AtomicReference<>();
         UserTokenRefreshPort never = expired -> {
@@ -65,6 +67,7 @@ class ValidUserTokenTest {
         });
 
         assertThat(token.get()).contains(OF_OTHER_REPLICA);
+        assertThat(UserSession.userToken(storedSession())).contains(OF_OTHER_REPLICA);
     }
 
     @Test
@@ -90,6 +93,15 @@ class ValidUserTokenTest {
                 .isInstanceOf(AuthenticationException.class)
                 .hasMessage("A valid session is required");
         assertThat(store).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an expired token → refreshed, and the new token is in the store for the next request")
+    void refreshes() throws Exception {
+        String session = startSession();
+
+        assertThat(validTokenIn(session, token -> REFRESHED)).contains(REFRESHED);
+        assertThat(UserSession.userToken(storedSession())).contains(REFRESHED);
     }
 
     @Test

@@ -839,6 +839,72 @@ export const authGuard: CanActivateFn = () =>
 The sessions are in the MFA's database, H2 unless `spring.datasource.*` says otherwise.
 Another Spring Session module, or a `SessionRepository` bean of the MFA, replaces that store.
 See the link:deployment-guide.adoc#_production_session_store[Deployment Guide].
+Choose a store that saves only what a request changed; the next section says why.
+
+[[_how_the_store_saves_a_session]]
+==== How the Store Saves a Session
+
+Each request works on a copy of its session, which it reads from the store when it starts and saves when it ends.
+Requests of one session can overlap, for example when the MFE loads a page with several calls.
+The session stores of Spring Session save a copy in one of two ways:
+
+[cols="1,2,2"]
+|===
+|The store saves … |At the end of a request |Stores
+
+|what changed
+|only the attributes that the request changed, in a session that still exists
+|JDBC, the default; Redis
+
+|the whole session
+|the request's copy, which replaces what the store had
+|Spring Session's `MapSessionRepository`
+|===
+
+The tokens of a session are shared by its requests.
+A new token, after a refresh (<<_token_refresh>>) or an exchange (<<_token_exchange>>), goes to the store straight away, so that the session's other requests see it at once and don't refresh or exchange again.
+The framework also puts the token that a request ends up with into the request's own copy, whether it got the token from the provider or found it in the store.
+So with either kind of store, the next request has the new token:
+
+.One request that gets a new token
+plantuml::design/diagrams/sequence-session-store-own-request.puml[format=svg,opts=inline]
+
+That doesn't hold for a request that read the session before another request changed it, and ends after that.
+Its copy has the old state, and a store that saves the whole session puts that back.
+No code in the MFA can prevent that: such a store keeps whichever copy is saved last.
+
+.Two requests of one session, one of which gets a new token
+plantuml::design/diagrams/sequence-session-store-concurrent-token.puml[format=svg,opts=inline]
+
+The same goes for the end of a session.
+A logout deletes the session, but a request that read it before and ends after the logout stores it again:
+
+.A logout while another request of the session runs
+plantuml::design/diagrams/sequence-session-store-concurrent-logout.puml[format=svg,opts=inline]
+
+[cols="2,2,3"]
+|===
+|When … |A store that saves what changed |A store that saves the whole session
+
+|a request gets a new token
+|the next request has it
+|the next request has it
+
+|a request uses a token that another request stored
+|the next request has it
+|the next request has it
+
+|a request that read the session before another one got a new token ends after it
+|the next request has the new token
+|the old token is back: the next request refreshes again with a refresh token that the provider may refuse, so the user may have to log in again once the token expires, or it exchanges the inner token again
+
+|a request that read the session before a logout ends after it
+|the session stays ended
+|the session is back, with the user's tokens, for whoever has its session id
+|===
+
+A store that saves the whole session therefore suits only tests and demonstrations, in which the requests of a session don't overlap.
+In production, use a store that saves what changed, which all replicas share; see the link:deployment-guide.adoc#_production_session_store[Deployment Guide].
 
 ==== Starting a Session From a Login of Your Own
 

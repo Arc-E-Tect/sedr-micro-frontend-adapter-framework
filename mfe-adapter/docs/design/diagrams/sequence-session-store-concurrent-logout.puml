@@ -1,0 +1,30 @@
+@startuml sequence-session-store-concurrent-logout
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam backgroundColor white
+
+title A Logout While Another Request of the Session Runs
+
+participant "Request B\n(a proxied request)" as B
+participant "Request A\n(POST /auth/logout)" as A
+database "Session store" as Store
+
+B -> Store : read the session
+Store --> B : copy with the user's tokens
+A -> Store : end the session (delete it)
+note right of A : the browser's session cookie expires
+B -> Store : save B's copy at its end, after the logout
+
+alt the store saves what changed (JDBC, Redis)
+  note over Store
+    There is no session to change: it stays ended.
+  end note
+else the store saves the whole session (MapSessionRepository)
+  note over Store #FFDDDD
+    B's copy is stored again: the session is back, with the user's tokens.
+    Whoever has its session id, for example from a stolen cookie, can use it
+    until it is idle for too long, reaches its maximum lifetime, or its token
+    is refused because the logout revoked it at the provider.
+  end note
+end
+@enduml

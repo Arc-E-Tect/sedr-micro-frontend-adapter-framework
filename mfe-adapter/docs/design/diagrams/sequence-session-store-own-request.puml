@@ -1,0 +1,25 @@
+@startuml sequence-session-store-own-request
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam backgroundColor white
+
+title One Request That Gets a New Token — Every Session Store
+
+participant "Request A\n(its copy of the session)" as A
+participant "MFE Adapter\n(ValidUserToken, SessionInnerToken)" as MFA
+participant "OIDC Provider or\nAuthorization Service" as Provider
+database "Session store" as Store
+
+A -> Store : read the session at the start of the request
+Store --> A : copy with token T1
+A -> MFA : proxied request, T1 about to expire
+MFA -> Provider : refresh T1, or exchange it
+Provider --> MFA : T2
+MFA -> Store : write T2, so that the session's other requests see it at once
+MFA -> A : put T2 into the request's copy as well
+A -> Store : save the copy at the end of the request
+note over Store
+  T2: a store that saves what changed writes T2;
+  a store that saves the whole session writes the copy, which has T2 too
+end note
+@enduml

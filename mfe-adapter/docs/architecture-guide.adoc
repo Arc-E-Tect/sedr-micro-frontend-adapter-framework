@@ -363,7 +363,8 @@ When the user token leaves the MFE Adapter, for the token exchange or for the MS
   A user who is blocked at the OIDC Provider is thus out of the MFA when the current token expires.
 * The session is kept while the OIDC Provider fails; a request that finds the token expired gets 502, 503 or 504.
 * A refresh token may be valid only once.
-  Requests of one session that arrive together at one replica wait for one refresh, and the new tokens go straight to the session store.
+  Requests of one session that arrive together at one replica wait for one refresh, and the new tokens go straight to the session store, and into the request's own copy of the session, which the request saves when it ends.
+  A store that saves the whole session can still lose them to an overlapping request, so the MFA needs one that saves only what changed, as the JDBC and Redis stores do.
   When two replicas refresh at the same moment, the one that is refused looks in the store for the tokens of the other.
 
 A logout revokes the refresh token first and then the access token, and always ends the session.

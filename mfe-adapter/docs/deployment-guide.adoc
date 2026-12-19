@@ -320,7 +320,8 @@ H2 is not suitable for production deployments because:
 * Data is lost on pod restart.
 * It cannot be shared across multiple MFE Adapter pod replicas.
 
-Replace it with a store that all replicas share.
+Replace it with a store that all replicas share, and that saves only what a request changed, as the relational database and Redis below do.
+A store that saves the whole session, such as Spring Session's `MapSessionRepository`, loses new tokens and brings back ended sessions when requests of one session overlap; see link:developer-guide.adoc#_how_the_store_saves_a_session[How the Store Saves a Session].
 That takes a dependency and configuration, but no code.
 
 The session holds the user token, and whoever reads a session identifier from the store can use that session.

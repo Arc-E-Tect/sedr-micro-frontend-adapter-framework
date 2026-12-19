@@ -69,6 +69,11 @@ public final class UserSession {
         session.setAttribute(USER_TOKEN, userToken);
     }
 
+    /** Puts the token into the request's own copy of its session, if it still has one. */
+    static void keepUserToken(HttpServletRequest request, UserToken userToken) {
+        Optional.ofNullable(request.getSession(false)).ifPresent(copy -> copy.setAttribute(USER_TOKEN, userToken));
+    }
+
     static Optional<InnerToken> innerToken(HttpServletRequest request) {
         return Optional.ofNullable(request.getSession(false))
                 .flatMap(session -> innerToken(session.getAttribute(INNER_TOKEN)));
@@ -84,6 +89,11 @@ public final class UserSession {
 
     static void replaceInnerToken(Session session, InnerToken innerToken) {
         session.setAttribute(INNER_TOKEN, innerToken);
+    }
+
+    /** Puts the token into the request's own copy of its session, if it still has one. */
+    static void keepInnerToken(HttpServletRequest request, InnerToken innerToken) {
+        Optional.ofNullable(request.getSession(false)).ifPresent(copy -> copy.setAttribute(INNER_TOKEN, innerToken));
     }
 
     /**

@@ -56,13 +56,16 @@ public class ValidUserToken {
 
     private UserToken renewed(HttpServletRequest request) {
         String sessionId = request.getSession(false).getId();
-        return store.oneByOne(sessionId, () -> stored(sessionId)
-                .flatMap(token -> token.expiresWithin(MARGIN) ? refreshed(sessionId, token) : Optional.of(token))
+        UserToken token = store.oneByOne(sessionId, () -> stored(sessionId)
+                .flatMap(stored -> stored.expiresWithin(MARGIN) ? refreshed(request, sessionId, stored) : Optional.of(stored))
                 .orElseThrow(() -> sessionEnded(request)));
+        // The request's copy of the session is saved when the request ends
+        UserSession.keepUserToken(request, token);
+        return token;
     }
 
     // Empty when the user has to log in again
-    private Optional<UserToken> refreshed(String sessionId, UserToken current) {
+    private Optional<UserToken> refreshed(HttpServletRequest request, String sessionId, UserToken current) {
         Optional<UserToken> unlessExpired = Optional.of(current).filter(token -> !token.isExpired());
         if (refresh.isEmpty() || current.refreshToken() == null) {
             return unlessExpired;
@@ -70,7 +73,7 @@ public class ValidUserToken {
         try {
             UserToken token = refresh.get().refresh(current);
             log.debug("User token refreshed for subject '{}'", token.subject());
-            return store.change(sessionId, session -> UserSession.replaceUserToken(session, token))
+            return store.change(request, session -> UserSession.replaceUserToken(session, token))
                     ? Optional.of(token) : Optional.empty();
         } catch (AuthenticationException e) {
             log.debug("The refresh token of subject '{}' was refused", current.subject(), e);
