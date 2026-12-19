@@ -5,8 +5,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import javax.security.auth.x500.X500Principal;
@@ -23,6 +26,7 @@ import static org.mockito.Mockito.when;
  * on a request whose TLS client certificate names a trusted gateway.
  */
 @DisplayName("X509GatewayTrustVerifier")
+@ExtendWith(OutputCaptureExtension.class)
 class X509GatewayTrustVerifierTest {
 
     /** The request attribute under which the servlet container puts the client's certificate chain. */
@@ -44,12 +48,13 @@ class X509GatewayTrustVerifierTest {
 
         @Test
         @DisplayName("the validated header and a scope → trusted, with that scope")
-        void validatedWithScope_isTrusted() {
+        void validatedWithScope_isTrusted(CapturedOutput output) {
             MockHttpServletRequest request = fromGateway("CN=api-gateway, O=Example");
             request.addHeader("X-API-Key-Validated", "true");
             request.addHeader("X-API-Key-Scope", "WRITE");
 
             assertThat(verifier.verify(request)).contains(ApiKeyScope.WRITE);
+            assertThat(output).doesNotContain("Rejected request");
         }
 
         @Test
@@ -93,12 +98,13 @@ class X509GatewayTrustVerifierTest {
         @ParameterizedTest(name = "scope ''{0}''")
         @ValueSource(strings = {"READ_WRITE", "ADMIN", " "})
         @DisplayName("with an unknown scope → rejected, instead of assuming READ")
-        void unknownScope_isRejected(String scope) {
+        void unknownScope_isRejected(String scope, CapturedOutput output) {
             MockHttpServletRequest request = fromGateway("CN=api-gateway");
             request.addHeader("X-API-Key-Validated", "true");
             request.addHeader("X-API-Key-Scope", scope);
 
             assertThat(verifier.verify(request)).isEmpty();
+            assertThat(output).contains("Rejected request to '/v1/familyties': missing or unknown API-key scope");
         }
     }
 

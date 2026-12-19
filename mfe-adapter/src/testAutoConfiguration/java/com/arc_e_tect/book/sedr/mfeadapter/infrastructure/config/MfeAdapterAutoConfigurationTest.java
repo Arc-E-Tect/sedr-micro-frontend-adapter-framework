@@ -1,5 +1,9 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
+import java.util.Map;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.OidcLogin;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterExceptionHandler;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.LogoutApplicationService;
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.MfeAdapterRequestApplicationService;
@@ -79,6 +83,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
@@ -169,7 +174,8 @@ class MfeAdapterAutoConfigurationTest {
                         .isInstanceOf(MfeAdapterRequestApplicationService.class);
                 assertThat(context).getBean(MicroserviceClientPort.class)
                         .isInstanceOf(MicroserviceRestClientAdapter.class);
-                assertThat(context).hasSingleBean(MfeAdapterProxyController.class);
+                assertThat(context.getBean(MfeAdapterProxyController.class)).isNotNull();
+                assertThat(context.getBean(MfeAdapterExceptionHandler.class)).isNotNull();
                 assertThat(context).hasSingleBean(MfeAdapterProxy.class);
                 assertThat(context).hasSingleBean(ExposedOperations.class);
                 assertThat(context).hasBean("microserviceWebClient");
@@ -236,7 +242,9 @@ class MfeAdapterAutoConfigurationTest {
                 assertThat(context).hasSingleBean(SecurityFilterChain.class);
                 assertThat(context).getBean(LogoutUserUseCase.class).isInstanceOf(LogoutApplicationService.class);
                 assertThat(context).getBean(TokenRevocationPort.class).isInstanceOf(OidcTokenRevocationAdapter.class);
-                assertThat(context).hasSingleBean(AuthenticationController.class);
+                assertThat(context.getBean(AuthenticationController.class)).isNotNull();
+                assertThat(context.getBean(OidcLogin.class)).isNotNull();
+                assertThat(context.getBean(UserTokenRefreshPort.class)).isNotNull();
                 assertThat(context).hasBean("oidcProviderWebClient");
             });
         }
@@ -287,6 +295,40 @@ class MfeAdapterAutoConfigurationTest {
         }
 
         @Test
+        @DisplayName("mfe-adapter.security.token-relay.token=user: the session's user token goes to the microservice")
+        void userTokenRelayed() {
+            MicroserviceClientPort microservice = mock(MicroserviceClientPort.class);
+            ProxiedRequest request = ProxiedRequest.builder().method("GET").path("/v1/familyties").build();
+            UserToken userToken = new UserToken("user-token", Instant.now().plusSeconds(300), "jdoe");
+            contextRunner.withPropertyValues(SESSION, TOKEN_RELAY, USER_TOKEN_RELAYED)
+                    .withBean(MicroserviceClientPort.class, () -> microservice).run(context -> {
+                        context.getBean(HandleRequestUseCase.class).handle(request, userToken);
+                        verify(microservice).forward(request, userToken);
+                    });
+        }
+
+        @Test
+        @DisplayName("token exchange with sessions: the session's inner token goes to the microservice")
+        void sessionInnerTokenRelayed() {
+            MicroserviceClientPort microservice = mock(MicroserviceClientPort.class);
+            InnerTokenServicePort exchange = mock(InnerTokenServicePort.class);
+            SessionInnerToken session = mock(SessionInnerToken.class);
+            ProxiedRequest request = ProxiedRequest.builder().method("GET").path("/v1/familyties").build();
+            UserToken userToken = new UserToken("user-token", Instant.now().plusSeconds(300), "jdoe");
+            InnerToken ofTheSession = new InnerToken("inner-of-the-session", Map.of(), Instant.now().plusSeconds(300));
+            given(session.of(userToken, exchange)).willReturn(ofTheSession);
+            given(exchange.swapForInnerToken(userToken))
+                    .willReturn(new InnerToken("newly-exchanged", Map.of(), Instant.now().plusSeconds(300)));
+            contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE, TOKEN_RELAY).withPropertyValues(EXCHANGE_CLIENT)
+                    .withBean(MicroserviceClientPort.class, () -> microservice)
+                    .withBean(InnerTokenServicePort.class, () -> exchange)
+                    .withBean(SessionInnerToken.class, () -> session).run(context -> {
+                        context.getBean(HandleRequestUseCase.class).handle(request, userToken);
+                        verify(microservice).forward(request, ofTheSession);
+                    });
+        }
+
+        @Test
         @DisplayName("mfe-adapter.security.token-relay.token=user while token relay is off: the user token stays in the MFA")
         void userTokenWithTokenRelayOff() {
             MicroserviceClientPort microservice = mock(MicroserviceClientPort.class);
@@ -300,13 +342,24 @@ class MfeAdapterAutoConfigurationTest {
         }
 
         @Test
+        @DisplayName("mfe-adapter.security.mtls.enabled=true with a microservice without https: refused at startup")
+        void mutualTlsWithoutHttps() {
+            contextRunner.withPropertyValues("mfe-adapter.security.mtls.enabled=true").run(context -> {
+                assertThat(context).hasFailed();
+                assertThat(context.getStartupFailure()).rootCause()
+                        .hasMessageContaining("mfe-adapter.microservice.base-url")
+                        .hasMessageContaining("https");
+            });
+        }
+
+        @Test
         @DisplayName("mfe-adapter.security.gateway-trust.enabled=true: the gateway-trust filter with the client-certificate check")
         void gatewayTrust() {
             contextRunner.withPropertyValues(GATEWAY_TRUST, TRUSTED_GATEWAY).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context).getBean(GatewayTrustVerifier.class)
                         .isInstanceOf(X509GatewayTrustVerifier.class);
-                assertThat(context).hasSingleBean(GatewayTrustFilter.class);
+                assertThat(context.getBean(GatewayTrustFilter.class)).isNotNull();
             });
         }
     }
@@ -650,6 +703,8 @@ class MfeAdapterAutoConfigurationTest {
                     .withBean(CircuitBreakerFactory.class, () -> implementation(breakers))
                     .withBean(MicroserviceClientPort.class, () -> microservice).run(context -> {
                         assertThat(context).hasNotFailed();
+                        assertThat(context.getBean(MfeAdapterProperties.class).getMicroservice().getCircuitBreaker()
+                                .isEnabled()).isTrue();
                         assertThatThrownBy(() -> context.getBean(HandleRequestUseCase.class).handle(request, null))
                                 .isInstanceOf(UpstreamUnavailableException.class)
                                 .hasMessage("The microservice is unavailable");
