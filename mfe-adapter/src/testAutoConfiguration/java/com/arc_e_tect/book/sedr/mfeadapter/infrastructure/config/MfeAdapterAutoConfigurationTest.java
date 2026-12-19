@@ -18,6 +18,8 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ExposedOpe
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionController;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ValidUserToken;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionInnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.GatewayTrustAutoConfiguration;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.LoginAutoConfiguration;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.SessionAutoConfiguration;
@@ -240,12 +242,14 @@ class MfeAdapterAutoConfigurationTest {
         }
 
         @Test
-        @DisplayName("mfe-adapter.security.token-exchange.enabled=true: the inner-token exchange")
+        @DisplayName("mfe-adapter.security.token-exchange.enabled=true: the inner-token exchange, with the session's tokens")
         void tokenExchange() {
             contextRunner.withPropertyValues(SESSION, TOKEN_EXCHANGE).withPropertyValues(EXCHANGE_CLIENT).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context).getBean(InnerTokenServicePort.class)
                         .isInstanceOf(AuthorizationServiceAdapter.class);
+                assertThat(context.getBean(SessionInnerToken.class)).isNotNull();
+                assertThat(context.getBean(ValidUserToken.class)).isNotNull();
                 assertThat(context).hasBean("authorizationServiceWebClient");
                 assertThat(context).doesNotHaveBean(TokenRelay.class);
             });
@@ -272,11 +276,12 @@ class MfeAdapterAutoConfigurationTest {
         }
 
         @Test
-        @DisplayName("mfe-adapter.security.token-relay.token=user: the user token relayed, with no Authorization Service")
+        @DisplayName("mfe-adapter.security.token-relay.token=user: the user token relayed, valid, with no Authorization Service")
         void userTokenRelay() {
             contextRunner.withPropertyValues(SESSION, TOKEN_RELAY, USER_TOKEN_RELAYED).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context).getBean(TokenRelay.class).isInstanceOf(BearerTokenRelay.class);
+                assertThat(context.getBean(ValidUserToken.class)).isNotNull();
                 assertThat(context).doesNotHaveBean(InnerTokenServicePort.class);
             });
         }
