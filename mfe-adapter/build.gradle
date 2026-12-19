@@ -71,6 +71,44 @@ tasks.withType(Test) {
     useJUnitPlatform()
 }
 
+// The framework's test levels, each a test suite with a source folder of its own (see CONTRIBUTING.md#test-levels):
+// - test (src/test): unit tests, without a Spring context, MockMvc or ArchUnit;
+// - testWeb (src/testWeb): the web layer, through MockMvc;
+// - testAutoConfiguration (src/testAutoConfiguration): the auto-configuration and its plug points, through ApplicationContextRunner;
+// - testArchitecture (src/testArchitecture): the architecture rules, through ArchUnit, including the rules for these levels.
+// The component tests, which start the reference MFA against stubbed services, are reference-app's testComponent suite.
+// Every suite has the test dependencies above, and check runs them all.
+def testLevels = ['testWeb', 'testAutoConfiguration', 'testArchitecture']
+testing {
+    suites {
+        test {
+            useJUnitJupiter()
+        }
+        testLevels.each { level ->
+            register(level, JvmTestSuite) {
+                useJUnitJupiter()
+                dependencies {
+                    implementation project()
+                }
+            }
+        }
+    }
+}
+testLevels.each { level ->
+    configurations.named("${level}Implementation") { extendsFrom configurations.testImplementation }
+    configurations.named("${level}RuntimeOnly") { extendsFrom configurations.testRuntimeOnly }
+    tasks.named('check') { dependsOn(tasks.named(level)) }
+}
+
+// TestLevelsTest reads the compiled classes of each level's suite
+tasks.named('testArchitecture') {
+    def levels = ['test'] + testLevels
+    dependsOn(levels.collect { sourceSets.named(it).get().classesTaskName })
+    levels.each { level ->
+        systemProperty "test-level.${level}", sourceSets.named(level).get().output.classesDirs.asPath
+    }
+}
+
 jacocoTestReport {
     dependsOn test
     reports {
@@ -79,19 +117,19 @@ jacocoTestReport {
     }
 }
 
-// Coverage gate: every line of the framework is covered by its own tests or by
-// the tests of the reference MFA, which run the framework as an application.
+// Coverage gate: every line of the framework is covered by the tests of its own suites or by the
+// component tests of the reference MFA, which run the framework as an application.
 def frameworkCoverageData = files(
-        layout.buildDirectory.file('jacoco/test.exec'),
-        'reference-app/build/jacoco/test.exec')
+        (['test'] + testLevels).collect { layout.buildDirectory.file("jacoco/${it}.exec") },
+        'reference-app/build/jacoco/testComponent.exec')
 
 tasks.named('jacocoTestReport') {
-    dependsOn ':reference-app:test'
+    dependsOn testLevels, ':reference-app:testComponent'
     executionData.setFrom(frameworkCoverageData)
 }
 
 tasks.named('jacocoTestCoverageVerification') {
-    dependsOn tasks.named('test'), ':reference-app:test'
+    dependsOn tasks.named('test'), testLevels, ':reference-app:testComponent'
     executionData.setFrom(frameworkCoverageData)
     violationRules {
         rule {

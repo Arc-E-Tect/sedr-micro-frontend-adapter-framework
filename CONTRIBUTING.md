@@ -102,6 +102,21 @@ The workflow generates them for each run; locally, export your own.
 
 **Build result** fails when any job fails, so it is the one check a pull request must pass.
 
+### Test Levels
+
+The framework's tests are split by level, each level a Gradle test suite with a source folder of its own:
+
+| Suite | Folder | What it tests |
+|-------|--------|---------------|
+| `test` | `mfe-adapter/src/test` | Unit tests: one class, without a Spring context |
+| `testWeb` | `mfe-adapter/src/testWeb` | The web layer, through MockMvc |
+| `testAutoConfiguration` | `mfe-adapter/src/testAutoConfiguration` | The auto-configuration and its plug points, through `ApplicationContextRunner` |
+| `testArchitecture` | `mfe-adapter/src/testArchitecture` | The architecture rules, through ArchUnit, including that every test sits in the suite of its level |
+| `testComponent` | `mfe-adapter/reference-app/src/testComponent` | The reference MFA started as an application, against WireMock |
+
+`./gradlew check` in `mfe-adapter` runs them all, with the coverage gate over their combined data; `./gradlew <suite>` runs one.
+See [the developer guide](mfe-adapter/docs/developer-guide.adoc#test-levels) for where a new test belongs.
+
 ## Development Setup
 
 1. **Prerequisites**: Java 25+, Gradle 9.9.4+
