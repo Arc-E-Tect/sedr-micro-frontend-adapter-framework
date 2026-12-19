@@ -18,6 +18,22 @@ repositories {
     mavenCentral()
 }
 
+// The component tests: the reference MFA started as an application, with WireMock standing in for the
+// services behind it (see CONTRIBUTING.md#test-levels). The framework's other test levels are suites of mfe-adapter.
+testing {
+    suites {
+        register('testComponent', JvmTestSuite) {
+            useJUnitJupiter()
+            dependencies {
+                implementation project()
+            }
+        }
+    }
+}
+// Like the default test suite, the component tests see everything the application depends on, the framework included
+configurations.named('testComponentImplementation') { extendsFrom configurations.implementation }
+tasks.named('check') { dependsOn(tasks.named('testComponent')) }
+
 dependencies {
     implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
 
@@ -25,15 +41,15 @@ dependencies {
     implementation project(':')
 
     // Testing
-    testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    testImplementation 'org.springframework.security:spring-security-test'
+    testComponentImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testComponentImplementation 'org.springframework.security:spring-security-test'
     // Signs the ID tokens of the stubbed identity provider
-    testImplementation 'org.springframework.security:spring-security-oauth2-jose'
+    testComponentImplementation 'org.springframework.security:spring-security-oauth2-jose'
     // A real HTTP server standing in for the services behind the MFA
-    testImplementation 'org.wiremock:wiremock-standalone:4.0.0-beta.44'
-    testImplementation platform('org.springframework.cloud:spring-cloud-dependencies:2026.0.1')
-    testImplementation 'org.springframework.cloud:spring-cloud-starter-circuitbreaker-resilience4j'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testComponentImplementation 'org.wiremock:wiremock-standalone:4.0.0-beta.44'
+    testComponentImplementation platform('org.springframework.cloud:spring-cloud-dependencies:2026.0.1')
+    testComponentImplementation 'org.springframework.cloud:spring-cloud-starter-circuitbreaker-resilience4j'
+    testComponentRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.withType(Test) {
@@ -41,7 +57,8 @@ tasks.withType(Test) {
 }
 
 jacocoTestReport {
-    dependsOn test
+    dependsOn testComponent
+    executionData.setFrom(layout.buildDirectory.file('jacoco/testComponent.exec'))
     reports {
         xml.required = true
         html.required = true

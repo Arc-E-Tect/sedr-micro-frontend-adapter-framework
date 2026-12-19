@@ -1783,28 +1783,50 @@ The following table lists every supported property.
   See <<_mutual_tls>>.
 |===
 
-== Running Tests
+== Test Levels
 
-Run the full test suite of the framework and the reference MFA:
+The framework's tests are split by level, each level a Gradle test suite with a source folder of its own:
+
+[cols="2,3,4"]
+|===
+| Suite | Folder | What it tests, and how
+
+| `test`
+| `mfe-adapter/src/test`
+| Unit tests: one class, without a Spring context, with Mockito for its collaborators, or WireMock for an outbound adapter's HTTP calls.
+
+| `testWeb`
+| `mfe-adapter/src/testWeb`
+| The web layer, through MockMvc, without starting the application.
+
+| `testAutoConfiguration`
+| `mfe-adapter/src/testAutoConfiguration`
+| The auto-configuration, its switches and its plug points, through `WebApplicationContextRunner`, as `MfeAdapterAutoConfigurationTest` does.
+
+| `testArchitecture`
+| `mfe-adapter/src/testArchitecture`
+| The architecture rules, through ArchUnit; `TestLevelsTest` keeps each test in the suite of its level.
+
+| `testComponent`
+| `mfe-adapter/reference-app/src/testComponent`
+| The framework as a whole: the reference MFA started as an application (`@SpringBootTest`, `@ActiveProfiles("test")`), with WireMock standing in for the microservice, the identity provider and the authorization service.
+|===
+
+Put a new test in the lowest level that can show the behaviour: a unit test for a class's logic, a component test only for what needs the running application.
+
+`./gradlew check`, in `mfe-adapter`, runs every suite and the coverage gate: every line of the framework is covered by the tests of these suites together.
+Run one suite with its name:
 
 [source,bash]
 ----
-./gradlew test
+./gradlew testAutoConfiguration
+./gradlew :reference-app:testComponent
 ----
 
-Generate a JaCoCo HTML coverage report:
+Generate the JaCoCo HTML coverage report over all suites:
 
 [source,bash]
 ----
-./gradlew test jacocoTestReport
+./gradlew jacocoTestReport
 open build/reports/jacoco/test/html/index.html
 ----
-
-== Adding New Unit Tests
-
-New framework tests live under `src/test/java/com/arc_e_tect/book/sedr/mfeadapter/`.
-Test the auto-configuration with `WebApplicationContextRunner`, as `MfeAdapterAutoConfigurationTest` does.
-Tests that need a whole running application belong to `reference-app` and are annotated with `@ActiveProfiles("test")`.
-Pure Mockito unit tests (no Spring context) run faster and should be preferred for application service and domain logic testing.
-Use plain Mockito unit tests (`@ExtendWith(MockitoExtension.class)`) for persistence adapter tests — mock the Spring Data repository and use `@InjectMocks` for the adapter.
-`@DataJpaTest` is not available in Spring Boot 4.
