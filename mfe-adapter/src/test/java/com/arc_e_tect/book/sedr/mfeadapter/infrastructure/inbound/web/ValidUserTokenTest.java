@@ -176,6 +176,20 @@ class ValidUserTokenTest {
     }
 
     @Test
+    @DisplayName("a refreshed token → in the store at once, for the session's requests that run at the same time")
+    void refreshedTokenInStoreAtOnce() throws Exception {
+        String session = startSession();
+        AtomicReference<Optional<UserToken>> inStore = new AtomicReference<>();
+
+        inSession(session, request -> {
+            new ValidUserToken(sessions, Optional.of(token -> REFRESHED)).of(request);
+            inStore.set(UserSession.userToken(storedSession()));   // before this request ends
+        });
+
+        assertThat(inStore.get()).contains(REFRESHED);
+    }
+
+    @Test
     @DisplayName("a request without a session → no token")
     void withoutSession() {
         assertThat(new ValidUserToken(sessions, Optional.empty()).of(new MockHttpServletRequest())).isEmpty();

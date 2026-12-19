@@ -15,11 +15,13 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.session.MapSession;
 import org.springframework.session.MapSessionRepository;
 import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
 import org.springframework.session.web.http.SessionRepositoryFilter;
 
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -91,6 +93,56 @@ class SessionInnerTokenTest {
 
         assertThat(innerTokenIn(session, exchangeWhileLoggingOut)).isEqualTo(NEW);
         assertThat(store).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an exchanged token → in the store at once, for the session's requests that run at the same time")
+    void exchangedTokenInStoreAtOnce() throws Exception {
+        String session = startSession();
+        AtomicReference<Optional<InnerToken>> inStore = new AtomicReference<>();
+
+        inSession(session, request -> {
+            new SessionInnerToken(sessions, request).of(USER_TOKEN, exchangeFor(NEW));
+            inStore.set(UserSession.innerToken(storedSession()));   // before this request ends
+        });
+
+        assertThat(inStore.get()).contains(NEW);
+    }
+
+    @Test
+    @DisplayName("a valid token in the request's session → used, without a look in the store")
+    void validTokenInSession() throws Exception {
+        String session = startSession();
+        innerTokenIn(session, exchangeFor(VALID));
+        AtomicInteger lookups = new AtomicInteger();
+        SessionRepository<MapSession> counted = new SessionRepository<>() {
+            @Override
+            public MapSession createSession() {
+                return sessions.createSession();
+            }
+
+            @Override
+            public void save(MapSession session) {
+                sessions.save(session);
+            }
+
+            @Override
+            public MapSession findById(String id) {
+                lookups.incrementAndGet();
+                return sessions.findById(id);
+            }
+
+            @Override
+            public void deleteById(String id) {
+                sessions.deleteById(id);
+            }
+        };
+        AtomicReference<InnerToken> token = new AtomicReference<>();
+
+        inSession(session, request -> token.set(new SessionInnerToken(counted, request).of(USER_TOKEN, exchangeFor(NEW))));
+
+        assertThat(token.get()).isEqualTo(VALID);
+        assertThat(lookups).hasValue(0);
     }
 
     private InnerTokenServicePort exchangeFor(InnerToken token) {
