@@ -2,6 +2,7 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.exception.ValidationException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
@@ -30,6 +31,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.IOException;
 import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -164,6 +166,17 @@ class MfeAdapterExceptionHandlerTest {
         expectProblem(mockMvc.perform(get("/v1/familyties")),
                 503, "Service Unavailable", "The microservice is unavailable", "/v1/familyties")
                 .andExpect(content().string(not(containsString("Connection refused"))));
+    }
+
+    @Test
+    @DisplayName("an upstream service doesn't answer in time → 504 problem details")
+    void upstreamTimeout_is504() throws Exception {
+        given(handleRequestUseCase.handle(any(), any())).willThrow(new UpstreamTimeoutException(
+                "microservice", new SocketTimeoutException("Read timed out after 10000 ms")));
+
+        expectProblem(mockMvc.perform(get("/v1/familyties")),
+                504, "Gateway Timeout", "The microservice did not respond in time", "/v1/familyties")
+                .andExpect(content().string(not(containsString("10000 ms"))));
     }
 
     @Test

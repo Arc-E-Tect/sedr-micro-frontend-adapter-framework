@@ -6,9 +6,12 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.Gat
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.context.properties.source.InvalidConfigurationPropertyValueException;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.ErrorResponseException;
@@ -22,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("The operations an MFA exposes")
+@ExtendWith(OutputCaptureExtension.class)
 class ExposedOperationsTest {
 
     private static final String NOT_OFFERED = "The MFA does not offer this operation";
@@ -36,6 +40,14 @@ class ExposedOperationsTest {
                 operation("/v1/persons/{id}", Set.of(), HttpMethod.GET, HttpMethod.DELETE),
                 operation("/v1/persons", Set.of(), HttpMethod.POST),
                 operation("/v1/documents/**", Set.of(), HttpMethod.GET)), false);
+
+        @Test
+        @DisplayName("warns about nothing")
+        void noWarning(CapturedOutput output) {
+            ExposedOperations.of(config(operation("/v1/persons", Set.of(), HttpMethod.GET)), false);
+
+            assertThat(output).doesNotContain("WARN");
+        }
 
         @Test
         @DisplayName("lets a listed method and path through")
@@ -84,21 +96,26 @@ class ExposedOperationsTest {
     }
 
     @Test
-    @DisplayName("without a list, refuses every request with 404")
-    void none() {
+    @DisplayName("without a list, refuses every request with 404, and warns about it")
+    void none(CapturedOutput output) {
         ExposedOperations operations = ExposedOperations.of(new MfeAdapterProperties.ExposedOperations(), false);
 
         assertNotOffered(operations, request("GET", "/v1/persons/42"));
+        assertThat(output).contains("No operations under mfe-adapter.exposed-operations: every proxied request gets 404")
+                .doesNotContain("pass-through=true");
     }
 
     @Test
-    @DisplayName("with pass-through, lets every request through")
-    void passThrough() {
+    @DisplayName("with pass-through, lets every request through, and warns that it is never for production")
+    void passThrough(CapturedOutput output) {
         MfeAdapterProperties.ExposedOperations config = new MfeAdapterProperties.ExposedOperations();
         config.setPassThrough(true);
         ExposedOperations operations = ExposedOperations.of(config, false);
 
         assertAllowed(operations, request("PUT", "/anything/at/all"));
+        assertThat(output).contains("mfe-adapter.exposed-operations.pass-through=true: every request is forwarded "
+                        + "to the microservice; a development aid, never for production")
+                .doesNotContain("No operations");
     }
 
     @Nested

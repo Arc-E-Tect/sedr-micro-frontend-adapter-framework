@@ -3,6 +3,7 @@ package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 
+import java.util.Comparator;
 import java.util.Map;
 
 /**
@@ -45,21 +46,10 @@ public class PathMappingRoutingStrategy implements RoutingStrategy {
         }
 
         String path = request.getPath();
-        String bestMatchKey = null;
-        for (String key : mappings.keySet()) {
-            if (path.startsWith(key)) {
-                if (bestMatchKey == null || key.length() > bestMatchKey.length()) {
-                    bestMatchKey = key;
-                }
-            }
-        }
-
-        if (bestMatchKey == null) {
-            return path;
-        }
-
-        String replacement = mappings.get(bestMatchKey);
-        String remainder = path.substring(bestMatchKey.length());
-        return replacement + remainder;
+        return mappings.keySet().stream()
+                .filter(path::startsWith)
+                .max(Comparator.comparingInt(String::length))
+                .map(prefix -> mappings.get(prefix) + path.substring(prefix.length()))
+                .orElse(path);
     }
 }

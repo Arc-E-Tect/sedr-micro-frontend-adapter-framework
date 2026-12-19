@@ -115,6 +115,9 @@ The framework's tests are split by level, each level a Gradle test suite with a 
 | `testComponent` | `mfe-adapter/reference-app/src/testComponent` | The reference MFA started as an application, against WireMock |
 
 `./gradlew check` in `mfe-adapter` runs them all, with the coverage gate over their combined data; `./gradlew <suite>` runs one.
+`check` also runs the mutation gate: [PIT](https://pitest.org) changes the framework's code, and the `test`, `testWeb` and `testAutoConfiguration` suites must catch every change.
+A test that covers a line without checking what it does fails that gate.
+`./gradlew pitest` runs it alone, with its report in `mfe-adapter/build/reports/pitest/index.html`.
 See [the developer guide](mfe-adapter/docs/developer-guide.adoc#test-levels) for where a new test belongs.
 
 ## Development Setup

@@ -19,7 +19,23 @@ final class UpstreamCalls {
     }
 
     /**
-     * Runs an outbound call.
+     * Runs an outbound call whose result isn't used.
+     *
+     * @param upstream the service called, such as {@code microservice}
+     * @param call     the call
+     * @throws UpstreamTimeoutException     when the service doesn't respond in time
+     * @throws UpstreamUnavailableException when the service cannot be reached
+     * @throws BadUpstreamResponseException when the service answers with an error status
+     */
+    static void run(String upstream, Runnable call) {
+        call(upstream, () -> {
+            call.run();
+            return null;
+        });
+    }
+
+    /**
+     * Runs an outbound call whose result is used.
      *
      * @param upstream the service called, such as {@code microservice}
      * @param call     the call

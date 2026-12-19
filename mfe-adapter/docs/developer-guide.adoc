@@ -1890,6 +1890,19 @@ Run one suite with its name:
 ./gradlew :reference-app:testComponent
 ----
 
+`check` also runs the mutation gate.
+https://pitest.org[PIT] makes small changes to the framework's code, such as inverting a condition or dropping a call, and runs the `test`, `testWeb` and `testAutoConfiguration` suites against each change.
+Every change must make a test fail: a test that runs a line without checking its outcome doesn't count.
+A change that no test can notice, because it leaves the behaviour the same, is a sign that the code can be simpler; simplify the code rather than exclude the change.
+A warning in the log is behaviour too: assert it with Spring Boot's `OutputCaptureExtension`.
+Run the gate alone, and open its report:
+
+[source,bash]
+----
+./gradlew pitest
+open build/reports/pitest/index.html
+----
+
 Generate the JaCoCo HTML coverage report over all suites:
 
 [source,bash]
