@@ -59,7 +59,7 @@ public class OidcTokenRevocationAdapter implements TokenRevocationPort {
     }
 
     private void revoke(String endpoint, ClientRegistration client, String type, String token) {
-        UpstreamCalls.call("OIDC provider", () -> request(endpoint, client, type, token)
+        UpstreamCalls.run("OIDC provider", () -> request(endpoint, client, type, token)
                 .retrieve()
                 .toBodilessEntity()
                 .block());

@@ -180,7 +180,6 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
     }
 
     private boolean isForwardableResponseHeader(String name) {
-        if (name == null) return false;
         // Hop-by-hop headers must not be forwarded from the upstream response.
         // Spring Boot will apply its own Transfer-Encoding/Content-Length when
         // writing the ResponseEntity, so forwarding these from the MS would
