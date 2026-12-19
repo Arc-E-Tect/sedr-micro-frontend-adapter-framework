@@ -165,6 +165,7 @@ Releasing 1.0.0 is a decision, never the side effect of a commit.
 
 Each project's `release.config.js` and `package.json` hold its release configuration and tooling; the scripts they share are in `release/`, with their tests (`node --test release/*.test.js`).
 The release workflows need the repository secret `SEMANTIC_RELEASE_TOKEN`, a token that may push to `main`, tag and create releases.
+When semantic-release fails, for example because that token is missing or has expired, the release workflow fails; only a push with no commit that releases anything ends without a release and still succeeds.
 
 A new project gets a `release.config.js`, a `package.json` with the release tooling, a release workflow, an entry in `release/release-setup.test.js` and in the table above, and a seed tag `<project>-v0.0.0` before its first change is merged.
 
