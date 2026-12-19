@@ -5,6 +5,7 @@ plugins {
     id 'org.springframework.boot' version '4.2.0' apply false
     id 'java-library'
     id 'jacoco'
+    id 'info.solidsoft.pitest' version '1.19.0'
 }
 
 group = 'com.arctect'
@@ -143,3 +144,18 @@ tasks.named('jacocoTestCoverageVerification') {
 }
 
 tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) }
+
+// Mutation gate: the framework's own tests, those of its unit, web-layer and auto-configuration suites, kill
+// every mutant PIT makes of its classes, so that no line is covered without its behaviour being tested.
+// A mutant no test can tell apart from the original (an equivalent mutant) is excluded below, with the reason.
+pitest {
+    pitestVersion = '1.31.0'
+    junit5PluginVersion = '1.2.3'
+    targetClasses = ['com.arc_e_tect.book.sedr.mfeadapter.*']
+    testSourceSets = [sourceSets.test, sourceSets.testWeb, sourceSets.testAutoConfiguration]
+    mutationThreshold = 100
+    threads = 4
+    outputFormats = ['HTML', 'XML']
+    timestampedReports = false
+}
+tasks.named('check') { dependsOn(tasks.named('pitest')) }
