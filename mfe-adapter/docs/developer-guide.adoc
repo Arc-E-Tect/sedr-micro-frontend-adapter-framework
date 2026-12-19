@@ -740,11 +740,12 @@ SecurityFilterChain securityFilterChain(HttpSecurity http, OidcLogin oidcLogin,
                     .requestMatchers("/auth/**").permitAll()
                     .anyRequest().authenticated())
             .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens));
-    oidcLogin.customize(http);
+    oidcLogin.applyTo(http);
     return http.build();
 }
 ----
 
+Only a chain that calls `applyTo` has the login, so an MFA with more than one chain adds it to the chain for its pages, and not to one for, say, its administration.
 With such a chain, Spring Security redirects a request without a session to `/auth/login`.
 An MFE that expects `401`, as it gets from the framework's chain, needs an `authenticationEntryPoint` in `http.exceptionHandling(…)`.
 The `csrf` line gives the chain the CSRF protection of the framework's chain; see <<_csrf_protection>>.

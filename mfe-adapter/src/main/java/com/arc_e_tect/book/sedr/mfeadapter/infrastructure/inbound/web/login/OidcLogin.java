@@ -1,6 +1,5 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login;
 
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;
@@ -21,9 +20,13 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
  * and {@code /auth/callback}.
  *
  * <p>The framework's chain has it when login is on.
- * An MFA with a chain of its own adds it with {@code oidcLogin.customize(http)}.
+ * An MFA with a chain of its own adds it with {@code oidcLogin.applyTo(http)}; a chain that doesn't
+ * has no login.
+ *
+ * <p>It is no {@code Customizer<HttpSecurity>} on purpose: Spring Security applies a bean of that type
+ * to every chain of the application.
  */
-public class OidcLogin implements Customizer<HttpSecurity> {
+public class OidcLogin {
 
     static final String LOGIN_PATH = "/auth/login";
     private static final String CALLBACK_PATH = "/auth/callback";
@@ -52,8 +55,12 @@ public class OidcLogin implements Customizer<HttpSecurity> {
         this.users = users;
     }
 
-    @Override
-    public void customize(HttpSecurity http) {
+    /**
+     * Adds the login to a chain.
+     *
+     * @param http the chain being built
+     */
+    public void applyTo(HttpSecurity http) {
         LoginFailureHandler failureHandler = new LoginFailureHandler();
         // The login's own session holds the tokens only until the success handler replaces it
         OAuth2AuthorizedClientRepository authorizedClients = new HttpSessionOAuth2AuthorizedClientRepository();
