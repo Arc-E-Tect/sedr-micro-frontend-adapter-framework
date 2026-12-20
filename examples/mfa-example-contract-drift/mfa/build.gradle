@@ -91,10 +91,10 @@ testing {
                 testTask.configure {
                     shouldRunAfter contractTest
                     systemProperty 'example.dir', layout.projectDirectory.dir('..').asFile.path
-                    // What it copies: the example, without what a build makes
+                    // What it copies: the example, without what a build makes; nor is PIT's history, which pitest writes, an input
                     inputs.files(fileTree('..') {
                         include 'apionly.yaml', 'openapi/**', 'mfa/**'
-                        exclude 'mfa/build/**', 'mfa/.gradle/**', 'mfa/node_modules/**'
+                        exclude 'mfa/build/**', 'mfa/.gradle/**', 'mfa/node_modules/**', 'mfa/.pitest-history/**'
                     }).withPropertyName('example')
                     // Each test builds a copy of the example, which takes minutes
                     timeout = java.time.Duration.ofMinutes(30)
