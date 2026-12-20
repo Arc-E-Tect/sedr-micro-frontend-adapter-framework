@@ -1851,6 +1851,73 @@ The following table lists every supported property.
   See <<_mutual_tls>>.
 |===
 
+== Testing Your MFA
+
+The framework is tested on its own, so an MFA tests only what it adds: its configuration and its implementations of the plug points.
+The examples in `examples/` show a test for each part:
+
+[cols="2,4,3"]
+|===
+| Part | Test | Example
+
+| An implementation of a plug point, such as a `RequestTransformer` or a `RoutingStrategy`
+| A unit test, without a Spring context, of each thing it does and of each case its `supports` method tells apart.
+| `EnglishToDutchResponseTransformerTest` in `mfa-example-payload-shaping`
+
+| A `@Configuration` class of the MFA
+| A unit test that calls each `@Bean` method and checks what it returns.
+| `SecurityMfaConfigurationTest` in `mfa-example-security`
+
+| The application as a whole
+| A `@SpringBootTest` that starts it with its profile.
+| `MfeAdapterApplicationTest` in each example
+
+| The scope of the MFA
+| ArchUnit tests: the MFA holds no copy of the framework, serves one MFE and talks to one microservice.
+| `FrameworkUsageArchitectureTest` and `MfaScopeArchitectureTest` in each example
+
+| The API that the MFA offers the MFE
+| Contract tests against the MFA, with the microservice simulated by stubs from the same contract.
+| The `contractTest` suite of `mfa-example-contract-drift`
+|===
+
+Judge the tests with a mutation gate over the MFA's own classes, as the examples do.
+https://pitest.org[PIT] changes the MFA's code, and the tests must catch at least 90% of the changes:
+
+.build.gradle of the MFA
+[source,groovy]
+----
+plugins {
+    id 'info.solidsoft.pitest' version '1.19.0'
+}
+
+dependencies {
+    // PIT's history: incremental mutation analysis
+    pitest 'org.pitest:pitest-history-plugin:0.0.1'
+}
+
+pitest {
+    pitestVersion = '1.31.0'
+    junit5PluginVersion = '1.2.3'
+    targetClasses = ['com.example.mfa.*']
+    excludedClasses = ['com.example.mfa.MfaApplication']
+    mutationThreshold = 90
+    historyInputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+    historyOutputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+}
+
+tasks.named('check') { dependsOn(tasks.named('pitest')) }
+----
+
+`targetClasses` names the MFA's own package, so PIT leaves the framework alone: the framework has gates of its own.
+The application class has nothing to test, so leave it out.
+An MFA whose application class is its only class, such as `vanilla-mfa`, needs no gate.
+
+A test that starts the application can miss a change that PIT makes to a `@Configuration` class.
+Spring keeps the context of an earlier run, which holds the beans as they were before the change.
+Test the `@Bean` methods directly, as `SecurityMfaConfigurationTest` does.
+For a context that only one test class uses, such as that of the security example's gateway, `@DirtiesContext` makes each run build its own.
+
 == Test Levels
 
 The framework's tests are split by level, each level a Gradle test suite with a source folder of its own:
@@ -1869,7 +1936,7 @@ The framework's tests are split by level, each level a Gradle test suite with a 
 
 | `testAutoConfiguration`
 | `mfe-adapter/src/testAutoConfiguration`
-| The auto-configuration, its switches and its plug points, through `WebApplicationContextRunner`, as `MfeAdapterAutoConfigurationTest` does.
+| The auto-configuration, its switches and its plug points, through `WebApplicationContextRunner`, as `MfeAdapterAutoConfigurationTest` does: for each plug point, that the framework uses the MFA's own implementation.
 
 | `testArchitecture`
 | `mfe-adapter/src/testArchitecture`
