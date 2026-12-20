@@ -12,6 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -39,7 +40,12 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
  * The check of the inner token in the running microservice: with {@code familyties.security.enabled=true}
  * only a user with the right role gets an answer; without it everybody does.
  * The Authorization Service is a stub ({@link StubAuthorizationService}).
+ *
+ * <p>Each run starts the application anew: the security beans are made when it starts, so a context
+ * that Spring kept from an earlier run wouldn't show a change to {@code SecurityConfiguration}, such
+ * as one that PIT makes. No other test shares these contexts, so a normal run costs nothing more.
  */
+@DirtiesContext
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.datasource.url=jdbc:h2:mem:security-test;DB_CLOSE_DELAY=-1")
 @DisplayName("The microservice's security")
