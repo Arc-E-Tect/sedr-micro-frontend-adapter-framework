@@ -1,6 +1,23 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
 import java.util.Map;
+import com.arc_e_tect.book.sedr.mfeadapter.application.exception.ValidationException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ValidationResult;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.FallbackStrategy;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionExtractionStrategy;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionedPath;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import reactor.core.publisher.Mono;
+import java.net.URI;
+import java.util.concurrent.atomic.AtomicReference;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.OidcLogin;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterExceptionHandler;
@@ -83,6 +100,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -647,6 +665,90 @@ class MfeAdapterAutoConfigurationTest {
     }
 
     @Nested
+    @DisplayName("uses the MFA's own implementation of a plug point")
+    class PlugPoints {
+
+        private final ProxiedRequest request = ProxiedRequest.builder().method("GET").path("/v1/familyties").build();
+
+        @Test
+        @DisplayName("RequestValidator: a request it rejects doesn't reach the microservice")
+        void requestValidator() {
+            MicroserviceClientPort microservice = mock(MicroserviceClientPort.class);
+            RequestValidator rejectsAll = rejected -> ValidationResult.failure(List.of("rejected by the MFA"));
+            contextRunner.withBean(MicroserviceClientPort.class, () -> microservice)
+                    .withBean(RequestValidator.class, () -> rejectsAll).run(context -> {
+                        assertThatThrownBy(() -> context.getBean(HandleRequestUseCase.class).handle(request, null))
+                                .isInstanceOf(ValidationException.class)
+                                .hasMessageContaining("rejected by the MFA");
+                        verifyNoInteractions(microservice);
+                    });
+        }
+
+        @Test
+        @DisplayName("RequestTransformer: the microservice gets the request as the transformer changed it")
+        void requestTransformer() {
+            MicroserviceClientPort microservice = mock(MicroserviceClientPort.class);
+            ProxiedRequest transformed = ProxiedRequest.builder().method("GET").path("/v1/transformed").build();
+            RequestTransformer transformer = original -> transformed;
+            contextRunner.withBean(MicroserviceClientPort.class, () -> microservice)
+                    .withBean(RequestTransformer.class, () -> transformer).run(context -> {
+                        context.getBean(HandleRequestUseCase.class).handle(request, null);
+                        verify(microservice).forward(transformed, null);
+                    });
+        }
+
+        @Test
+        @DisplayName("ResponseTransformer: the MFE gets the response as the transformer changed it")
+        void responseTransformer() {
+            MicroserviceClientPort microservice = mock(MicroserviceClientPort.class);
+            ProxiedResponse fromMicroservice = ProxiedResponse.builder().statusCode(200).build();
+            ProxiedResponse transformed = ProxiedResponse.builder().statusCode(200).build();
+            given(microservice.forward(request, null)).willReturn(fromMicroservice);
+            ResponseTransformer transformer = (response, original) -> transformed;
+            contextRunner.withBean(MicroserviceClientPort.class, () -> microservice)
+                    .withBean(ResponseTransformer.class, () -> transformer).run(context ->
+                            assertThat(context.getBean(HandleRequestUseCase.class).handle(request, null))
+                                    .isSameAs(transformed));
+        }
+
+        @Test
+        @DisplayName("RoutingStrategy: the microservice client calls the path that the strategy resolves")
+        void routingStrategy() {
+            AtomicReference<URI> called = new AtomicReference<>();
+            WebClient microserviceWebClient = WebClient.builder()
+                    .baseUrl("http://localhost:8082")
+                    .exchangeFunction(outbound -> {
+                        called.set(outbound.url());
+                        return Mono.just(ClientResponse.create(HttpStatus.OK).build());
+                    })
+                    .build();
+            RoutingStrategy routing = routed -> "/v2/routed";
+            contextRunner.withBean("microserviceWebClient", WebClient.class, () -> microserviceWebClient)
+                    .withBean(RoutingStrategy.class, () -> routing).run(context -> {
+                        context.getBean(MicroserviceClientPort.class).forward(request, null);
+                        assertThat(called.get()).hasPath("/v2/routed");
+                    });
+        }
+
+        @Test
+        @DisplayName("VersionExtractionStrategy: the pipeline gets the version and the path that the strategy extracts")
+        void versionExtractionStrategy() throws Exception {
+            HandleRequestUseCase pipeline = mock(HandleRequestUseCase.class);
+            given(pipeline.handle(any(), any())).willReturn(ProxiedResponse.builder().statusCode(200).build());
+            VersionExtractionStrategy versions = incoming -> new VersionedPath("v3", "/familyties");
+            contextRunner.withBean(HandleRequestUseCase.class, () -> pipeline)
+                    .withBean(VersionExtractionStrategy.class, () -> versions).run(context -> {
+                        context.getBean(MfeAdapterProxy.class)
+                                .forward(new MockHttpServletRequest("GET", "/v3/familyties"));
+                        ArgumentCaptor<ProxiedRequest> forwarded = ArgumentCaptor.forClass(ProxiedRequest.class);
+                        verify(pipeline).handle(forwarded.capture(), any());
+                        assertThat(forwarded.getValue().getVersion()).isEqualTo("v3");
+                        assertThat(forwarded.getValue().getPath()).isEqualTo("/familyties");
+                    });
+        }
+    }
+
+    @Nested
     @DisplayName("with the catch-all proxy switched off")
     class CatchAllProxyOff {
 
@@ -710,6 +812,22 @@ class MfeAdapterAutoConfigurationTest {
                                 .hasMessage("The microservice is unavailable");
                         verifyNoInteractions(microservice);
                     });
+        }
+
+        @Test
+        @DisplayName("uses the MFA's own FallbackStrategy when the circuit is open")
+        void fallbackStrategy() {
+            CircuitBreakerRegistry breakers = CircuitBreakerRegistry.ofDefaults();
+            breakers.circuitBreaker("microservice").transitionToForcedOpenState();
+            ProxiedRequest request = ProxiedRequest.builder().method("GET").path("/v1/familyties").build();
+            ProxiedResponse fallback = ProxiedResponse.builder().statusCode(200).build();
+            FallbackStrategy own = (failed, failure) -> fallback;
+            contextRunner.withPropertyValues(CIRCUIT_BREAKER + "=true")
+                    .withBean(CircuitBreakerFactory.class, () -> implementation(breakers))
+                    .withBean(MicroserviceClientPort.class, () -> mock(MicroserviceClientPort.class))
+                    .withBean(FallbackStrategy.class, () -> own).run(context ->
+                            assertThat(context.getBean(HandleRequestUseCase.class).handle(request, null))
+                                    .isSameAs(fallback));
         }
 
         @Test
