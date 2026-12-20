@@ -120,14 +120,15 @@ A test that covers a line without checking what it does fails that gate.
 `./gradlew pitest` runs it alone, with its report in `mfe-adapter/build/reports/pitest/index.html`.
 The component tests have a mutation gate of their own: they must catch at least 90% of the changes PIT makes to the framework's code.
 `./gradlew :reference-app:pitest` runs it alone, in about 11 minutes, with its report in `mfe-adapter/reference-app/build/reports/pitest/index.html`.
-Both gates analyse incrementally: PIT keeps a history in `build/pitest-history`, and re-tests only the mutants whose class or tests changed since.
+Both gates analyse incrementally: PIT keeps a history in `.pitest-history`, and re-tests only the mutants whose class or tests changed since.
+The history sits outside `build`, and no Delete task names it: Gradle would delete it as a stale output, such as the history that CI restores into a fresh checkout.
 In CI, pull requests start from the history of main's last build, and only main's builds save theirs.
 The reference app's gate runs in a CI job of its own, beside the framework's check, so that each fits its time limit when PIT analyses every mutant.
 A weekly run starts without a history, so that PIT analyses every mutant, and catches what it can't tell from the classes, such as a changed configuration file.
 The release workflows don't run the gates again.
 Family Ties and the examples gate their own code at 90%, each with `./gradlew pitest` in its build, as part of its `check`.
 vanilla-mfa has no gate, because its application class is its only class.
-Locally, `./gradlew clean` removes the history, so the next run analyses everything.
+`./gradlew clean` leaves the history, which stays valid, because PIT checks each class and test for changes; delete the project's `.pitest-history` to make the next run analyse everything.
 See [the developer guide](mfe-adapter/docs/developer-guide.adoc#test-levels) for where a new test belongs, and [Testing Your MFA](mfe-adapter/docs/developer-guide.adoc#testing-your-mfa) for how an MFA tests its own code.
 
 ## Development Setup

@@ -82,9 +82,10 @@ pitest {
     threads = 4
     outputFormats = ['HTML', 'XML']
     timestampedReports = false
-    // Re-analyses only the mutants whose class or tests changed since the history was written
-    historyInputLocation = layout.buildDirectory.file('pitest-history/history.bin')
-    historyOutputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+    // Re-analyses only the mutants whose class or tests changed since the history was written. Outside build/,
+    // where Gradle would delete the history that CI restores as a stale output; nothing else may delete it
+    historyInputLocation = layout.projectDirectory.file('.pitest-history/history.bin')
+    historyOutputLocation = layout.projectDirectory.file('.pitest-history/history.bin')
 }
 
 tasks.named('check') { dependsOn(tasks.named('pitest')) }

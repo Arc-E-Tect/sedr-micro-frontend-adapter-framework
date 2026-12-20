@@ -1902,12 +1902,16 @@ pitest {
     targetClasses = ['com.example.mfa.*']
     excludedClasses = ['com.example.mfa.MfaApplication']
     mutationThreshold = 90
-    historyInputLocation = layout.buildDirectory.file('pitest-history/history.bin')
-    historyOutputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+    historyInputLocation = layout.projectDirectory.file('.pitest-history/history.bin')
+    historyOutputLocation = layout.projectDirectory.file('.pitest-history/history.bin')
 }
 
 tasks.named('check') { dependsOn(tasks.named('pitest')) }
 ----
+
+Keep the history outside `build`, and let git ignore it.
+Gradle deletes a file in `build` that it didn't write itself, so a history that CI restores there into a fresh checkout would be gone before PIT reads it.
+For the same reason, no Delete task, `clean` included, may name the history: Gradle then counts it as an output of its own, and deletes it as well.
 
 `targetClasses` names the MFA's own package, so PIT leaves the framework alone: the framework has gates of its own.
 The application class has nothing to test, so leave it out.

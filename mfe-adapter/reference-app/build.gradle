@@ -46,9 +46,10 @@ pitest {
     additionalMutableCodePaths = project(':').sourceSets.main.output.classesDirs.files
     testSourceSets = [sourceSets.testComponent]
     mutationThreshold = 90
-    // Re-analyses only the mutants whose class or tests changed since the history was written; CI keeps it (see build.yml)
-    historyInputLocation = layout.buildDirectory.file('pitest-history/history.bin')
-    historyOutputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+    // Re-analyses only the mutants whose class or tests changed since the history was written; CI keeps it (see build.yml).
+    // Outside build/, where Gradle would delete the history that CI restores as a stale output; nothing else may delete it
+    historyInputLocation = layout.projectDirectory.file('.pitest-history/history.bin')
+    historyOutputLocation = layout.projectDirectory.file('.pitest-history/history.bin')
     threads = 4
     // A component test starts the application, which takes longer than PIT's default allows
     timeoutConstInMillis = 10000

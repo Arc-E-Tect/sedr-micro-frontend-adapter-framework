@@ -72,7 +72,7 @@ jobs:
         if: matrix.project == 'mfe-adapter' && github.event_name != 'schedule'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: mfe-adapter/build/pitest-history
+          path: mfe-adapter/.pitest-history
           key: pitest-history-framework-${{ github.run_id }}
           restore-keys: pitest-history-framework-
 
@@ -85,7 +85,7 @@ jobs:
         if: matrix.project == 'mfe-adapter' && github.event_name != 'pull_request' && success()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: mfe-adapter/build/pitest-history
+          path: mfe-adapter/.pitest-history
           key: pitest-history-framework-${{ github.run_id }}
 
       - name: Name the reports
@@ -131,7 +131,7 @@ jobs:
         if: github.event_name != 'schedule'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: mfe-adapter/reference-app/build/pitest-history
+          path: mfe-adapter/reference-app/.pitest-history
           key: pitest-history-reference-app-${{ github.run_id }}
           restore-keys: pitest-history-reference-app-
 
@@ -143,7 +143,7 @@ jobs:
         if: github.event_name != 'pull_request' && success()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: mfe-adapter/reference-app/build/pitest-history
+          path: mfe-adapter/reference-app/.pitest-history
           key: pitest-history-reference-app-${{ github.run_id }}
 
       - name: Upload the report
