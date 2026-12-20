@@ -97,7 +97,9 @@ const buildScripts = (build) => [`${build}/build.gradle`,
 
 for (const project of projects) {
     // The pull request and main's build have run the mutation gate already (decision 10 on #26)
-    const mutationTested = project.gradleBuilds.flatMap(buildScripts).some((script) => read(script).includes("id 'info.solidsoft.pitest'"));
+    // The PIT plugin, by its id or through a version catalog's alias, such as ftlibs.plugins.info.solidsoft.pitest
+    const mutationTested = project.gradleBuilds.flatMap(buildScripts)
+        .some((script) => /id 'info\.solidsoft\.pitest'|alias\([a-z]+\.plugins\.info\.solidsoft\.pitest\)/.test(read(script)));
     if (mutationTested) {
         test(`${name(project)}'s release workflow builds without running the mutation gate again`, () => {
             const workflow = read(`.github/workflows/${name(project)}-release.yml`);

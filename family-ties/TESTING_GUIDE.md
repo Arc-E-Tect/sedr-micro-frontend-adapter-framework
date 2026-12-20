@@ -66,7 +66,7 @@ Family Ties uses Gradle's testing suites DSL to organize tests into multiple cat
 | **testE2E** | End-to-end tests | PostgreSQL + Containerized app | ❌ No - Independent |
 
 **Test Dependency Chain:**
-1. `check` runs fast tests: `test`, `testComponent`, `testArchitecture` (~30 seconds)
+1. `check` runs fast tests: `test`, `testComponent`, `testArchitecture` (~30 seconds), and the mutation gate over `test` and `testComponent` (about 1.5 minutes without a history)
 2. `testContract` and `testSystem` run in parallel (both depend on testComponent)
 3. `testE2E` runs independently and validates E2E env consistency before startup
 
@@ -89,6 +89,10 @@ The `check` task is optimized for fast developer feedback and includes:
 - Component tests (`testComponent`) 
 - Architecture validation (`testArchitecture`)
 - A check that the boot jar contains no keystore (`verifyNoKeystoreInJar`); keystores are provided at runtime
+- The mutation gate (`pitest`): [PIT](https://pitest.org) changes the application's code, and the unit and component tests must catch at least 90% of the changes
+
+The mutation gate keeps a history in `app/build/pitest-history`, and re-tests only the changes whose class or tests changed since; `./gradlew clean` removes it.
+A test that keeps a Spring context of its own, such as `SecurityTest`, is marked `@DirtiesContext` when it checks beans that are made at startup: otherwise Spring reuses a context from before PIT's change, and the change goes unnoticed.
 
 ### Complete QA Pipeline
 
@@ -305,6 +309,7 @@ build/reports/tests/testE2E/           # E2E test report (if run)
 build/reports/cucumber/testSystem/     # Cucumber HTML report (system)
 build/reports/cucumber/testE2E/        # Cucumber HTML report (E2E, if run)
 build/reports/jacoco/test/             # Code coverage report
+build/reports/pitest/                  # Mutation report
 ```
 
 ## Troubleshooting

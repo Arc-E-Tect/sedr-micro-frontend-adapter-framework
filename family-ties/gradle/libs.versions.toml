@@ -11,6 +11,7 @@ org-owasp-dependencycheck = { id = "org.owasp.dependencycheck", version.ref = "o
 com-github-jk1-dependency-license-report = { id = "com.github.jk1.dependency-license-report", version.ref = "jk1-dependency-license-report" }
 org-cyclonedx-bom = { id = "org.cyclonedx.bom", version.ref = "cyclonedx-bom" }
 docker-compose = { id = "com.avast.gradle.docker-compose", version.ref = "docker-compose" }
+info-solidsoft-pitest = { id = "info.solidsoft.pitest", version.ref = "pitest-gradle-plugin" }
 
 [versions]
 
@@ -40,6 +41,10 @@ jacoco = "0.8.16"
 asciidoctor = "4.0.5"
 asciidoctorj = "3.1.0"
 owasp-depencycheck = "13.1.0"
+pitest-tool = "1.31.0"
+pitest-junit5-plugin = "1.2.3"
+pitest-gradle-plugin = "1.19.0"
+pitest-history-plugin = "0.0.1"
 
 [libraries]
 
@@ -78,4 +83,6 @@ testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupit
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
 testcontainers-compose = { module = "org.testcontainers:testcontainers", version.ref = "testcontainers" }
 wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
+
+pitest-history-plugin = { module = "org.pitest:pitest-history-plugin", version.ref = "pitest-history-plugin" }
 
