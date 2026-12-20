@@ -2,6 +2,7 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
 
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.WebAddress;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.UpstreamFailures;
+import org.springframework.beans.BeanUtils;
 import org.springframework.boot.context.properties.source.InvalidConfigurationPropertyValueException;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientProperties;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientPropertiesMapper;
@@ -60,9 +61,18 @@ public final class LoginClientRegistrations {
         properties.getRegistration().forEach((id, registration) -> {
             String grantType = registration.getAuthorizationGrantType();
             if (grantType == null || AuthorizationGrantType.AUTHORIZATION_CODE.getValue().equals(grantType)) {
-                login.getRegistration().put(id, registration);
+                login.getRegistration().put(id, withAuthorizationCode(registration));
             }
         });
+        return login;
+    }
+
+    // Spring Boot defaults the grant type only for a provider that it discovers, or knows;
+    // the login's is authorization_code whatever the provider. A copy: the application's properties stay as they are
+    private static OAuth2ClientProperties.Registration withAuthorizationCode(OAuth2ClientProperties.Registration registration) {
+        OAuth2ClientProperties.Registration login = new OAuth2ClientProperties.Registration();
+        BeanUtils.copyProperties(registration, login);
+        login.setAuthorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE.getValue());
         return login;
     }
 
