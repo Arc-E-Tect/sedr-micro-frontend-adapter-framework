@@ -88,6 +88,25 @@ for (const project of projects) {
     });
 }
 
+/** The build scripts of a Gradle build: its own, if it has one, and its subprojects'. */
+const buildScripts = (build) => [`${build}/build.gradle`,
+    ...fs.readdirSync(path.join(root, build), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => `${build}/${entry.name}/build.gradle`)]
+    .filter(exists);
+
+for (const project of projects) {
+    // The pull request and main's build have run the mutation gate already (decision 10 on #26)
+    const mutationTested = project.gradleBuilds.flatMap(buildScripts).some((script) => read(script).includes("id 'info.solidsoft.pitest'"));
+    if (mutationTested) {
+        test(`${name(project)}'s release workflow builds without running the mutation gate again`, () => {
+            const workflow = read(`.github/workflows/${name(project)}-release.yml`);
+            assert.match(workflow, /run: \.\/gradlew build -x pitest\n/);
+            assert.doesNotMatch(workflow, /run: \.\/gradlew build\n/);
+        });
+    }
+}
+
 test('no release configuration is left at the repository root, where nothing would run it', () => {
     assert.ok(!exists('release.config.js'));
 });

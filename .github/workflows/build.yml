@@ -10,6 +10,9 @@ on:
   push:
     branches:
       - main
+  # Without PIT's history, so that the mutation gates analyse every mutant once a week
+  schedule:
+    - cron: '0 3 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -64,9 +67,25 @@ jobs:
         with:
           cache-read-only: ${{ github.event_name != 'push' }}
 
+      # PIT analyses incrementally, from the history of main's last build; a pull request's history is never saved
+      - name: Restore PIT's history
+        if: matrix.project == 'mfe-adapter' && github.event_name != 'schedule'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mfe-adapter/**/build/pitest-history
+          key: pitest-history-${{ github.run_id }}
+          restore-keys: pitest-history-
+
       - name: Check
         working-directory: ${{ matrix.project }}
         run: ./gradlew check
+
+      - name: Save PIT's history
+        if: matrix.project == 'mfe-adapter' && github.event_name != 'pull_request' && success()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mfe-adapter/**/build/pitest-history
+          key: pitest-history-${{ github.run_id }}
 
       - name: Name the reports
         if: failure()
@@ -264,7 +283,7 @@ jobs:
         uses: ./.github/actions/setup-gitleaks
 
       - name: Test the Git hooks and the release scripts
-        run: node --test .githooks/*.test.js release/*.test.js
+        run: node --test .githooks/*.test.js release/*.test.js .github/*.test.js
 
   Secret-Scan:
     name: Scan for secrets
