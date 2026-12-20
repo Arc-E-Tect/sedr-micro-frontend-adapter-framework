@@ -14,6 +14,7 @@ plugins {
 	id 'jacoco'
 	alias(ftlibs.plugins.asciidoctor)
 	alias(ftlibs.plugins.docker.compose)
+	alias(ftlibs.plugins.info.solidsoft.pitest)
 }
 
 // Helper function to load environment variables from .env file
@@ -139,6 +140,9 @@ dependencies {
 	testImplementation(ftlibs.wiremock.standalone)
 
 	byteBuddyAgent(ftlibs.byte.buddy.agent)
+
+	// PIT's history, which its incremental analysis needs, is a plugin of its own since PIT 1.22
+	pitest(ftlibs.pitest.history.plugin)
 
 	asciidoctorExt(ftlibs.asciidoctorj)
 }
@@ -834,6 +838,25 @@ tasks.register("docs") {
 tasks.named("check") {
 	dependsOn(tasks.named("jacocoTestCoverageVerification"))
 	dependsOn(tasks.named("jacocoAllTestReport"))
+}
+
+// Mutation gate: PIT changes the application's classes, and the unit and component tests, the suites that check
+// runs without a deployment, must catch at least 90% of the changes
+pitest {
+	pitestVersion = ftlibs.versions.pitest.tool.get()
+	junit5PluginVersion = ftlibs.versions.pitest.junit5.plugin.get()
+	targetClasses = ['com.arc_e_tect.book.sedr.familyties.*']
+	testSourceSets = [sourceSets.test, sourceSets.testComponent]
+	mutationThreshold = 90
+	threads = 4
+	outputFormats = ['HTML', 'XML']
+	timestampedReports = false
+	// Re-analyses only the mutants whose class or tests changed since the history was written; CI keeps it
+	historyInputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+	historyOutputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+}
+tasks.named("check") {
+	dependsOn(tasks.named("pitest"))
 }
 
 dependencyCheck {
