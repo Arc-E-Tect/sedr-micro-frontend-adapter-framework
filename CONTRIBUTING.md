@@ -122,6 +122,7 @@ The component tests have a mutation gate of their own: they must catch at least 
 `./gradlew :reference-app:pitest` runs it alone, in about 11 minutes, with its report in `mfe-adapter/reference-app/build/reports/pitest/index.html`.
 Both gates analyse incrementally: PIT keeps a history in `build/pitest-history`, and re-tests only the mutants whose class or tests changed since.
 In CI, pull requests start from the history of main's last build, and only main's builds save theirs.
+The reference app's gate runs in a CI job of its own, beside the framework's check, so that each fits its time limit when PIT analyses every mutant.
 A weekly run starts without a history, so that PIT analyses every mutant, and catches what it can't tell from the classes, such as a changed configuration file.
 The release workflow doesn't run the gates again.
 Locally, `./gradlew clean` removes the history, so the next run analyses everything.
