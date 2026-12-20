@@ -40,6 +40,22 @@ class LoginClientRegistrationsTest {
     }
 
     @Test
+    @DisplayName("a login registration without a grant type → authorization_code, also without issuer-uri, and the application's properties left alone")
+    void defaultGrantType() {
+        OAuth2ClientProperties properties = properties();
+        OAuth2ClientProperties.Provider provider = new OAuth2ClientProperties.Provider();
+        provider.setAuthorizationUri("https://idp.example.com/authorize");
+        provider.setTokenUri("https://idp.example.com/token");
+        provider.setJwkSetUri("https://idp.example.com/keys");
+        properties.getProvider().put("idp", provider);
+
+        ClientRegistration login = LoginClientRegistrations.only(LoginClientRegistrations.of(properties));
+
+        assertThat(login.getAuthorizationGrantType()).isEqualTo(AuthorizationGrantType.AUTHORIZATION_CODE);
+        assertThat(properties.getRegistration().get("oidc").getAuthorizationGrantType()).isNull();
+    }
+
+    @Test
     @DisplayName("a provider that can't be reached for its discovery document → 503 at the login, not at startup")
     void providerUnreachable() {
         OAuth2ClientProperties properties = properties();
@@ -54,11 +70,10 @@ class LoginClientRegistrationsTest {
                 .isInstanceOf(UpstreamUnavailableException.class);
     }
 
-    // The login's registration, with a provider of another name, next to the token exchange's
+    // The login's registration, without a grant type and with a provider of another name, next to the token exchange's
     private static OAuth2ClientProperties properties() {
         OAuth2ClientProperties properties = new OAuth2ClientProperties();
         OAuth2ClientProperties.Registration login = new OAuth2ClientProperties.Registration();
-        login.setAuthorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE.getValue());
         login.setClientId("an-mfa");
         login.setProvider("idp");
         login.setScope(Set.of("openid"));

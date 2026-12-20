@@ -697,6 +697,7 @@ An address that browsers and servers may read differently, with a backslash, `//
 
 The MFA doesn't start with login on unless there is exactly one client registration for it, with an absolute `redirect-uri` and the scope `openid`, and every address in `mfe-adapter.login` is usable.
 Registrations with another grant type than `authorization_code`, the default, aren't the login's, such as that of the <<_token_exchange,token exchange>>.
+A registration without a grant type is the login's, with `authorization_code`, also when it names the provider's addresses instead of an `issuer-uri`.
 The `redirect-uri` can't contain `{baseUrl}`, because that follows the request's `Host` header.
 
 The provider's discovery document is fetched at the first login, so the MFA also starts while the provider is down.
