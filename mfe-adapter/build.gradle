@@ -147,7 +147,8 @@ tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) 
 
 // Mutation gate: the framework's own tests, those of its unit, web-layer and auto-configuration suites, kill
 // every mutant PIT makes of its classes, so that no line is covered without its behaviour being tested.
-// A mutant no test can tell apart from the original (an equivalent mutant) is excluded below, with the reason.
+// A mutant no test can tell apart from the original (an equivalent mutant) is a sign that the code can be simpler:
+// simplify the code rather than exclude the mutant (see the developer guide's Test Levels).
 pitest {
     pitestVersion = '1.31.0'
     junit5PluginVersion = '1.2.3'
