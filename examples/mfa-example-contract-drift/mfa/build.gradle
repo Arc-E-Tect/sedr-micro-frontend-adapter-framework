@@ -2,6 +2,7 @@ plugins {
     id 'org.springframework.boot' version '4.2.0'
     id 'java'
     id 'jacoco'
+    id 'info.solidsoft.pitest' version '1.19.0'
     // Generates the contract tests and the microservice's stubs from the subscribed contract,
     // and applies the API-Only Subscriber, which fetches and locks it
     id 'com.arc-e-tect.api-only-transcriberj' version '0.21.2'
@@ -36,6 +37,9 @@ dependencies {
     // What the generated contract tests need
     transcriberjEmitters 'com.arc-e-tect:api-only-transcriberj-restdocs:0.5.2'
     transcriberjEmitters 'com.arc-e-tect:api-only-transcriberj-wiremock:0.3.1'
+
+    // PIT's history: incremental mutation analysis
+    pitest 'org.pitest:pitest-history-plugin:0.0.1'
 }
 
 // ---------------------------------------------------------------------------
@@ -142,6 +146,25 @@ tasks.named('jacocoTestCoverageVerification') {
 }
 
 tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) }
+
+// Mutation gate: PIT changes the example's own classes, and its tests must catch at least 90% of the changes.
+// The framework is gated in mfe-adapter; the main class is left out, as it is from coverage.
+pitest {
+    pitestVersion = '1.31.0'
+    junit5PluginVersion = '1.2.3'
+    targetClasses = ['com.arc_e_tect.examples.mfeadapter.*']
+    excludedClasses = ['com.arc_e_tect.examples.mfeadapter.MfeAdapterApplication']
+    testSourceSets = [sourceSets.test]
+    mutationThreshold = 90
+    threads = 4
+    outputFormats = ['HTML', 'XML']
+    timestampedReports = false
+    // Re-analyses only the mutants whose class or tests changed since the history was written
+    historyInputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+    historyOutputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+}
+
+tasks.named('check') { dependsOn(tasks.named('pitest')) }
 
 // ---------------------------------------------------------------------------
 // The contract. The API-Only Publisher builds it from ../openapi/ into build/, as

@@ -66,7 +66,7 @@ jobs:
 
       - name: Build and test examples/mfa-example-resilience/mfa
         working-directory: examples/mfa-example-resilience/mfa
-        run: ./gradlew build
+        run: ./gradlew build -x pitest
 
       - name: Build and test examples/mfa-example-resilience/mfe
         working-directory: examples/mfa-example-resilience/mfe

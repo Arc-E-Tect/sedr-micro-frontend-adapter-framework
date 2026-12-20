@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -32,7 +33,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The example's API gateway in front of a real HTTP server (WireMock) standing in
  * for the MFA: it checks the MFE's API key, replaces it with the headers the MFA
  * trusts, and never passes on such headers from the caller.
+ *
+ * <p>Each run builds its own context: a context that Spring kept from an earlier run wouldn't show
+ * a change to the gateway's routes, such as one that PIT makes.
  */
+@DirtiesContext
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "gateway.api-keys.writer-key=WRITE",
         "gateway.api-keys.reader-key=READ"

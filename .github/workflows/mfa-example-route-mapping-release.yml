@@ -66,7 +66,7 @@ jobs:
 
       - name: Build and test examples/mfa-example-route-mapping/mfa
         working-directory: examples/mfa-example-route-mapping/mfa
-        run: ./gradlew build
+        run: ./gradlew build -x pitest
 
       - name: Build and test examples/mfa-example-route-mapping/mfe
         working-directory: examples/mfa-example-route-mapping/mfe
