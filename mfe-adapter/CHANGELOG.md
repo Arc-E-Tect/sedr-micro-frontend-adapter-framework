@@ -1,3 +1,13 @@
+## [0.0.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.0.1...mfe-adapter-v0.0.2) (2026-12-20)
+
+### ✅ Tests
+
+* **mfe-adapter:** gate the framework's tests on mutation, at 100% ([#127](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/127)) ([648d939](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/648d939b43cee8fb830cae1a4d05d8a9e0f7a28b)), references [#127](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/127)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** give the login's registration the grant type authorization_code when it has none ([#128](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/128)) ([014d283](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/014d283108488b2e2913a96476694dba0850db3b)), closes [#126](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/126), references [#128](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/128)
+
 ## [0.0.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.0.0...mfe-adapter-v0.0.1) (2026-12-19)
 
 ### ✅ Tests
