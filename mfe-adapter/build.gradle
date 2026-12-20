@@ -58,6 +58,8 @@ dependencies {
     compileOnly 'org.springframework.cloud:spring-cloud-commons'
 
     // Testing
+    // PIT's history, which its incremental analysis needs, is a plugin of its own since PIT 1.22
+    pitest 'org.pitest:pitest-history-plugin:0.0.1'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
@@ -147,13 +149,17 @@ tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) 
 
 // Mutation gate: the framework's own tests, those of its unit, web-layer and auto-configuration suites, kill
 // every mutant PIT makes of its classes, so that no line is covered without its behaviour being tested.
-// A mutant no test can tell apart from the original (an equivalent mutant) is excluded below, with the reason.
+// A mutant no test can tell apart from the original (an equivalent mutant) is a sign that the code can be simpler:
+// simplify the code rather than exclude the mutant (see the developer guide's Test Levels).
 pitest {
     pitestVersion = '1.31.0'
     junit5PluginVersion = '1.2.3'
     targetClasses = ['com.arc_e_tect.book.sedr.mfeadapter.*']
     testSourceSets = [sourceSets.test, sourceSets.testWeb, sourceSets.testAutoConfiguration]
     mutationThreshold = 100
+    // Re-analyses only the mutants whose class or tests changed since the history was written; CI keeps it (see build.yml)
+    historyInputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+    historyOutputLocation = layout.buildDirectory.file('pitest-history/history.bin')
     threads = 4
     outputFormats = ['HTML', 'XML']
     timestampedReports = false

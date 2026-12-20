@@ -6,8 +6,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -20,6 +23,7 @@ import org.springframework.web.context.WebApplicationContext;
 import javax.security.auth.x500.X500Principal;
 import java.security.cert.X509Certificate;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
@@ -47,6 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @ActiveProfiles("test")
 @DisplayName("Gateway trust through the gateway's client certificate")
+@ExtendWith(OutputCaptureExtension.class)
 class GatewayTrustTest {
 
     private static final String PATH = "/v1/familyties/lastnames/Smith";
@@ -99,10 +104,18 @@ class GatewayTrustTest {
         }
 
         @Test
-        @DisplayName("an unknown scope from the trusted gateway → 403")
-        void unknownScope_isRejected() throws Exception {
+        @DisplayName("the gateway's headers with a client certificate without a common name → 403")
+        void certificateWithoutCommonName_isRejected() throws Exception {
+            expectForbidden(mockMvc.perform(fromGateway(get(PATH), "O=Example", "READ")),
+                    "API key validation required");
+        }
+
+        @Test
+        @DisplayName("an unknown scope from the trusted gateway → 403, and a warning that says why")
+        void unknownScope_isRejected(CapturedOutput output) throws Exception {
             expectForbidden(mockMvc.perform(fromGateway(get(PATH), "CN=api-gateway", "READ_WRITE")),
                     "API key validation required");
+            assertThat(output).contains("Rejected request to '" + PATH + "': missing or unknown API-key scope");
         }
 
         @Test
@@ -130,6 +143,13 @@ class GatewayTrustTest {
         @DisplayName("the health endpoint needs no gateway")
         void health_needsNoGateway() throws Exception {
             mockMvc.perform(get("/actuator/health"))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("the info endpoint needs no gateway")
+        void info_needsNoGateway() throws Exception {
+            mockMvc.perform(get("/actuator/info"))
                     .andExpect(status().isOk());
         }
     }
@@ -209,7 +229,7 @@ class GatewayTrustTest {
     }
 
     // A request as the gateway sends it: its client certificate, the validated header and the scope
-    private static MockHttpServletRequestBuilder fromGateway(MockHttpServletRequestBuilder request,
+    static MockHttpServletRequestBuilder fromGateway(MockHttpServletRequestBuilder request,
                                                             String subject, String scope) {
         return request
                 .with(x509(certificate(subject)))

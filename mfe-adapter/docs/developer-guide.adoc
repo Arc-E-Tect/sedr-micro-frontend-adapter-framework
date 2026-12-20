@@ -1904,6 +1904,16 @@ Run the gate alone, and open its report:
 open build/reports/pitest/index.html
 ----
 
+The component tests have a mutation gate of their own, at 90%: PIT makes the same changes to the framework's code, and runs the `testComponent` suite against them.
+It doesn't ask for 100%, because the reference MFA uses the framework as it comes: plug points that it doesn't use, such as the routing strategies and the request validators, are tested at the lower levels.
+The run starts the application for every change, so it takes about 11 minutes:
+
+[source,bash]
+----
+./gradlew :reference-app:pitest
+open reference-app/build/reports/pitest/index.html
+----
+
 Generate the JaCoCo HTML coverage report over all suites:
 
 [source,bash]

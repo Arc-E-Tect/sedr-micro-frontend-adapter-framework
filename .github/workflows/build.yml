@@ -10,6 +10,9 @@ on:
   push:
     branches:
       - main
+  # Without PIT's history, so that the mutation gates analyse every mutant once a week
+  schedule:
+    - cron: '0 3 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -64,9 +67,26 @@ jobs:
         with:
           cache-read-only: ${{ github.event_name != 'push' }}
 
+      # PIT analyses incrementally, from the history of main's last build; a pull request's history is never saved
+      - name: Restore PIT's history
+        if: matrix.project == 'mfe-adapter' && github.event_name != 'schedule'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mfe-adapter/build/pitest-history
+          key: pitest-history-framework-${{ github.run_id }}
+          restore-keys: pitest-history-framework-
+
+      # The reference app's mutation gate runs in a job of its own, Reference-App-Mutation-Gate
       - name: Check
         working-directory: ${{ matrix.project }}
-        run: ./gradlew check
+        run: ./gradlew check${{ matrix.project == 'mfe-adapter' && ' -x :reference-app:pitest' || '' }}
+
+      - name: Save PIT's history
+        if: matrix.project == 'mfe-adapter' && github.event_name != 'pull_request' && success()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mfe-adapter/build/pitest-history
+          key: pitest-history-framework-${{ github.run_id }}
 
       - name: Name the reports
         if: failure()
@@ -81,6 +101,57 @@ jobs:
         with:
           name: ${{ steps.reports.outputs.name }}
           path: ${{ matrix.project }}/**/build/reports/
+          if-no-files-found: ignore
+
+  # The reference app's component tests against PIT's changes to the framework, apart from the framework's check,
+  # so that each job fits its time limit even when PIT analyses every mutant, as in the weekly run
+  Reference-App-Mutation-Gate:
+    name: Mutation gate of the reference app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.event_name != 'push' }}
+
+      # PIT analyses incrementally, from the history of main's last build; a pull request's history is never saved
+      - name: Restore PIT's history
+        if: github.event_name != 'schedule'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mfe-adapter/reference-app/build/pitest-history
+          key: pitest-history-reference-app-${{ github.run_id }}
+          restore-keys: pitest-history-reference-app-
+
+      - name: Mutation gate
+        working-directory: mfe-adapter
+        run: ./gradlew :reference-app:pitest
+
+      - name: Save PIT's history
+        if: github.event_name != 'pull_request' && success()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mfe-adapter/reference-app/build/pitest-history
+          key: pitest-history-reference-app-${{ github.run_id }}
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-reference-app-mutation-gate
+          path: mfe-adapter/reference-app/build/reports/pitest/
           if-no-files-found: ignore
 
   Angular-App:
@@ -264,7 +335,7 @@ jobs:
         uses: ./.github/actions/setup-gitleaks
 
       - name: Test the Git hooks and the release scripts
-        run: node --test .githooks/*.test.js release/*.test.js
+        run: node --test .githooks/*.test.js release/*.test.js .github/*.test.js
 
   Secret-Scan:
     name: Scan for secrets
@@ -298,6 +369,7 @@ jobs:
     # The one check branch protection requires: it fails when any job above failed or was cancelled.
     needs:
       - Gradle-Check
+      - Reference-App-Mutation-Gate
       - Angular-App
       - Family-Ties-Stack-Tests
       - Blue-Needle-Smoke-Tests

@@ -4,6 +4,7 @@ plugins {
     id 'org.springframework.boot'
     id 'java'
     id 'jacoco'
+    id 'info.solidsoft.pitest'
 }
 
 group = 'com.arctect'
@@ -34,11 +35,43 @@ testing {
 configurations.named('testComponentImplementation') { extendsFrom configurations.implementation }
 tasks.named('check') { dependsOn(tasks.named('testComponent')) }
 
+// The mutation gate of the component tests: PIT changes the framework's classes, and the component tests
+// must catch at least 90% of the changes. The framework's own suites catch all of them (see mfe-adapter/build.gradle).
+pitest {
+    pitestVersion = '1.31.0'
+    junit5PluginVersion = '1.2.3'
+    targetClasses = ['com.arc_e_tect.book.sedr.mfeadapter.*']
+    // The tests are the reference MFA's, in a package of their own
+    targetTests = ['com.arc_e_tect.book.sedr.referencemfa.*']
+    additionalMutableCodePaths = project(':').sourceSets.main.output.classesDirs.files
+    testSourceSets = [sourceSets.testComponent]
+    mutationThreshold = 90
+    // Re-analyses only the mutants whose class or tests changed since the history was written; CI keeps it (see build.yml)
+    historyInputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+    historyOutputLocation = layout.buildDirectory.file('pitest-history/history.bin')
+    threads = 4
+    // A component test starts the application, which takes longer than PIT's default allows
+    timeoutConstInMillis = 10000
+    outputFormats = ['HTML', 'XML']
+    timestampedReports = false
+}
+tasks.named('pitest') {
+    dependsOn(project(':').tasks.named('classes'))
+    // The tests must load the framework from the classes PIT changes, not from its jar, which comes first otherwise
+    def frameworkJar = project(':').tasks.named('jar').flatMap { it.archiveFile }
+    additionalClasspath.setFrom(project(':').sourceSets.main.output,
+            sourceSets.testComponent.runtimeClasspath.filter { it != frameworkJar.get().asFile })
+}
+tasks.named('check') { dependsOn(tasks.named('pitest')) }
+
 dependencies {
     implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
 
     // The framework
     implementation project(':')
+
+    // PIT's history, which its incremental analysis needs, is a plugin of its own since PIT 1.22
+    pitest 'org.pitest:pitest-history-plugin:0.0.1'
 
     // Testing
     testComponentImplementation 'org.springframework.boot:spring-boot-starter-test'

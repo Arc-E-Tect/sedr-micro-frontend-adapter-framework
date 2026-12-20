@@ -262,6 +262,25 @@ class CircuitBreakerTest {
         }
     }
 
+    @Nested
+    @TestPropertySource(properties = {
+            "spring.cloud.circuitbreaker.resilience4j.disable-time-limiter-map.microservice=false",
+            "resilience4j.timelimiter.instances.microservice.timeout-duration=300ms"
+    })
+    @DisplayName("with a time limit of the MFA's own, shorter than the microservice's timeouts")
+    class TimeLimit {
+
+        @Test
+        @DisplayName("a call that takes longer → 504, as when the microservice doesn't respond in time")
+        void cutOff() throws Exception {
+            microserviceAnswers(okJson("[]").withFixedDelay(1_500));
+
+            request()
+                    .andExpect(status().isGatewayTimeout())
+                    .andExpect(jsonPath("$.detail").value("The microservice did not respond in time"));
+        }
+    }
+
     // Two failures in a row open the circuit
     private void open() throws Exception {
         microserviceAnswers(aResponse().withStatus(503)
