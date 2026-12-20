@@ -118,6 +118,8 @@ The framework's tests are split by level, each level a Gradle test suite with a 
 `check` also runs the mutation gate: [PIT](https://pitest.org) changes the framework's code, and the `test`, `testWeb` and `testAutoConfiguration` suites must catch every change.
 A test that covers a line without checking what it does fails that gate.
 `./gradlew pitest` runs it alone, with its report in `mfe-adapter/build/reports/pitest/index.html`.
+The component tests have a mutation gate of their own: they must catch at least 90% of the changes PIT makes to the framework's code.
+`./gradlew :reference-app:pitest` runs it alone, in about 11 minutes, with its report in `mfe-adapter/reference-app/build/reports/pitest/index.html`.
 See [the developer guide](mfe-adapter/docs/developer-guide.adoc#test-levels) for where a new test belongs.
 
 ## Development Setup
