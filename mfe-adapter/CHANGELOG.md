@@ -1,3 +1,17 @@
+# [0.1.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.0.3...mfe-adapter-v0.1.0) (2026-12-21)
+
+### ♻️ Refactorings
+
+* **mfe-adapter:** point the dependencies inwards, and keep Spring out of the domain ([#134](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/134)) ([5ff786d](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/5ff786dc80d325d86c2abad74621e46503244fa2)), closes [#27](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/27), references [#134](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/134)
+
+### BREAKING CHANGE
+
+* **mfe-adapter:** ApiKeyScope is in com.arc_e_tect.book.sedr.mfeadapter.domain.model, and
+  MfeAdapterException and its subclasses are in com.arc_e_tect.book.sedr.mfeadapter.domain.exception.
+  PrefixStrippingRoutingStrategy takes the context path and PathMappingRoutingStrategy the path
+  mappings, instead of MfeAdapterProperties. TokenRelay.relay takes OutboundHeaders instead of
+  Spring's HttpHeaders; a relay that only calls set(name, value) compiles unchanged.
+
 ## [0.0.3](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.0.2...mfe-adapter-v0.0.3) (2026-12-21)
 
 ### ✅ Tests
