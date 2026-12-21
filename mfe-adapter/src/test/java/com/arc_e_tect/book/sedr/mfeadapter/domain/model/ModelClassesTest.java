@@ -46,11 +46,11 @@ class ModelClassesTest {
     }
 
     @Test
-    @DisplayName("InnerToken – without an expiry it can expire at any moment")
+    @DisplayName("InnerToken – without an expiry it can expire at any moment, so it counts as expired")
     void innerToken_unknownExpiry() {
         InnerToken token = new InnerToken("tok-abc", Map.of(), null);
         assertThat(token.expiresWithin(Duration.ZERO)).isTrue();
-        assertThat(token.isExpired()).as("nobody says that it has expired").isFalse();
+        assertThat(token.isExpired()).as("as the framework, which doesn't reuse it").isTrue();
     }
 
     // -----------------------------------------------------------------

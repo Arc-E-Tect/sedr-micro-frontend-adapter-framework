@@ -23,9 +23,10 @@ public record InnerToken(String tokenValue, Map<String, Object> claims, Instant 
 
     /**
      * Returns {@code true} when the inner token has expired.
+     * Also {@code true} when its expiry is unknown: like the framework, which then doesn't reuse it.
      */
     public boolean isExpired() {
-        return expiresAt != null && Instant.now().isAfter(expiresAt);
+        return expiresWithin(Duration.ZERO);
     }
 
     /**
