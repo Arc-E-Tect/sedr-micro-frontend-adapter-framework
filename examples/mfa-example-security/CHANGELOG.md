@@ -1,3 +1,16 @@
+# [0.1.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.0.1...mfa-example-security-v0.1.0) (2026-12-21)
+
+### ✨ New and updated features
+
+* **mfe-adapter:** answer a malformed request with 400; examples' transformers decide by content type ([#140](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/140)) ([84012bd](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/84012bda8e99d0d9962f0856cb0fbaa7ad50928d)), closes [#29](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/29), references [#140](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/140) [#29](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/29)
+* **mfe-adapter:** log out according to the OpenID Connect standards ([#141](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/141)) ([2aa9aa2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/2aa9aa2b04070d85b03f94742add48624aa75547)), closes [#30](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/30), references [#141](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/141)
+
+### BREAKING CHANGE
+
+* **mfe-adapter:** AuthenticationController is removed; OidcLogout adds the logout to a chain.
+  A failing LogoutUserUseCase no longer answers 503: it is logged and the logout completes.
+  Spring Security's logout also expires the CSRF token's cookie.
+
 ## [0.0.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.0.0...mfa-example-security-v0.0.1) (2026-12-21)
 
 ### ♻️ Refactorings
