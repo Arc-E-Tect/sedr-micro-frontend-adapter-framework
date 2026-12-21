@@ -1,7 +1,7 @@
 # Security-MFA profile – session-based authentication, API-key validation, and token exchange at the Authorization Service.
 #
 # Topology:
-#   Browser → mfe (ng serve :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443) ═mTLS═▶ ms (:8081)
+#   Browser → mfe (nginx :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443) ═mTLS═▶ ms (:8081)
 #                                        ↕
 #                              keycloak (:8082) – identity provider (OpenID Connect)
 #                                        ↕ mTLS

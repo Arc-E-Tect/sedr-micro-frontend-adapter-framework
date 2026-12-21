@@ -23,6 +23,21 @@ The reference micro-frontend (MFE), an Angular client for Family Ties through th
 Six examples that each derive an MFA from the framework: `vanilla-mfa`, `mfa-example-payload-shaping`, `mfa-example-route-mapping`, `mfa-example-security`, `mfa-example-resilience` and `mfa-example-contract-drift`.
 Each example holds its own MFA and MFE.
 Its MFA includes `mfe-adapter/` as a Gradle composite build, and its Docker Compose stack builds the MS from `family-ties/`.
+Every image a stack builds from or pulls is pinned to its version and digest, so `docker compose up --build` gives the same stack every time; `.github/examples.test.js` keeps it that way.
++
+Each stack publishes the same ports on the host, so only one example runs at a time:
++
+[cols="1,1,1,1,1,1", options="header"]
+|===
+|Example |MFE |MFA |MS |API gateway |Others
+
+|`vanilla-mfa` |4200 |8080 |8081 |— |—
+|`mfa-example-payload-shaping` |4200 |8080 |8081 |— |—
+|`mfa-example-route-mapping` |4200 |8080 |8081 |— |—
+|`mfa-example-security` |4200 |— (behind the gateway) |8081 |8080 |Keycloak 8082, Authorization Service 8083
+|`mfa-example-resilience` |4200 |8080 |8081 |— |—
+|`mfa-example-contract-drift` |4200 |8080 |8081 |— |—
+|===
 
 `release/`::
 The scripts every project's release shares, with their tests.

@@ -174,7 +174,7 @@ The MFA starts on `http://localhost:8080` and forwards requests to `http://local
 [source,bash]
 ----
 cd mfe
-npm install
+npm ci
 npm start
 ----
 
@@ -207,7 +207,7 @@ The `MFE_ADAPTER_MICROSERVICE_BASE_URL` environment variable overrides `mfe-adap
 [source,bash]
 ----
 cd mfe
-npm install
+npm ci
 npm test
 ----
 

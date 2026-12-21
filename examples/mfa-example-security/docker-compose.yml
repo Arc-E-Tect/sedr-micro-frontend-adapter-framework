@@ -2,7 +2,7 @@
 #
 # Topology:
 #
-#   Browser → mfe (ng serve :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443, not published) ═mTLS═▶ ms (:8081)
+#   Browser → mfe (nginx :4200) → gateway (:8080) ═mTLS═▶ mfa (:8443, not published) ═mTLS═▶ ms (:8081)
 #                                                              ↕
 #                               keycloak (:8082) – identity provider (OpenID Connect)
 #                               wiremock-authz (:8083, mTLS) – Authorization Service (token exchange)
@@ -72,7 +72,7 @@ services:
 
   # ── Identity provider (Keycloak) with the realm in keycloak/mfa-realm.json ───
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.3
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
     command: ["start-dev", "--import-realm"]
     environment:
       KC_HTTP_PORT: "8082"
@@ -97,7 +97,7 @@ services:
 
   # ── The inner tokens and the key to check them, for the Authorization Service ───
   authz-token:
-    image: alpine/openssl:3.5.10
+    image: alpine/openssl:3.5.10@sha256:72ac6c059a033219aa3360ed623af5f77e875f03e8ed652c6a122b40c940e272
     entrypoint: ["/bin/sh", "/create-inner-tokens.sh"]
     environment:
       SECURITY_MFA_AUTHZ_CLIENT_SECRET: ${SECURITY_MFA_AUTHZ_CLIENT_SECRET:?set SECURITY_MFA_AUTHZ_CLIENT_SECRET to a client secret of your own}
@@ -108,7 +108,7 @@ services:
 
   # ── WireMock Authorization Service (token exchange, RFC 8693) ────────────────
   wiremock-authz:
-    image: wiremock/wiremock:4.0.0-beta.44-1
+    image: wiremock/wiremock:4.0.0-beta.44-1@sha256:3825228f7f24ccee011e47c19089eae394e0d17b9572b0c394ac212011941ff0
     # Only HTTPS, and only for a client with a certificate from the example's CA: the MFA, the
     # microservice, and the container itself for its health check. WireMock takes the stores'
     # password only on its command line; it is new with every set of certificates.
@@ -144,7 +144,7 @@ services:
 
   # ── Certificates for mutual TLS: gateway → MFA → microservice and Authorization Service ───
   certs:
-    image: alpine/openssl:3.5.10
+    image: alpine/openssl:3.5.10@sha256:72ac6c059a033219aa3360ed623af5f77e875f03e8ed652c6a122b40c940e272
     entrypoint: ["/bin/sh", "/create-certs.sh"]
     volumes:
       - ./certs/create-certs.sh:/create-certs.sh:ro
@@ -192,7 +192,7 @@ services:
 
   # ── Keycloak at the MFA's own localhost:8082, the address the browser uses too ─
   keycloak-forward:
-    image: alpine/socat:1.8.0.3
+    image: alpine/socat:1.8.0.3@sha256:beb4a68d9e4fe6b0f21ea774a0fde6c31f580dde6368939ed70100c5385b015e
     command: ["TCP-LISTEN:8082,fork,reuseaddr,bind=127.0.0.1", "TCP:keycloak:8082"]
     network_mode: service:mfa
 
@@ -218,29 +218,24 @@ services:
       start_period: 45s
       retries: 3
 
-  # ── Micro-Frontend (Angular dev server) ──────────────────────────────────────
+  # ── Micro-Frontend (Angular via nginx) ─────────────────────────────────────
   mfe:
-    image: node:26-alpine
-    working_dir: /app
-    volumes:
-      - ./mfe:/app
-      - /app/node_modules
-    command: sh -c "npm install && npm run ng -- serve --proxy-config proxy.conf.docker.json --host 0.0.0.0"
-    environment:
-      - NODE_OPTIONS=--max-old-space-size=2048
+    build:
+      context: ./mfe
+      dockerfile: Dockerfile
+    image: security-mfa/mfe:latest
     ports:
-      - "4200:4200"
+      - "4200:80"
     depends_on:
       gateway:
         condition: service_healthy
       keycloak-forward:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4200/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
       interval: 5s
       timeout: 5s
-      # npm install runs first
-      start_period: 120s
+      start_period: 10s
       retries: 3
 
 volumes:

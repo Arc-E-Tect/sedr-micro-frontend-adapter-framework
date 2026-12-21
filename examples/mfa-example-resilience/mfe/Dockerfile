@@ -1,6 +1,6 @@
 # Multi-stage build for Resilience MFE Angular application
 # Stage 1: Build the Angular application
-FROM node:26-alpine AS builder
+FROM node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /workspace
 
 # Copy package files first (leverage Docker cache)
@@ -14,7 +14,7 @@ COPY . .
 RUN npm run build
 
 # Stage 2: Serve with nginx
-FROM nginx:1.30-alpine AS runtime
+FROM nginx:1.30.9-alpine3.24@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce AS runtime
 
 # Remove default nginx config
 RUN rm /etc/nginx/conf.d/default.conf
