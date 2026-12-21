@@ -1,127 +1,58 @@
 package com.arc_e_tect.examples.mfeadapter.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-
 /**
- * {@link ResponseTransformer} that renames English field names returned by the
- * Family Ties microservice to their Dutch equivalents expected by the MFE.
+ * {@link ResponseTransformer} that renames the English field names of the Family Ties
+ * microservice's JSON response body to the Dutch ones the MFE expects, such as
+ * {@code firstName} to {@code voornaam}; {@link JsonFieldNames} holds the table.
  *
- * <p>Field-name mapping (English → Dutch):
- * <ul>
- *   <li>{@code firstName}    → {@code voornaam}</li>
- *   <li>{@code lastName}     → {@code achternaam}</li>
- *   <li>{@code fromFirstName}→ {@code vanVoornaam}</li>
- *   <li>{@code fromLastName} → {@code vanAchternaam}</li>
- *   <li>{@code toFirstName}  → {@code naarVoornaam}</li>
- *   <li>{@code toLastName}   → {@code naarAchternaam}</li>
- *   <li>{@code type}         → {@code soort}</li>
- *   <li>{@code fromPersonId} → {@code vanPersoonId}</li>
- *   <li>{@code toPersonId}   → {@code naarPersoonId}</li>
- * </ul>
- *
- * <p>Nested objects and JSON arrays are translated recursively.
- * Responses with an empty body (e.g. HTTP 204) and problem details ({@code application/problem+json})
- * are skipped via {@link #supports(ProxiedResponse)}.
+ * <p>It applies to a response with a body whose {@code Content-Type} is {@code application/json}
+ * or a {@code +json} type, and renames fields in objects and arrays at any depth.
+ * Problem details ({@code application/problem+json}, RFC 9457) reach the MFE unchanged:
+ * renaming their members, such as {@code type}, would make them something else.
+ * A body that isn't well-formed JSON is answered with {@code 502} and logged: passed on
+ * untranslated, it would hide the mismatch from the MFE.
  */
 public class EnglishToDutchResponseTransformer implements ResponseTransformer {
 
-    private static final Map<String, String> ENGLISH_TO_DUTCH = Map.of(
-            "firstName",     "voornaam",
-            "lastName",      "achternaam",
-            "fromFirstName", "vanVoornaam",
-            "fromLastName",  "vanAchternaam",
-            "toFirstName",   "naarVoornaam",
-            "toLastName",    "naarAchternaam",
-            "type",          "soort",
-            "fromPersonId",  "vanPersoonId",
-            "toPersonId",    "naarPersoonId"
-    );
+    private static final Logger log = LoggerFactory.getLogger(EnglishToDutchResponseTransformer.class);
+    private static final String PROBLEM_DETAILS = "application/problem+json";
 
     private final ObjectMapper objectMapper;
 
+    /** @param objectMapper the application's {@code ObjectMapper}, which Spring Boot provides */
     public EnglishToDutchResponseTransformer(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
 
     @Override
     public boolean supports(ProxiedResponse response) {
-        byte[] body = response.getBody();
-        return body != null && body.length > 0 && !isProblem(response);
-    }
-
-    // Problem details (RFC 9457) reach the MFE unchanged: renaming their members, such as
-    // type, would make them something else than problem details
-    private static boolean isProblem(ProxiedResponse response) {
-        return response.getHeaders().entrySet().stream()
-                .filter(header -> header.getKey().equalsIgnoreCase("Content-Type"))
-                .flatMap(header -> header.getValue().stream())
-                .anyMatch(value -> value.toLowerCase(Locale.ROOT).startsWith("application/problem+json"));
+        String mediaType = JsonFieldNames.mediaType(response.getHeaders());
+        return response.getBody().length > 0 && JsonFieldNames.isJson(mediaType) && !mediaType.equals(PROBLEM_DETAILS);
     }
 
     @Override
     public ProxiedResponse transform(ProxiedResponse response, ProxiedRequest originalRequest) {
+        byte[] body;
         try {
-            byte[] rawBody = response.getBody();
-            byte[] newBody;
-
-            String bodyString = new String(rawBody).trim();
-            if (bodyString.startsWith("[")) {
-                List<Map<String, Object>> list = objectMapper.readValue(
-                        rawBody, new TypeReference<List<Map<String, Object>>>() {});
-                List<Map<String, Object>> translated = new ArrayList<>();
-                for (Map<String, Object> item : list) {
-                    translated.add(renameKeys(item));
-                }
-                newBody = objectMapper.writeValueAsBytes(translated);
-            } else {
-                Map<String, Object> original = objectMapper.readValue(
-                        rawBody, new TypeReference<Map<String, Object>>() {});
-                newBody = objectMapper.writeValueAsBytes(renameKeys(original));
-            }
-
-            return ProxiedResponse.builder()
-                    .statusCode(response.getStatusCode())
-                    .headers(response.getHeaders())
-                    .body(newBody)
-                    .build();
+            body = JsonFieldNames.TO_DUTCH.rename(objectMapper, response.getBody());
         } catch (JacksonException e) {
-            // Body is not JSON — return the response unchanged
-            return response;
+            log.warn("The microservice's response to {} {} is not well-formed JSON: {}",
+                    originalRequest.getMethod(), originalRequest.getPath(), e.getOriginalMessage());
+            throw new BadUpstreamResponseException("microservice", e);
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> renameKeys(Map<String, Object> source) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : source.entrySet()) {
-            String newKey = ENGLISH_TO_DUTCH.getOrDefault(entry.getKey(), entry.getKey());
-            Object value = entry.getValue();
-            if (value instanceof Map) {
-                value = renameKeys((Map<String, Object>) value);
-            } else if (value instanceof List) {
-                List<Object> translatedList = new ArrayList<>();
-                for (Object item : (List<?>) value) {
-                    if (item instanceof Map) {
-                        translatedList.add(renameKeys((Map<String, Object>) item));
-                    } else {
-                        translatedList.add(item);
-                    }
-                }
-                value = translatedList;
-            }
-            result.put(newKey, value);
-        }
-        return result;
+        return ProxiedResponse.builder()
+                .statusCode(response.getStatusCode())
+                .headers(response.getHeaders())
+                .body(body)
+                .build();
     }
 }

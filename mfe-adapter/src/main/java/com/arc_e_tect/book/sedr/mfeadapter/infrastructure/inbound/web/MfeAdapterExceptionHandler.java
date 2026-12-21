@@ -2,6 +2,7 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.MalformedRequestException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.ValidationException;
@@ -21,6 +22,8 @@ import java.util.Map;
  * controllers with RFC 9457 problem details ({@code application/problem+json}).
  *
  * <ul>
+ *   <li>{@code 400} – the MFA cannot read the request, such as a body that isn't well-formed
+ *       JSON ({@link MalformedRequestException});</li>
  *   <li>{@code 401} – the request has no valid session ({@link AuthenticationException});</li>
  *   <li>{@code 422} – a request validator rejected the request ({@link ValidationException}),
  *       with an {@code errors} member holding a {@code detail} per validation error;</li>
@@ -58,6 +61,12 @@ public class MfeAdapterExceptionHandler {
     public ProblemDetail handleAuthenticationException(AuthenticationException ex, HttpServletRequest request) {
         log.warn("Authentication failure: {}", ex.getMessage());
         return problem(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(MalformedRequestException.class)
+    public ProblemDetail handleMalformedRequest(MalformedRequestException ex, HttpServletRequest request) {
+        log.warn("{} while handling '{}'", ex.getMessage(), request.getRequestURI(), ex);
+        return problem(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
     @ExceptionHandler(ValidationException.class)

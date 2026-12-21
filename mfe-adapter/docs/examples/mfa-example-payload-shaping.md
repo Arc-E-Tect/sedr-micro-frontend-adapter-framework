@@ -38,7 +38,7 @@ URL paths remain in English (e.g. `/v1/familyties/persons`).
 | `vanPersoonId` | `fromPersonId` |
 | `naarPersoonId` | `toPersonId` |
 
-`vanPersoonId` and `naarPersoonId` occur only in responses, so only the response transformer renames them.
+Both transformers use this one table, in opposite directions; `vanPersoonId` and `naarPersoonId` occur only in responses.
 
 ### Spring profile
 
@@ -55,6 +55,9 @@ No MFA framework code is modified:
 - `EnglishToDutchResponseTransformer` — implements `ResponseTransformer`; translates outbound response bodies from English field names to Dutch.
 
 Both beans are declared in `PayloadShapingConfiguration` and receive the auto-configured `ObjectMapper` via constructor injection.
+They share `JsonFieldNames`, which holds the table and renames fields in objects and arrays at any depth.
+They apply to JSON bodies only (`application/json` and the `+json` types).
+A body that claims to be JSON but isn't well-formed is logged and answered with `400` when the MFE sent it, or `502` when the microservice did.
 
 ### MS is unchanged
 

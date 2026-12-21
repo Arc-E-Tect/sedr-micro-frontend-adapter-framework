@@ -1442,6 +1442,22 @@ Error answers are problem details (`application/problem+json`, see <<_error_hand
 A transformer that renames members, such as `type`, skips them, so they reach the MFE as problem details.
 The examples' `EnglishToDutchResponseTransformer` does so by their `Content-Type`.
 
+[[_transformer_failures]]
+==== Writing a Transformer That Shapes a Body
+
+A transformer that reads a body decides by its `Content-Type`, not by its content: a JSON transformer applies to `application/json` and the `+json` types (RFC 6839), and leaves every other body alone.
+Header names are case-insensitive, so `request.getHeaders().get("Content-Type")` finds the header whatever its spelling.
+It uses the `ObjectMapper` that Spring Boot provides, so the body is read and written as the rest of the MFA does.
+
+A body that claims to be JSON but isn't well-formed is a mismatch with the contract, and the transformer says so instead of passing the body on untranslated:
+
+* a `RequestTransformer` throws `MalformedRequestException`, which the MFA answers with `400`, and the microservice isn't called;
+* a `ResponseTransformer` throws `BadUpstreamResponseException`, which the MFA answers with `502`.
+
+Either logs what it couldn't read, with the request's method and path; the problem details tell the MFE what went wrong, not the parser's message or the body.
+
+The examples' `DutchToEnglishRequestTransformer` and `EnglishToDutchResponseTransformer` work this way: one table of field names, applied in both directions to objects and arrays at any depth.
+
 [[_error_handling]]
 == Error Handling
 
@@ -1482,6 +1498,11 @@ The microservices in this repository answer their errors in the same format, so 
 |`400`
 |`The redirect_uri is not allowed`
 |A login asks for a page that isn't allowed; see <<_login>>.
+
+|`400`
+|The detail of the `MalformedRequestException`, such as `The request body is not well-formed JSON`
+|The MFA's own code, such as a `RequestTransformer`, cannot read the request; see <<_transformer_failures>>.
+The microservice isn't called.
 
 |`401`
 |`The login failed`
@@ -1526,8 +1547,8 @@ The answer is Spring's, and has no `instance`.
 The problem holds no internal details; the exception is logged.
 
 |`502`
-|`The authorization service returned an unusable response`, or the same for the OIDC provider
-|The Authorization Service or the OIDC Provider answered with an error status or a body the MFA cannot use.
+|`The authorization service returned an unusable response`, or the same for the OIDC provider or the microservice
+|The Authorization Service or the OIDC Provider answered with an error status or a body the MFA cannot use, or the MFA's own code, such as a `ResponseTransformer`, cannot use the microservice's answer; see <<_transformer_failures>>.
 
 |`503`
 |`The microservice is unavailable`, or the same for the authorization service or the OIDC provider

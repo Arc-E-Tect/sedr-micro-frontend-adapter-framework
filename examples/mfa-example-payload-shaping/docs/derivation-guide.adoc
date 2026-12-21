@@ -60,7 +60,7 @@ by the transformer beans.
 |`toPersonId`
 |===
 
-`vanPersoonId` and `naarPersoonId` occur only in responses, so only the response transformer renames them.
+Both transformers use this one table, in opposite directions; `vanPersoonId` and `naarPersoonId` occur only in responses.
 
 Field _values_ (e.g. the relationship type value `parent`) pass through
 unchanged; only key names are translated.
@@ -81,29 +81,32 @@ the same constraint already applied for the vanilla profile.
 Located in `mfa/src/main/java/.../domain/spi/`.
 
 Implements `RequestTransformer`.
-On every inbound request with a non-empty body the transformer:
+It applies to a request with a body whose `Content-Type` is `application/json` or a `+json` type; every other request passes unchanged.
+The transformer:
 
-. Parses the JSON body with Jackson into a `Map<String, Object>`.
-. Recursively renames all Dutch keys to their English equivalents using the
-  mapping table above.
-. Serialises the translated map back to a `byte[]` and returns a new
-  `ProxiedRequest` with the updated body.
+. Reads the body with Jackson as one JSON value: an object, an array, or a scalar.
+. Renames the Dutch field names to English ones with `JsonFieldNames.TO_ENGLISH`, in objects and arrays at any depth.
+. Writes the result in UTF-8, and returns a new `ProxiedRequest` with only the body changed.
 
-If the body is not valid JSON the original request is returned unchanged.
+A body that isn't well-formed JSON is logged and refused: the transformer throws `MalformedRequestException`, the MFE gets `400`, and the microservice isn't called.
 
 ==== `EnglishToDutchResponseTransformer`
 
 Located in `mfa/src/main/java/.../domain/spi/`.
 
 Implements `ResponseTransformer`.
-On every response with a non-empty body the transformer:
+It applies to a response with a body whose `Content-Type` is `application/json` or a `+json` type, except problem details (`application/problem+json`), which reach the MFE unchanged.
+Responses without a body, such as `204 No Content`, are skipped too.
+The transformer renames the English field names to Dutch ones with `JsonFieldNames.TO_DUTCH`, in objects and arrays at any depth, and keeps the status and the headers.
 
-. Detects whether the body is a JSON array (starts with `[`) or a JSON object.
-. Recursively renames all English keys to their Dutch equivalents, handling
-  both nested objects and top-level arrays.
-. Returns a new `ProxiedResponse` with the translated body.
+A body that isn't well-formed JSON is logged and answered with `502`: the transformer throws `BadUpstreamResponseException`.
 
-Responses with an empty body (HTTP 204 No Content) are skipped.
+==== `JsonFieldNames`
+
+Located in `mfa/src/main/java/.../domain/spi/`.
+
+Holds the one table of field names, and applies it in either direction to a JSON body.
+It decides whether a body is JSON by its `Content-Type`, and refuses a body that isn't one well-formed JSON value, trailing content included.
 
 ==== `PayloadShapingConfiguration`
 

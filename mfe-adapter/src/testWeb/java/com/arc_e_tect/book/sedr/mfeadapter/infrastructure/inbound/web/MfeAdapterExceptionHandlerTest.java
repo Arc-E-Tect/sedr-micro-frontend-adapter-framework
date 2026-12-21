@@ -2,6 +2,7 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.MalformedRequestException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.ValidationException;
@@ -152,6 +153,18 @@ class MfeAdapterExceptionHandlerTest {
                 .andExpect(jsonPath("$.errors[0].detail").value("firstName is required"))
                 .andExpect(jsonPath("$.errors[1].detail").value("lastName is required"))
                 .andExpect(jsonPath("$.errors[0].pointer").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("a request the MFA can't read, such as a body that isn't well-formed JSON → 400 problem details without the parser's details")
+    void malformedRequest_is400() throws Exception {
+        given(handleRequestUseCase.handle(any(), any())).willThrow(new MalformedRequestException(
+                "The request body is not well-formed JSON",
+                new IllegalArgumentException("Unexpected character ('}' (code 125)) at [Source: secret-body]")));
+
+        expectProblem(mockMvc.perform(get("/v1/familyties")),
+                400, "Bad Request", "The request body is not well-formed JSON", "/v1/familyties")
+                .andExpect(content().string(not(containsString("secret-body"))));
     }
 
     // -----------------------------------------------------------------

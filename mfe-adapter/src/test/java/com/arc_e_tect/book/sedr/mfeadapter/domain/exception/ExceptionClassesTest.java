@@ -48,4 +48,13 @@ class ExceptionClassesTest {
         ValidationException ex = new ValidationException(List.of("Name is required", "Email invalid"));
         assertThat(ex.getErrors()).containsExactly("Name is required", "Email invalid");
     }
+
+    @Test
+    @DisplayName("MalformedRequestException(String, Throwable) – carries the detail for the MFE and the cause")
+    void malformedRequestException_withDetailAndCause() {
+        Throwable cause = new IllegalArgumentException("Unexpected character ('}' (code 125))");
+        MalformedRequestException ex = new MalformedRequestException("The request body is not well-formed JSON", cause);
+        assertThat(ex.getMessage()).isEqualTo("The request body is not well-formed JSON");
+        assertThat(ex.getCause()).isSameAs(cause);
+    }
 }
