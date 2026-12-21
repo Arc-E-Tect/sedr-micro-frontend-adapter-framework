@@ -64,3 +64,6 @@ tasks.named('jacocoTestCoverageVerification') {
 }
 
 tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) }
+
+// No mutation gate: apart from its main class, this example has no code of its own for PIT to change.
+// The framework it runs is gated in mfe-adapter. The other examples gate their own code with PIT.

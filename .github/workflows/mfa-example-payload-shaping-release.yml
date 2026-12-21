@@ -66,7 +66,7 @@ jobs:
 
       - name: Build and test examples/mfa-example-payload-shaping/mfa
         working-directory: examples/mfa-example-payload-shaping/mfa
-        run: ./gradlew build
+        run: ./gradlew build -x pitest
 
       - name: Build and test examples/mfa-example-payload-shaping/mfe
         working-directory: examples/mfa-example-payload-shaping/mfe

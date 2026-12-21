@@ -94,6 +94,32 @@ class EnglishToDutchResponseTransformerTest {
         assertThat(transformer.supports(response)).isFalse();
     }
 
+    @Test
+    @DisplayName("supports() returns true for a JSON body with another content type than problem details")
+    void supports_jsonContentType_returnsTrue() {
+        ProxiedResponse response = ProxiedResponse.builder()
+                .statusCode(200)
+                .headers(Map.of("Content-Type", List.of("application/json")))
+                .body("{\"firstName\":\"Jan\"}".getBytes(StandardCharsets.UTF_8))
+                .build();
+
+        assertThat(transformer.supports(response)).isTrue();
+    }
+
+    @Test
+    @DisplayName("supports() looks for problem details only in the Content-Type header")
+    void supports_problemDetailsInAnotherHeader_returnsTrue() {
+        ProxiedResponse response = ProxiedResponse.builder()
+                .statusCode(200)
+                .headers(Map.of(
+                        "Content-Type", List.of("application/json"),
+                        "X-Original-Content-Type", List.of("application/problem+json")))
+                .body("{\"firstName\":\"Jan\"}".getBytes(StandardCharsets.UTF_8))
+                .build();
+
+        assertThat(transformer.supports(response)).isTrue();
+    }
+
     // -------------------------------------------------------------------------
     // transform() — person response (object)
     // -------------------------------------------------------------------------

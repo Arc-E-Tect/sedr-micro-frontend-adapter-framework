@@ -2,6 +2,7 @@ plugins {
     id 'org.springframework.boot' version '4.2.0'
     id 'java'
     id 'jacoco'
+    id 'info.solidsoft.pitest' version '1.19.0'
     // Generates the contract tests and the microservice's stubs from the subscribed contract,
     // and applies the API-Only Subscriber, which fetches and locks it
     id 'com.arc-e-tect.api-only-transcriberj' version '0.21.2'
@@ -36,6 +37,9 @@ dependencies {
     // What the generated contract tests need
     transcriberjEmitters 'com.arc-e-tect:api-only-transcriberj-restdocs:0.5.2'
     transcriberjEmitters 'com.arc-e-tect:api-only-transcriberj-wiremock:0.3.1'
+
+    // PIT's history: incremental mutation analysis
+    pitest 'org.pitest:pitest-history-plugin:0.0.1'
 }
 
 // ---------------------------------------------------------------------------
@@ -87,10 +91,10 @@ testing {
                 testTask.configure {
                     shouldRunAfter contractTest
                     systemProperty 'example.dir', layout.projectDirectory.dir('..').asFile.path
-                    // What it copies: the example, without what a build makes
+                    // What it copies: the example, without what a build makes; nor is PIT's history, which pitest writes, an input
                     inputs.files(fileTree('..') {
                         include 'apionly.yaml', 'openapi/**', 'mfa/**'
-                        exclude 'mfa/build/**', 'mfa/.gradle/**', 'mfa/node_modules/**'
+                        exclude 'mfa/build/**', 'mfa/.gradle/**', 'mfa/node_modules/**', 'mfa/.pitest-history/**'
                     }).withPropertyName('example')
                     // Each test builds a copy of the example, which takes minutes
                     timeout = java.time.Duration.ofMinutes(30)
@@ -142,6 +146,26 @@ tasks.named('jacocoTestCoverageVerification') {
 }
 
 tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) }
+
+// Mutation gate: PIT changes the example's own classes, and its tests must catch at least 90% of the changes.
+// The framework is gated in mfe-adapter; the main class is left out, as it is from coverage.
+pitest {
+    pitestVersion = '1.31.0'
+    junit5PluginVersion = '1.2.3'
+    targetClasses = ['com.arc_e_tect.examples.mfeadapter.*']
+    excludedClasses = ['com.arc_e_tect.examples.mfeadapter.MfeAdapterApplication']
+    testSourceSets = [sourceSets.test]
+    mutationThreshold = 90
+    threads = 4
+    outputFormats = ['HTML', 'XML']
+    timestampedReports = false
+    // Re-analyses only the mutants whose class or tests changed since the history was written. Outside build/,
+    // where Gradle would delete the history that CI restores as a stale output; nothing else may delete it
+    historyInputLocation = layout.projectDirectory.file('.pitest-history/history.bin')
+    historyOutputLocation = layout.projectDirectory.file('.pitest-history/history.bin')
+}
+
+tasks.named('check') { dependsOn(tasks.named('pitest')) }
 
 // ---------------------------------------------------------------------------
 // The contract. The API-Only Publisher builds it from ../openapi/ into build/, as

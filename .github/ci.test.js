@@ -13,8 +13,10 @@ const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 const build = read('.github/workflows/build.yml');
-const FRAMEWORK_HISTORY = 'mfe-adapter/build/pitest-history';
-const REFERENCE_APP_HISTORY = 'mfe-adapter/reference-app/build/pitest-history';
+// Outside build/: Gradle deletes a file in build/ that it didn't write itself, as a stale output, and so
+// it deleted the history that a fresh checkout restored from the cache
+const FRAMEWORK_HISTORY = 'mfe-adapter/.pitest-history';
+const REFERENCE_APP_HISTORY = 'mfe-adapter/reference-app/.pitest-history';
 
 /** The steps of a job of the build workflow, each as its text, by the job's id; none for a job it hasn't. */
 function steps(job) {
@@ -95,11 +97,32 @@ test('the repository-scripts job also runs these tests', () => {
     assert.ok(steps('Repository-Scripts').some((text) => text.includes('.github/*.test.js')));
 });
 
-for (const script of ['mfe-adapter/build.gradle', 'mfe-adapter/reference-app/build.gradle']) {
-    test(`${script} lets PIT read and write its history in build/pitest-history`, () => {
+const GATED_BUILDS = [
+    'mfe-adapter/build.gradle',
+    'mfe-adapter/reference-app/build.gradle',
+    'family-ties/app/build.gradle',
+    'examples/mfa-example-payload-shaping/mfa/build.gradle',
+    'examples/mfa-example-route-mapping/mfa/build.gradle',
+    'examples/mfa-example-security/mfa/build.gradle',
+    'examples/mfa-example-security/gateway/build.gradle',
+    'examples/mfa-example-resilience/mfa/build.gradle',
+    'examples/mfa-example-contract-drift/mfa/build.gradle',
+];
+
+for (const script of GATED_BUILDS) {
+    test(`${script} lets PIT read and write its history in .pitest-history, outside build/`, () => {
         const gradle = read(script);
-        const location = "layout.buildDirectory.file('pitest-history/history.bin')";
+        const location = "layout.projectDirectory.file('.pitest-history/history.bin')";
         assert.ok(gradle.includes(`historyInputLocation = ${location}`), `${script} reads no history`);
         assert.ok(gradle.includes(`historyOutputLocation = ${location}`), `${script} writes no history`);
+        assert.doesNotMatch(gradle, /layout\.buildDirectory\.file\('pitest-history/);
+    });
+
+    test(`${script} leaves PIT's history to PIT: a Delete task targeting it makes Gradle delete it as a stale output`, () => {
+        assert.doesNotMatch(read(script), /delete\(?\s*['"]\.pitest-history/);
     });
 }
+
+test("git ignores PIT's history", () => {
+    assert.match(read('.gitignore'), /^\.pitest-history\/$/m);
+});

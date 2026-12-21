@@ -27,6 +27,8 @@ replay_pid*
 # Gradle & build artifacts
 .gradle/
 build/
+# PIT's history: outside build/, so that Gradle doesn't delete it as a stale output
+.pitest-history/
 bin/
 *.class
 out/
