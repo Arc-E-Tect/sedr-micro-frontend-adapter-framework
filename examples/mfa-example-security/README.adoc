@@ -172,7 +172,7 @@ Use Docker Compose to see the whole trust chain.
 [source,bash]
 ----
 cd mfe
-npm install
+npm ci
 npm start
 ----
 
@@ -207,7 +207,7 @@ This builds and starts all services in dependency order:
 |`certs`          |—             |Creates the certificates for mutual TLS, then exits
 |`mfa`            |—             |MFA proxy (security-mfa and mtls profiles), reachable only for the gateway
 |`gateway`        |8080          |API gateway (Spring Cloud Gateway)
-|`mfe`            |4200          |Angular SPA served by `ng serve` (Angular dev server)
+|`mfe`            |4200          |Angular SPA, built into the image and served by nginx, which passes the API calls to the gateway
 |===
 
 Open `http://localhost:4200` once all health checks pass, and sign in as one of the <<_demo_users,demo users>>, for example `jan`, with the password you chose.
@@ -309,7 +309,7 @@ To test the pre-built variant, build the jars first (see <<_running_offline_pre_
 [source,bash]
 ----
 cd mfe
-npm install
+npm ci
 npm test
 ----
 
@@ -510,7 +510,8 @@ mfa-example-security/
 │           └── SecurityMfaProperties.java              # NEW: @ConfigurationProperties
 ├── mfe/                                 # Angular SPA
 │   ├── proxy.conf.json                  # dev-server proxy for local run (target: localhost:8080)
-│   ├── proxy.conf.docker.json           # dev-server proxy for Docker run (target: gateway:8080)
+│   ├── nginx.conf                       # serves the built MFE in Docker, and proxies to gateway:8080
+│   ├── Dockerfile                       # builds the MFE with npm ci, and serves it with nginx
 │   └── src/app/
 │       ├── auth.guard.ts                # NEW: session guard (CanActivateFn)
 │       ├── api-key.interceptor.ts       # NEW: sends the MFE's API key (HttpInterceptorFn)

@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "vanilla-mfe": {
+    "payload-shaping-mfe": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -56,10 +56,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "vanilla-mfe:build:production"
+              "buildTarget": "payload-shaping-mfe:build:production"
             },
             "development": {
-              "buildTarget": "vanilla-mfe:build:development"
+              "buildTarget": "payload-shaping-mfe:build:development"
             }
           },
           "defaultConfiguration": "development",

@@ -76,7 +76,7 @@ The MFA starts on `http://localhost:8080` and forwards requests to `http://local
 [source,bash]
 ----
 cd mfe
-npm install
+npm ci
 npm start
 ----
 
@@ -132,7 +132,7 @@ cd mfa
 [source,bash]
 ----
 cd mfe
-npm install
+npm ci
 npm test
 ----
 
