@@ -111,7 +111,7 @@ The framework's tests are split by level, each level a Gradle test suite with a 
 | `test` | `mfe-adapter/src/test` | Unit tests: one class, without a Spring context |
 | `testWeb` | `mfe-adapter/src/testWeb` | The web layer, through MockMvc |
 | `testAutoConfiguration` | `mfe-adapter/src/testAutoConfiguration` | The auto-configuration and its plug points, through `ApplicationContextRunner` |
-| `testArchitecture` | `mfe-adapter/src/testArchitecture` | The architecture rules, through ArchUnit, including that every test sits in the suite of its level |
+| `testArchitecture` | `mfe-adapter/src/testArchitecture` | The architecture rules, through ArchUnit, including that dependencies point inwards, that no package is named `dto`, and that every test sits in the suite of its level |
 | `testComponent` | `mfe-adapter/reference-app/src/testComponent` | The reference MFA started as an application, against WireMock |
 
 `./gradlew check` in `mfe-adapter` runs them all, with the coverage gate over their combined data; `./gradlew <suite>` runs one.
