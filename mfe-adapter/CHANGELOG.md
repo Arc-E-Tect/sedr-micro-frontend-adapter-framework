@@ -1,3 +1,22 @@
+# [0.2.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.1.0...mfe-adapter-v0.2.0) (2026-12-21)
+
+### ✅ Tests
+
+* forbid dto packages in the framework and the example MFAs ([#136](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/136)) ([19d585e](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/19d585e456cd9ca7c7495d422fa9fb76f39f98b9)), closes [#58](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/58), references [#136](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/136) [#76](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/76) [#58](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/58) [#27](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/27)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** let only allowed headers cross the MFA ([#139](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/139)) ([88bdeb9](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/88bdeb91c9d1a9e4b82ae7ea7799f41d59ac0968)), closes [#28](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/28), references [#139](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/139)
+
+### 👷 CI/CD
+
+* run only the jobs that a pull request's changes need ([#138](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/138)) ([5a54a87](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/5a54a87aa77c6863317d3836d6c96c2f0a7e05fd)), closes [#137](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/137), references [#138](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/138)
+
+### BREAKING CHANGE
+
+* **mfe-adapter:** MfeAdapterProxy and MicroserviceRestClientAdapter take a HeaderPolicy as their last constructor argument.
+  Headers that are not on the allow-lists, such as custom X- headers, no longer reach the microservice or the MFE unless configured under mfe-adapter.headers.
+
 # [0.1.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.0.3...mfe-adapter-v0.1.0) (2026-12-21)
 
 ### ♻️ Refactorings
