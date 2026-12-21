@@ -1,3 +1,14 @@
+## [0.0.3](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.0.2...mfe-adapter-v0.0.3) (2026-12-21)
+
+### ✅ Tests
+
+* **reference-app:** gate the component tests on mutation of the framework, at 90% ([#130](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/130)) ([9875e6a](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/9875e6a066a2963e8ea775d8e27112110f74414a)), references [#130](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/130)
+* **examples:** gate the examples on mutation, test every plug point's auto-configuration ([#132](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/132)) ([4a0c123](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/4a0c1230565634747bdc1aefef2aed31bf3610f1)), references [#132](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/132)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** count an inner token without an expiry as expired, as the framework does ([#133](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/133)) ([bc2a471](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/bc2a471040405ff3b954273c57a55192acee7c12)), closes [#129](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/129), references [#133](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/133)
+
 ## [0.0.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.0.1...mfe-adapter-v0.0.2) (2026-12-20)
 
 ### ✅ Tests
