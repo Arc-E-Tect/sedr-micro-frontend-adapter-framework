@@ -1,91 +1,58 @@
 package com.arc_e_tect.examples.mfeadapter.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.MalformedRequestException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 /**
- * {@link RequestTransformer} that renames Dutch field names in the MFE request
- * body to their English equivalents expected by the Family Ties microservice.
+ * {@link RequestTransformer} that renames the Dutch field names of the MFE's JSON request body
+ * to the English ones of the Family Ties microservice, such as {@code voornaam} to
+ * {@code firstName}; {@link JsonFieldNames} holds the table.
  *
- * <p>Field-name mapping (Dutch → English):
- * <ul>
- *   <li>{@code voornaam}     → {@code firstName}</li>
- *   <li>{@code achternaam}   → {@code lastName}</li>
- *   <li>{@code vanVoornaam}  → {@code fromFirstName}</li>
- *   <li>{@code vanAchternaam}→ {@code fromLastName}</li>
- *   <li>{@code naarVoornaam} → {@code toFirstName}</li>
- *   <li>{@code naarAchternaam}→ {@code toLastName}</li>
- *   <li>{@code soort}        → {@code type}</li>
- * </ul>
- *
- * <p>Unknown field names are passed through unchanged.
- * Requests with an empty body are skipped via {@link #supports(ProxiedRequest)}.
+ * <p>It applies to a request with a body whose {@code Content-Type} is {@code application/json}
+ * or a {@code +json} type, and renames fields in objects and arrays at any depth.
+ * A body that isn't well-formed JSON is refused with {@code 400} and logged: forwarded
+ * untranslated, it would hide the mismatch from the MFE.
  */
 public class DutchToEnglishRequestTransformer implements RequestTransformer {
 
-    private static final Map<String, String> DUTCH_TO_ENGLISH = Map.of(
-            "voornaam",      "firstName",
-            "achternaam",    "lastName",
-            "vanVoornaam",   "fromFirstName",
-            "vanAchternaam", "fromLastName",
-            "naarVoornaam",  "toFirstName",
-            "naarAchternaam","toLastName",
-            "soort",         "type"
-    );
+    private static final Logger log = LoggerFactory.getLogger(DutchToEnglishRequestTransformer.class);
 
     private final ObjectMapper objectMapper;
 
+    /** @param objectMapper the application's {@code ObjectMapper}, which Spring Boot provides */
     public DutchToEnglishRequestTransformer(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
 
     @Override
     public boolean supports(ProxiedRequest request) {
-        byte[] body = request.getBody();
-        return body != null && body.length > 0;
+        return request.getBody().length > 0 && JsonFieldNames.isJson(JsonFieldNames.mediaType(request.getHeaders()));
     }
 
     @Override
     public ProxiedRequest transform(ProxiedRequest request) {
+        byte[] body;
         try {
-            Map<String, Object> original = objectMapper.readValue(
-                    request.getBody(),
-                    new TypeReference<Map<String, Object>>() {});
-            Map<String, Object> translated = renameKeys(original);
-            byte[] newBody = objectMapper.writeValueAsBytes(translated);
-            return ProxiedRequest.builder()
-                    .method(request.getMethod())
-                    .path(request.getPath())
-                    .queryString(request.getQueryString())
-                    .headers(request.getHeaders())
-                    .body(newBody)
-                    .apiKeyScope(request.getApiKeyScope())
-                    .version(request.getVersion())
-                    .channel(request.getChannel())
-                    .build();
+            body = JsonFieldNames.TO_ENGLISH.rename(objectMapper, request.getBody());
         } catch (JacksonException e) {
-            // Body is not JSON — return the request unchanged
-            return request;
+            log.warn("The request body of {} {} is not well-formed JSON: {}",
+                    request.getMethod(), request.getPath(), e.getOriginalMessage());
+            throw new MalformedRequestException("The request body is not well-formed JSON", e);
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> renameKeys(Map<String, Object> source) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : source.entrySet()) {
-            String newKey = DUTCH_TO_ENGLISH.getOrDefault(entry.getKey(), entry.getKey());
-            Object value = entry.getValue();
-            if (value instanceof Map) {
-                value = renameKeys((Map<String, Object>) value);
-            }
-            result.put(newKey, value);
-        }
-        return result;
+        return ProxiedRequest.builder()
+                .method(request.getMethod())
+                .path(request.getPath())
+                .queryString(request.getQueryString())
+                .headers(request.getHeaders())
+                .body(body)
+                .apiKeyScope(request.getApiKeyScope())
+                .version(request.getVersion())
+                .channel(request.getChannel())
+                .build();
     }
 }

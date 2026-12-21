@@ -67,7 +67,7 @@ by the transformer beans.
 |`toPersonId`
 |===
 
-`vanPersoonId` and `naarPersoonId` occur only in responses, so only the response transformer renames them.
+Both transformers use this one table, in opposite directions; `vanPersoonId` and `naarPersoonId` occur only in responses.
 
 Field _values_ (e.g. the relationship type value `parent`) pass through
 unchanged; only key names are translated.
@@ -193,8 +193,8 @@ and always exchanges English field names.
 
 === Unchanged: Transformer Beans
 
-`DutchToEnglishRequestTransformer` and `EnglishToDutchResponseTransformer`
-are byte-for-byte identical to the payload-shaping example.
+`DutchToEnglishRequestTransformer`, `EnglishToDutchResponseTransformer` and
+the `JsonFieldNames` they share are byte-for-byte identical to the payload-shaping example.
 The route-mapping example inherits full Dutch ↔ English translation with no
 additional effort.
 

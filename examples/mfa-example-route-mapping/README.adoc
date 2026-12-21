@@ -175,7 +175,9 @@ npm test
 |`toPersonId`
 |===
 
-`vanPersoonId` and `naarPersoonId` occur only in responses, so only the response transformer renames them.
+Both transformers use this one table, in opposite directions; `vanPersoonId` and `naarPersoonId` occur only in responses.
+The transformers apply to JSON bodies only (`application/json` and the `+json` types), and rename fields in objects and arrays at any depth.
+A body that claims to be JSON but isn't well-formed gets `400` from the MFA when the MFE sent it, and `502` when the microservice did, with a log line; it is never passed on untranslated.
 
 Field _values_ are not translated; only JSON key names are renamed.
 
@@ -192,6 +194,7 @@ mfa-example-route-mapping/
 │       ├── domain/spi/
 │       │   ├── DutchToEnglishRequestTransformer.java  # inherited unchanged
 │       │   ├── EnglishToDutchResponseTransformer.java # inherited unchanged
+│       │   ├── JsonFieldNames.java                    # inherited unchanged
 │       │   └── RegexRoutingStrategy.java              # NEW: strips /dutch segment
 │       └── infrastructure/config/
 │           ├── RouteMappingConfiguration.java         # registers all three beans
