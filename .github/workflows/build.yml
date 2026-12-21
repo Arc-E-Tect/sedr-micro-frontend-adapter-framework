@@ -1,8 +1,13 @@
 name: Build
-# Builds and tests every project of the repository on every pull request and on main:
-# each Gradle build's check, each Angular app's tests and build, family-ties' stack tests,
-# Blue Needle's smoke tests, the repository's own scripts, and a gitleaks scan.
-# Every example includes the framework (includeBuild), so every project runs on every change.
+# Builds and tests the projects of the repository: each Gradle build's check, each Angular app's tests
+# and build, family-ties' stack tests, Blue Needle's smoke tests, the repository's own scripts, and a
+# gitleaks scan.
+# A pull request runs only the jobs that its changes need, as the Changes job works out with
+# .github/affected.js: every example MFA includes the framework (includeBuild), so a change to the
+# framework checks them all, and a change to documentation only runs no build. Within a Gradle build,
+# Gradle's build cache runs only the tasks whose inputs changed, such as the one test suite that changed.
+# Pushes to main, the weekly run and a run by hand run every job. The repository's scripts and the
+# secret scan always run.
 on:
   pull_request:
     branches:
@@ -27,23 +32,47 @@ env:
   NODE_VERSION: 26
 
 jobs:
+  # Which jobs the changes need; the jobs and their matrices are in .github/affected.js
+  Changes:
+    name: Work out the jobs the changes need
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      gradle: ${{ steps.affected.outputs.gradle }}
+      reference-app-gate: ${{ steps.affected.outputs.reference-app-gate }}
+      angular: ${{ steps.affected.outputs.angular }}
+      family-ties-stack-tests: ${{ steps.affected.outputs.family-ties-stack-tests }}
+      smoke: ${{ steps.affected.outputs.smoke }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Work out the jobs
+        id: affected
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/affected.js
+
   Gradle-Check:
     name: Check ${{ matrix.project }}
+    needs: Changes
+    if: needs.Changes.outputs.gradle != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        project:
-          - mfe-adapter
-          - family-ties
-          - examples/vanilla-mfa/mfa
-          - examples/mfa-example-payload-shaping/mfa
-          - examples/mfa-example-route-mapping/mfa
-          - examples/mfa-example-security/mfa
-          - examples/mfa-example-security/gateway
-          - examples/mfa-example-resilience/mfa
-          - examples/mfa-example-contract-drift/mfa
+        project: ${{ fromJSON(needs.Changes.outputs.gradle) }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,6 +136,8 @@ jobs:
   # so that each job fits its time limit even when PIT analyses every mutant, as in the weekly run
   Reference-App-Mutation-Gate:
     name: Mutation gate of the reference app
+    needs: Changes
+    if: needs.Changes.outputs.reference-app-gate == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -156,19 +187,14 @@ jobs:
 
   Angular-App:
     name: Test and build ${{ matrix.app }}
+    needs: Changes
+    if: needs.Changes.outputs.angular != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        app:
-          - blue-needle
-          - examples/vanilla-mfa/mfe
-          - examples/mfa-example-payload-shaping/mfe
-          - examples/mfa-example-route-mapping/mfe
-          - examples/mfa-example-security/mfe
-          - examples/mfa-example-resilience/mfe
-          - examples/mfa-example-contract-drift/mfe
+        app: ${{ fromJSON(needs.Changes.outputs.angular) }}
     defaults:
       run:
         working-directory: ${{ matrix.app }}
@@ -196,6 +222,8 @@ jobs:
 
   Family-Ties-Stack-Tests:
     name: Stack tests family-ties
+    needs: Changes
+    if: needs.Changes.outputs.family-ties-stack-tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -261,14 +289,14 @@ jobs:
 
   Blue-Needle-Smoke-Tests:
     name: Smoke tests blue-needle (${{ matrix.mode }})
+    needs: Changes
+    if: needs.Changes.outputs.smoke != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        mode:
-          - stubs
-          - real
+        mode: ${{ fromJSON(needs.Changes.outputs.smoke) }}
     defaults:
       run:
         working-directory: blue-needle
@@ -366,8 +394,10 @@ jobs:
 
   Build-Result:
     name: Build result
-    # The one check branch protection requires: it fails when any job above failed or was cancelled.
+    # The one check branch protection requires: it fails when any job above failed or was cancelled, or when
+    # the changes could not be worked out; a job that the changes didn't need is skipped, and passes.
     needs:
+      - Changes
       - Gradle-Check
       - Reference-App-Mutation-Gate
       - Angular-App
@@ -381,11 +411,16 @@ jobs:
     steps:
       - name: Check the jobs' results
         env:
+          CHANGES: ${{ needs.Changes.result }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "Results: ${RESULTS}"
+          if [ "${CHANGES}" != "success" ]; then
+            echo "::error title=Build failed::The jobs the changes need could not be worked out."
+            exit 1
+          fi
           for result in ${RESULTS}; do
-            if [ "${result}" != "success" ]; then
+            if [ "${result}" != "success" ] && [ "${result}" != "skipped" ]; then
               echo "::error title=Build failed::At least one job did not succeed."
               exit 1
             fi

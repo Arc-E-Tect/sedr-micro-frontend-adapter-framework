@@ -126,3 +126,112 @@ for (const script of GATED_BUILDS) {
 test("git ignores PIT's history", () => {
     assert.match(read('.gitignore'), /^\.pitest-history\/$/m);
 });
+
+// Which jobs a pull request runs (#137): a first job, Changes, works out from the changed files which
+// jobs to run (.github/affected.js); within a Gradle build, Gradle's build cache runs only the suites
+// whose inputs changed.
+const { execFileSync } = require('node:child_process');
+
+/** The text of a job of the build workflow up to its steps: its name, needs, condition and matrix. */
+function header(job) {
+    const start = build.indexOf(`\n  ${job}:\n`);
+    assert.ok(start >= 0, `the build workflow has no job ${job}`);
+    return build.slice(start, build.indexOf('\n    steps:\n', start) + 1);
+}
+
+test('a first job works out which jobs the changes need, and hands them to the others as outputs', () => {
+    const changes = steps('Changes');
+    assert.ok(changes.length > 0, 'the build workflow has no job Changes');
+    assert.match(step(changes, 'actions/checkout'), /fetch-depth: 0\n/, 'the job needs the base of the pull request for the diff');
+    const affected = changes.find((text) => text.includes('node .github/affected.js'));
+    assert.ok(affected, 'no step runs .github/affected.js');
+    assert.match(affected, /id: affected\n/);
+    assert.match(affected, /EVENT_NAME: \$\{\{ github\.event_name \}\}\n/);
+    assert.match(affected, /BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n/);
+    assert.match(affected, /HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n/);
+    for (const output of ['gradle', 'reference-app-gate', 'angular', 'family-ties-stack-tests', 'smoke']) {
+        assert.ok(header('Changes').includes(`\n      ${output}: \${{ steps.affected.outputs.${output} }}`),
+            `the job has no output ${output}`);
+    }
+});
+
+const JOBS = [
+    ['Gradle-Check', "if: needs.Changes.outputs.gradle != '[]'", 'project: ${{ fromJSON(needs.Changes.outputs.gradle) }}'],
+    ['Reference-App-Mutation-Gate', "if: needs.Changes.outputs.reference-app-gate == 'true'"],
+    ['Angular-App', "if: needs.Changes.outputs.angular != '[]'", 'app: ${{ fromJSON(needs.Changes.outputs.angular) }}'],
+    ['Family-Ties-Stack-Tests', "if: needs.Changes.outputs.family-ties-stack-tests == 'true'"],
+    ['Blue-Needle-Smoke-Tests', "if: needs.Changes.outputs.smoke != '[]'", 'mode: ${{ fromJSON(needs.Changes.outputs.smoke) }}'],
+];
+
+for (const [job, condition, matrix] of JOBS) {
+    test(`${job} runs only when the changes need it${matrix ? ', for what they need' : ''}`, () => {
+        const text = header(job);
+        assert.match(text, /\n {4}needs: Changes\n/);
+        assert.ok(text.includes(`\n    ${condition}\n`), `the job doesn't run on: ${condition}`);
+        if (matrix) {
+            assert.ok(text.includes(`\n        ${matrix}\n`), `the job's matrix isn't: ${matrix}`);
+        }
+    });
+}
+
+test('the repository\'s scripts and the secret scan run on every change', () => {
+    for (const job of ['Repository-Scripts', 'Secret-Scan']) {
+        assert.doesNotMatch(header(job), /\n {4}if:/, `${job} doesn't always run`);
+    }
+});
+
+/** Runs the build result's check with the jobs' results; true when it passes. */
+function buildResult(changes, results) {
+    const check = steps('Build-Result').find((text) => text.startsWith('Check the jobs\' results\n'));
+    assert.ok(check, 'the build result has no step that checks the results');
+    const script = check.slice(check.indexOf('run: |\n') + 'run: |\n'.length).replace(/^ {10}/gm, '');
+    try {
+        execFileSync('bash', ['-e', '-c', script], { env: { ...process.env, CHANGES: changes, RESULTS: results }, stdio: 'pipe' });
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+test('the build result waits for the job that works out the changes, and gets its result', () => {
+    assert.match(header('Build-Result'), /\n {6}- Changes\n/);
+    assert.ok(steps('Build-Result').some((text) => text.includes('CHANGES: ${{ needs.Changes.result }}')));
+});
+
+test('the build result passes when every job that ran passed, and the others were skipped because the changes didn\'t need them', () => {
+    assert.equal(buildResult('success', 'success success success success success success success success'), true);
+    assert.equal(buildResult('success', 'success skipped skipped skipped skipped success success success'), true);
+});
+
+test('the build result fails when a job failed or was cancelled, or when the changes could not be worked out', () => {
+    assert.equal(buildResult('success', 'success failure skipped skipped skipped success success success'), false);
+    assert.equal(buildResult('success', 'success cancelled skipped skipped skipped success success success'), false);
+    assert.equal(buildResult('failure', 'failure skipped skipped skipped skipped skipped success success'), false);
+    assert.equal(buildResult('skipped', 'skipped skipped skipped skipped skipped skipped success success'), false);
+});
+
+const GRADLE_BUILDS = [
+    'mfe-adapter',
+    'family-ties',
+    'examples/vanilla-mfa/mfa',
+    'examples/mfa-example-payload-shaping/mfa',
+    'examples/mfa-example-route-mapping/mfa',
+    'examples/mfa-example-security/mfa',
+    'examples/mfa-example-security/gateway',
+    'examples/mfa-example-resilience/mfa',
+    'examples/mfa-example-contract-drift/mfa',
+];
+
+for (const dir of GRADLE_BUILDS) {
+    test(`${dir} uses Gradle's build cache, so that a task whose inputs didn't change doesn't run again`, () => {
+        assert.match(read(`${dir}/gradle.properties`), /^org\.gradle\.caching=true$/m);
+    });
+}
+
+test('the framework\'s architecture suite declares the classes of the other suites, which TestLevelsTest reads, as its inputs', () => {
+    const gradle = read('mfe-adapter/build.gradle');
+    const start = gradle.indexOf("tasks.named('testArchitecture')");
+    assert.ok(start >= 0, 'mfe-adapter/build.gradle doesn\'t configure testArchitecture');
+    const block = gradle.slice(start, gradle.indexOf('\n}\n', start));
+    assert.match(block, /inputs\.files\([^)]*output\.classesDirs\)/, 'a cached result would hide a change to another suite');
+});
