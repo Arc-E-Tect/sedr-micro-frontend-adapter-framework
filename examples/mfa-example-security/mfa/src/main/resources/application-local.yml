@@ -15,11 +15,6 @@ server:
     enabled: false
 
 spring:
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
-
   security:
     oauth2:
       client:

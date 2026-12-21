@@ -200,9 +200,9 @@ This automatically:
 - Cleans up after test suite completes
 
 ### Schema Management
-- **DDL Mode**: `create-drop`
+- **Schema**: created by the Flyway migrations, as in production; Hibernate only validates it (`ddl-auto: validate`)
 - **Dialect**: detected by Hibernate from the connection, as in the main configuration; the system tests set none, so they run the dialect setting the application ships with
-- Schema is created before each test suite and dropped after
+- The migrations run against the Testcontainers database when the application starts
 
 ## Test Output
 

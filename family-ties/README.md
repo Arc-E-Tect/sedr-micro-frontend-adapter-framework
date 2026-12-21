@@ -187,7 +187,7 @@ The `roles` claim of the token says what the user may do:
 | `403` | The user's roles don't allow the request |
 | `503` | The Authorization Service's keys can't be fetched, so the token can't be checked |
 
-`/actuator/health` and `/actuator/info` never need a token.
+`/actuator/health` never needs a token, and it is the only actuator endpoint exposed.
 The [security example](../examples/mfa-example-security/README.adoc) runs the microservice with the check on.
 
 #### Mutual TLS
@@ -215,6 +215,17 @@ docker-compose up --build
 ```
 
 Service listens on `https://localhost:8080` for versioned endpoints under `/v1`.
+
+## Database schema
+
+Flyway owns the schema: the migrations in [app/src/main/resources/db/migration](app/src/main/resources/db/migration) run at startup, on H2 and on PostgreSQL alike.
+Hibernate only checks that the entities match the tables (`spring.jpa.hibernate.ddl-auto: validate`); it never creates or changes a table.
+A change to an entity therefore comes with a new migration, `V<n>__<description>.sql`; a migration that has run is never edited.
+
+A database whose tables an earlier version created through Hibernate has no Flyway history yet.
+Start the application once with `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true` and `SPRING_FLYWAY_BASELINE_VERSION=1`, so that Flyway records the existing tables as version 1 instead of creating them again.
+
+Error responses carry no exception messages: the application leaves `server.error.include-message` at Spring Boot's default, `never`.
 
 ## API Contract
 

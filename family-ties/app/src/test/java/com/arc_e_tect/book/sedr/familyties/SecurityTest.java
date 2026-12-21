@@ -91,7 +91,11 @@ class SecurityTest {
     }
 
     @Nested
-    @TestPropertySource(properties = "familyties.security.enabled=true")
+    @TestPropertySource(properties = {
+            "familyties.security.enabled=true",
+            // info is off by default; exposed here to prove that an opted-in info endpoint needs no token
+            "management.endpoints.web.exposure.include=health,info"
+    })
     @DisplayName("when it is on")
     class On {
 
@@ -192,7 +196,7 @@ class SecurityTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"/actuator/health", "/actuator/info"})
-        @DisplayName("health and info need no inner token")
+        @DisplayName("health and info, when exposed, need no inner token")
         void healthAndInfo(String path) {
             request(HttpMethod.GET, path, null, null).expectStatus().isOk();
         }

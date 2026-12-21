@@ -9,6 +9,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -94,6 +96,16 @@ class SecurityConfigurationTest {
     void healthIsReachableWithoutSession() throws Exception {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/info", "/actuator/metrics", "/actuator/prometheus"})
+    @DisplayName("exposes no actuator endpoint but health, also not to a user with a session: the request is an ordinary one, and no operation of the MFA")
+    void onlyHealthIsExposed(String endpoint) throws Exception {
+        mockMvc.perform(get(endpoint).cookie(TestSessions.startSession(context)))
+                .andExpect(status().isNotFound());
+
+        then(handleRequestUseCase).shouldHaveNoInteractions();
     }
 
     @Test

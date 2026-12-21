@@ -112,6 +112,9 @@ dependencies {
 	implementation(ftlibs.spring.boot.starter.web)
 	implementation(ftlibs.spring.boot.starter.validation)
 	implementation(ftlibs.spring.boot.starter.data.jpa)
+	// The schema: SQL migrations in src/main/resources/db/migration, which Flyway runs at startup
+	implementation(ftlibs.spring.boot.starter.flyway)
+	runtimeOnly(ftlibs.flyway.database.postgresql)
 	implementation(ftlibs.spring.boot.starter.actuator)
 	implementation(ftlibs.spring.boot.starter.oauth2.resource.server)
 	// The HTTP client of spring.http.clients.*, which fetches the Authorization Service's keys

@@ -508,9 +508,29 @@ See "Enabling Gateway Trust" in the developer guide.
 
 == Health Checks
 
-The following actuator endpoints are exposed without authentication:
+The reference MFA and the examples expose one actuator endpoint on the application port, without authentication:
 
 * `GET /actuator/health` — overall health status.
-* `GET /actuator/info` — build metadata.
 
-Use these endpoints for Kubernetes liveness and readiness probes as shown in the deployment manifest above.
+Use it for Kubernetes liveness and readiness probes as shown in the deployment manifest above.
+
+Every other actuator endpoint, `info`, `metrics` and `prometheus` included, is off.
+The application port is the one the API Gateway reaches, so whatever it exposes, the outside world can reach too.
+
+=== Exposing more actuator endpoints
+
+To scrape metrics or read build information, put the endpoints on a separate management port that only the platform can reach:
+
+[source,yaml]
+----
+management:
+  server:
+    port: 9090          # not in the Service the API Gateway routes to
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+----
+
+Keep that port out of the `Service` that the API Gateway calls, and limit it with a `NetworkPolicy` to the monitoring namespace.
+The `prometheus` endpoint also needs `io.micrometer:micrometer-registry-prometheus` on the classpath.

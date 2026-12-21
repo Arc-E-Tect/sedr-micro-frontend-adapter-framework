@@ -1,6 +1,6 @@
 # ── Local development overrides ───────────────────────────────────────────────
 # Activate with: --spring.profiles.active=local
-# This profile disables mTLS and H2 console, and provides local defaults.
+# This profile disables mTLS and provides local defaults.
 
 server:
   port: 8080
@@ -10,12 +10,6 @@ server:
     session:
       cookie:
         secure: false   # Allow plain HTTP cookies in local dev
-
-spring:
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
 
 mfe-adapter:
   security:
