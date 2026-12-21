@@ -5,7 +5,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.HeaderVersionExtractionStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.PathVersionExtractionStrategy;

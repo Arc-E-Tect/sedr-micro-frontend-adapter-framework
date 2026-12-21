@@ -1,6 +1,5 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.model;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

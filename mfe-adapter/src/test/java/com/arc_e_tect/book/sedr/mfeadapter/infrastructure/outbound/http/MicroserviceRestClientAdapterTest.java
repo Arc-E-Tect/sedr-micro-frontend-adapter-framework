@@ -1,7 +1,7 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.MfeAdapterException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.MfeAdapterException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
@@ -10,7 +10,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import io.netty.channel.ConnectTimeoutException;
 import org.junit.jupiter.api.AfterAll;
@@ -176,6 +176,21 @@ class MicroserviceRestClientAdapterTest {
         microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
                 .withHeader("X-Inner-Token", equalTo("tok-xyz"))
                 .withHeader("Authorization", absent()));
+    }
+
+    @Test
+    @DisplayName("forward – a header the token relay sets replaces the inbound header of that name")
+    void forward_withTokenRelay_replacesTheInboundHeader() {
+        TokenRelay alternative = (headers, innerToken) -> headers.set("X-Inner-Token", innerToken.tokenValue());
+        MicroserviceRestClientAdapter relaying = adapterFor(microservice.baseUrl(), Optional.empty(),
+                Optional.of(alternative));
+        ProxiedRequest request = ProxiedRequest.builder().method("GET").path("/v1/familyties")
+                .headers(Map.of("X-Inner-Token", List.of("sent-by-the-mfe"))).build();
+
+        relaying.forward(request, new InnerToken("tok-xyz", Map.of(), Instant.now().plusSeconds(300)));
+
+        assertThat(microservice.getAllServeEvents().getFirst().getRequest().header("X-Inner-Token").values())
+                .containsExactly("tok-xyz");
     }
 
     @Test

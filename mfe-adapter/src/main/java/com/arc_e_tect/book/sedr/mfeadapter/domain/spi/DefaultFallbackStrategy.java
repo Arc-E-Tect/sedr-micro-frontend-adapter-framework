@@ -1,6 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.MicroserviceFailure;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;

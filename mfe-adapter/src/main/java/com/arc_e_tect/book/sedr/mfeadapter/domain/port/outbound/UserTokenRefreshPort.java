@@ -1,6 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 
 /**

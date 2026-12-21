@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.application.exception;
+package com.arc_e_tect.book.sedr.mfeadapter.domain.exception;
 
 import java.util.List;
 

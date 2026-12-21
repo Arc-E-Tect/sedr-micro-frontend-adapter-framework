@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.application.exception;
+package com.arc_e_tect.book.sedr.mfeadapter.domain.exception;
 
 /**
  * Thrown when a service the MFA depends on for its own work, such as the

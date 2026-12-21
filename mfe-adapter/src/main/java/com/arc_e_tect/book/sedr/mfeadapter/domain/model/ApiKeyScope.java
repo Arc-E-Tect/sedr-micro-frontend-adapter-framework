@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter;
+package com.arc_e_tect.book.sedr.mfeadapter.domain.model;
 
 /**
  * Represents the scope granted by a validated API key.
@@ -6,12 +6,12 @@ package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter;
  * <p>The API Gateway encodes the scope in the configurable
  * {@code mfe-adapter.api-gateway.scope-header} after successful key
  * validation.  The MFA reads this header and stores the resolved scope on
- * the {@link com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest}
+ * the {@link ProxiedRequest}
  * so downstream components (validators, transformers, the microservice
  * client) can make scope-aware decisions.
  *
  * <p>With gateway trust on, the framework's security chain limits each request to
- * the methods its scope allows; see {@link GatewayScopes}.
+ * the methods its scope allows.
  *
  * <p>Matching is case-insensitive: the header value {@code "read"} maps to
  * {@link #READ}, {@code "WRITE"} maps to {@link #WRITE}, etc.

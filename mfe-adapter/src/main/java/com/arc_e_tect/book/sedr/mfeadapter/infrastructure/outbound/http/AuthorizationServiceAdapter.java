@@ -1,7 +1,7 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;

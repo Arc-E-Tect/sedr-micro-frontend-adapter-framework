@@ -527,7 +527,7 @@ Three ready-made implementations are provided:
 ----
 @Bean
 public RoutingStrategy routingStrategy(MfeAdapterProperties props) {
-    return new PrefixStrippingRoutingStrategy(props);
+    return new PrefixStrippingRoutingStrategy(props.getMicroservice().getContextPath());
 }
 ----
 
@@ -537,7 +537,7 @@ public RoutingStrategy routingStrategy(MfeAdapterProperties props) {
 ----
 @Bean
 public RoutingStrategy routingStrategy(MfeAdapterProperties props) {
-    return new PathMappingRoutingStrategy(props);
+    return new PathMappingRoutingStrategy(props.getRouting().getPathMappings());
 }
 ----
 
@@ -1204,6 +1204,7 @@ TokenRelay innerTokenHeaderRelay() {
 }
 ----
 
+The relay gets the headers of the forwarded request as `OutboundHeaders`; a header it sets replaces one of that name from the inbound request.
 The token is a `RelayedToken`: an `InnerToken`, or the `UserToken` with `token-relay.token=user`.
 A relay that needs the claims of the inner token asks for its type first: `if (token instanceof InnerToken innerToken)`.
 
@@ -1944,7 +1945,7 @@ The framework's tests are split by level, each level a Gradle test suite with a 
 
 | `testArchitecture`
 | `mfe-adapter/src/testArchitecture`
-| The architecture rules, through ArchUnit; `TestLevelsTest` keeps each test in the suite of its level.
+| The architecture rules, through ArchUnit; `HexagonalArchitectureTest` keeps the dependencies pointing inwards and the domain free of Spring, and `TestLevelsTest` keeps each test in the suite of its level.
 
 | `testComponent`
 | `mfe-adapter/reference-app/src/testComponent`

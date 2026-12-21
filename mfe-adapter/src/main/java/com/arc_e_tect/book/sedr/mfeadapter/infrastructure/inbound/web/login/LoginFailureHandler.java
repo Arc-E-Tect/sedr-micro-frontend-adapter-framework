@@ -1,8 +1,8 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ProblemDetailWriter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.UpstreamFailures;
 import jakarta.servlet.http.HttpServletRequest;

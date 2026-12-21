@@ -1,9 +1,9 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.MfeAdapterException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.MfeAdapterException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import io.netty.channel.ConnectTimeoutException;
 import io.netty.handler.timeout.TimeoutException;
 import org.springframework.core.NestedExceptionUtils;

@@ -1,7 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
-import org.springframework.http.HttpHeaders;
 
 /**
  * SPI that decides how the user's token reaches the microservice.
@@ -27,5 +26,5 @@ public interface TokenRelay {
      * @param outboundHeaders the headers of the forwarded request
      * @param token           the token for the microservice
      */
-    void relay(HttpHeaders outboundHeaders, RelayedToken token);
+    void relay(OutboundHeaders outboundHeaders, RelayedToken token);
 }

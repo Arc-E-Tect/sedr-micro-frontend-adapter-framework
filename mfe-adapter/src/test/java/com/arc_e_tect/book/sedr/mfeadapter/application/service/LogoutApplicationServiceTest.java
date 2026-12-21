@@ -1,6 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.application.service;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.TokenRevocationPort;
 import org.junit.jupiter.api.DisplayName;
