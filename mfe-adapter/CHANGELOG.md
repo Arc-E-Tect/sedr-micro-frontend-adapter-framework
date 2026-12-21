@@ -1,3 +1,15 @@
+# [0.4.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.3.0...mfe-adapter-v0.4.0) (2026-12-21)
+
+### ✨ New and updated features
+
+* **mfe-adapter:** log out according to the OpenID Connect standards ([#141](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/141)) ([2aa9aa2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/2aa9aa2b04070d85b03f94742add48624aa75547)), closes [#30](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/30), references [#141](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/141)
+
+### BREAKING CHANGE
+
+* **mfe-adapter:** AuthenticationController is removed; OidcLogout adds the logout to a chain.
+  A failing LogoutUserUseCase no longer answers 503: it is logged and the logout completes.
+  Spring Security's logout also expires the CSRF token's cookie.
+
 # [0.3.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.2.0...mfe-adapter-v0.3.0) (2026-12-21)
 
 ### ✨ New and updated features
