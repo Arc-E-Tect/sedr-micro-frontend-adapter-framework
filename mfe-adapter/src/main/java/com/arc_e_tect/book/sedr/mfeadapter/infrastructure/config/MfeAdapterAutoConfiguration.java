@@ -13,6 +13,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ExposedOperations;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterExceptionHandler;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionInnerToken;
@@ -115,10 +116,22 @@ public class MfeAdapterAutoConfiguration {
             @Qualifier("microserviceWebClient") WebClient microserviceWebClient,
             MfeAdapterProperties mfeAdapterProperties,
             ObjectProvider<RoutingStrategy> routingStrategy,
-            ObjectProvider<TokenRelay> tokenRelay) {
+            ObjectProvider<TokenRelay> tokenRelay,
+            HeaderPolicy headerPolicy) {
         return new MicroserviceRestClientAdapter(microserviceWebClient, mfeAdapterProperties,
                 Optional.ofNullable(routingStrategy.getIfAvailable()),
-                Optional.ofNullable(tokenRelay.getIfAvailable()));
+                Optional.ofNullable(tokenRelay.getIfAvailable()),
+                headerPolicy);
+    }
+
+    /**
+     * Decides which headers cross the MFA, from {@code mfe-adapter.headers.*}; a header that must
+     * never cross stops the MFA from starting.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public HeaderPolicy headerPolicy(MfeAdapterProperties mfeAdapterProperties) {
+        return new HeaderPolicy(mfeAdapterProperties);
     }
 
     /** Forwards a request to the microservice: for the catch-all controller, and for an MFA's own. */
@@ -127,11 +140,13 @@ public class MfeAdapterAutoConfiguration {
     public MfeAdapterProxy mfeAdapterProxy(
             HandleRequestUseCase handleRequestUseCase,
             ObjectProvider<VersionExtractionStrategy> versionExtractionStrategy,
-            ObjectProvider<ValidUserToken> validUserToken) {
+            ObjectProvider<ValidUserToken> validUserToken,
+            HeaderPolicy headerPolicy) {
         ValidUserToken token = validUserToken.getIfAvailable();
         return new MfeAdapterProxy(handleRequestUseCase,
                 Optional.ofNullable(versionExtractionStrategy.getIfAvailable()),
-                token != null ? token::of : UserSession::userToken);
+                token != null ? token::of : UserSession::userToken,
+                headerPolicy);
     }
 
     /**

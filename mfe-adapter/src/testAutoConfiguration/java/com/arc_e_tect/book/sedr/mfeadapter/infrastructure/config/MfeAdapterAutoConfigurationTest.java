@@ -41,6 +41,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapter
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionController;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ValidUserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionInnerToken;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.GatewayTrustAutoConfiguration;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.LoginAutoConfiguration;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.SessionAutoConfiguration;
@@ -197,6 +198,18 @@ class MfeAdapterAutoConfigurationTest {
                 assertThat(context).hasSingleBean(MfeAdapterProxy.class);
                 assertThat(context).hasSingleBean(ExposedOperations.class);
                 assertThat(context).hasBean("microserviceWebClient");
+                assertThat(context).hasSingleBean(HeaderPolicy.class);
+            });
+        }
+
+        @Test
+        @DisplayName("refuses to start when the configuration allows a header that must never cross")
+        void forbiddenHeaderAllowed() {
+            contextRunner.withPropertyValues("mfe-adapter.headers.response.allowed=Set-Cookie").run(context -> {
+                assertThat(context).hasFailed();
+                assertThat(context.getStartupFailure()).rootCause()
+                        .hasMessageContaining("mfe-adapter.headers.response.allowed")
+                        .hasMessageContaining("Set-Cookie");
             });
         }
 

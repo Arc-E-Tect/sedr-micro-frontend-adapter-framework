@@ -187,10 +187,11 @@ When a request arrives from the MFE the following steps occur in order:
   The request itself carries no cookies: the session cookie is a credential of the MFA, so validators, transformers and the microservice never see it.
 . *Inner token exchange* — With `mfe-adapter.security.token-exchange.enabled=true`, the MFA exchanges the user token for an inner token at the Authorization Service, and keeps that in the session until shortly before it expires.
   See <<_token_exchange>>.
-. *Forwarding* — The original request headers, query string, and body are forwarded to the microservice at `mfe-adapter.microservice.base-url`; the inbound `Authorization` header is not.
+. *Forwarding* — The request headers that the header policy allows, the query string, and the body are forwarded to the microservice at `mfe-adapter.microservice.base-url`, with a `Forwarded` header that the MFA sets.
+  See <<_header_policy>>.
   With `mfe-adapter.security.token-relay.enabled=true`, the user's token is added as a Bearer token: the inner token, or the user token itself when so configured.
   See <<_token_relay>>.
-  The microservice response (status, headers, body) is returned to the MFE as-is, whatever its status: a `404` or `409` of the microservice reaches the MFE as `404` or `409`, with the microservice's body.
+  The microservice's status, body and the headers the header policy allows are returned to the MFE, whatever its status: a `404` or `409` of the microservice reaches the MFE as `404` or `409`, with the microservice's body.
   See <<_error_handling>> for the answers the MFA gives itself.
 
 Each security step runs only when its capability is switched on; see <<_security_capabilities>>.
@@ -313,6 +314,57 @@ class PersonsController {
 
 The example `mfa-example-contract-drift` maps its operations this way, and its build fails when its controller, its contract tests and its OpenAPI description no longer agree.
 It uses the API-Only tools and Node.js in its build; its README describes what they check, and what they cost.
+
+[[_header_policy]]
+=== Header Policy
+
+Only the headers on an allow-list cross the MFA, in either direction.
+A header the MFA doesn't know could carry a credential, a forged address, or the microservice's internals, so the MFA doesn't pass it on unless it is told to.
+
+[cols="1,3"]
+|===
+|Direction |Allowed by default
+
+|MFE to microservice
+|`Accept`, `Accept-Language`, `Content-Type`, `Content-Language`, `If-Match`, `If-None-Match`, `If-Modified-Since`, `If-Unmodified-Since`, `If-Range`, `Range`, and the W3C Trace Context headers `traceparent` and `tracestate`.
+ The header named in `mfe-adapter.versioning.version-header` is allowed too.
+
+|Microservice to MFE
+|`Content-Type`, `Content-Language`, `Content-Disposition`, `Content-Range`, `Accept-Ranges`, `Cache-Control`, `ETag`, `Last-Modified`, `Expires`, `Location`, `Retry-After` and `Vary`.
+|===
+
+An MFA adds to the lists:
+
+[source,yaml]
+----
+mfe-adapter:
+  headers:
+    request:
+      allowed: X-Correlation-Id
+    response:
+      allowed: X-Total-Count
+----
+
+Header names are case-insensitive (RFC 9110, section 5.1), in the configuration and in the `ProxiedRequest` and `ProxiedResponse` headers: `getHeaders().get("accept")` finds `Accept`.
+
+Some headers never cross, and configuring one of them as allowed stops the MFA from starting:
+
+* towards the microservice: the MFA's credentials (`Cookie`, `Authorization`, `Proxy-Authorization`, `X-XSRF-TOKEN`, `X-API-Key`), the API Gateway's headers under the names in `mfe-adapter.api-gateway.*`, `Host`, and the client's forwarding headers (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`);
+* towards the MFE: `Set-Cookie` and `Set-Cookie2`, which would set a cookie on the MFA's origin, and `Proxy-Authenticate`;
+* in both directions: the hop-by-hop headers and `Content-Length`, which belong to one connection or one message (RFC 9110, section 7.6.1).
+
+.Headers that would lead to unwanted outcomes don't cross the MFA
+plantuml::design/diagrams/sequence-header-policy.puml[format=svg,opts=inline]
+
+The MFA sets `Forwarded` (RFC 7239) itself, from the client's address and the host and scheme of the request it received, such as `for=192.0.2.43;host=mfa.example.com;proto=https`.
+Behind a reverse proxy or a gateway, Spring Boot's `server.forward-headers-strategy` decides whose forwarding headers to trust for those values; the client's own never reach the microservice.
+With gateway trust on and `mfe-adapter.api-gateway.forward-scope=true`, the MFA adds the scope it accepted under `scope-header` itself.
+
+The policy applies where a message enters the MFA: to the MFE's request before the request validators and transformers, and to the microservice's response before the response transformers.
+The MFA's own code may add any header: a `RequestTransformer`, a `ResponseTransformer` or a `TokenRelay` adds what the MFA means to send.
+Only the hop-by-hop headers, `Content-Length` and `Host` are left out of the request to the microservice, because the outbound request sets its own.
+
+The `HeaderPolicy` bean applies the lists; an MFA that needs another policy declares a `HeaderPolicy` bean of its own.
 
 === Verifying the Setup
 
@@ -1178,7 +1230,7 @@ The check comes before the one for a session: a write without a token gets `403`
 ==== Keeping the Token Elsewhere
 
 A `CsrfTokenRepository` bean of the MFA replaces the cookie and the names.
-The framework passes neither the cookie nor the `X-XSRF-TOKEN` header on to the microservice; a header with another name is passed on like any other.
+The framework passes neither the cookie nor the `X-XSRF-TOKEN` header on to the microservice; see <<_header_policy>>.
 
 [[_plugging_in_an_alternative]]
 === Plugging In an Alternative
@@ -1396,7 +1448,7 @@ The examples' `EnglishToDutchResponseTransformer` does so by their `Content-Type
 The MFA distinguishes the microservice's answers from its own.
 
 An answer of the microservice, whatever its status, is a response for the MFE.
-The MFA forwards it with the microservice's status, body and forwardable headers, after the response transformers that support it.
+The MFA forwards it with the microservice's status, body and the headers the header policy allows (<<_header_policy>>), after the response transformers that support it.
 A `400`, `404`, `409` or `500` of the microservice therefore reaches the MFE as `400`, `404`, `409` or `500`, with the microservice's error body.
 
 The MFA answers by itself only when it cannot produce the microservice's answer.
@@ -1743,6 +1795,18 @@ The following table lists every supported property.
 | `true`
 | When `true`, the resolved scope is forwarded to the MS under `scope-header`.
   Set to `false` to suppress scope forwarding.
+
+| `mfe-adapter.headers.request.allowed`
+| —
+| The MFE's request headers that reach the microservice, besides the default ones; case-insensitive.
+  A header that must never cross, such as `Cookie`, stops the MFA from starting.
+  See <<_header_policy>>.
+
+| `mfe-adapter.headers.response.allowed`
+| —
+| The microservice's response headers that reach the MFE, besides the default ones; case-insensitive.
+  A header that must never cross, such as `Set-Cookie`, stops the MFA from starting.
+  See <<_header_policy>>.
 
 | `mfe-adapter.login.default-redirect-uri`
 | `/`

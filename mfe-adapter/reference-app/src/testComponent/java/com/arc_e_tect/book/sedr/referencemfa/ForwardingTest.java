@@ -23,6 +23,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -93,18 +94,64 @@ class ForwardingTest {
     }
 
     @Test
-    @DisplayName("the MFE's own headers reach the microservice, its cookies and hop-by-hop headers don't")
-    void headers() throws Exception {
+    @DisplayName("the MFE's headers that the header policy allows reach the microservice; others, its cookies, hop-by-hop headers and its own forwarding headers don't")
+    void requestHeaders() throws Exception {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(PATH)
+                        .header("accept", "application/json")
+                        .header("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
                         .header("X-Request-Id", "42")
                         .header("TE", "trailers")
-                        .header("Cookie", "theme=dark"))
+                        .header("Cookie", "theme=dark")
+                        .header("Forwarded", "for=203.0.113.1;host=evil.example")
+                        .header("X-Forwarded-For", "203.0.113.1"))
                 .andExpect(status().isOk());
 
         microservice.verify(getRequestedFor(urlEqualTo(PATH))
-                .withHeader("X-Request-Id", equalTo("42"))
+                .withHeader("Accept", equalTo("application/json"))
+                .withHeader("traceparent", equalTo("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"))
+                .withHeader("X-Request-Id", absent())
                 .withHeader("TE", absent())
-                .withHeader("Cookie", absent()));
+                .withHeader("Cookie", absent())
+                .withHeader("X-Forwarded-For", absent())
+                .withHeader("Forwarded", equalTo("for=127.0.0.1;host=localhost;proto=http")));
+    }
+
+    @Test
+    @DisplayName("the microservice's headers that the header policy allows reach the MFE; Set-Cookie and others don't")
+    void responseHeaders() throws Exception {
+        microservice.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(200)
+                .withHeader("Cache-Control", "max-age=60")
+                .withHeader("Set-Cookie", "MSSESSION=abc; Path=/")
+                .withHeader("X-Internal-Node", "ms-3")));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "max-age=60"))
+                .andExpect(header().doesNotExist("Set-Cookie"))
+                .andExpect(header().doesNotExist("X-Internal-Node"));
+    }
+
+    @Nested
+    @TestPropertySource(properties = {
+            "mfe-adapter.headers.request.allowed=X-Request-Id",
+            "mfe-adapter.headers.response.allowed=X-Total-Count"
+    })
+    @DisplayName("with headers that the MFA allows")
+    class AllowedHeaders {
+
+        @Test
+        @DisplayName("they cross in both directions")
+        void cross() throws Exception {
+            microservice.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(200)
+                    .withHeader("X-Total-Count", "42")));
+
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(PATH)
+                            .header("x-request-id", "42"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("X-Total-Count", "42"));
+
+            microservice.verify(getRequestedFor(urlEqualTo(PATH)).withHeader("X-Request-Id", equalTo("42")));
+        }
     }
 
     @Nested
@@ -125,6 +172,17 @@ class ForwardingTest {
 
             microservice.verify(getRequestedFor(urlEqualTo(PATH))
                     .withHeader("X-API-Key-Scope", equalTo("AUDIT")));
+        }
+
+        @Test
+        @DisplayName("the gateway's own headers don't reach the microservice")
+        void gatewayHeadersNotForwarded() throws Exception {
+            mockMvc.perform(GatewayTrustTest.fromGateway(
+                            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(PATH),
+                            "CN=api-gateway", "audit"))
+                    .andExpect(status().isOk());
+
+            microservice.verify(getRequestedFor(urlEqualTo(PATH)).withHeader("X-API-Key-Validated", absent()));
         }
     }
 }

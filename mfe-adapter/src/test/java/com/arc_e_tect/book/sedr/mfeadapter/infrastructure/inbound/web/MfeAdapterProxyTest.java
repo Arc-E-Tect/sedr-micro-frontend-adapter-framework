@@ -5,6 +5,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.HeaderVersionExtractionStrategy;
@@ -42,11 +43,13 @@ class MfeAdapterProxyTest {
     @Mock
     private HandleRequestUseCase handleRequestUseCase;
 
+    private final HeaderPolicy headerPolicy = new HeaderPolicy(new MfeAdapterProperties());
+
     private MfeAdapterProxy proxy;
 
     @BeforeEach
     void setUp() {
-        proxy = new MfeAdapterProxy(handleRequestUseCase, Optional.empty());
+        proxy = new MfeAdapterProxy(handleRequestUseCase, Optional.empty(), headerPolicy);
     }
 
     // -----------------------------------------------------------------
@@ -81,18 +84,21 @@ class MfeAdapterProxyTest {
     }
 
     @Test
-    @DisplayName("forward – leaves the Cookie header out: it holds the session id, a credential")
-    void forward_leavesCookieHeaderOut() throws Exception {
+    @DisplayName("forward – passes on only the headers the header policy allows, and the MFA's own Forwarded")
+    void forward_passesOnlyAllowedHeaders() throws Exception {
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v1/persons");
         req.addHeader("cookie", "MFESESSION=sess-abc");
         req.addHeader("Accept", "application/json");
+        req.addHeader("X-Custom", "value");
+        req.addHeader("X-Forwarded-For", "203.0.113.1");
         ArgumentCaptor<ProxiedRequest> proxied = ArgumentCaptor.captor();
         when(handleRequestUseCase.handle(proxied.capture(), isNull()))
                 .thenReturn(ProxiedResponse.builder().statusCode(200).build());
 
         proxy.forward(req);
 
-        assertThat(proxied.getValue().getHeaders()).containsOnlyKeys("Accept");
+        assertThat(proxied.getValue().getHeaders()).containsOnlyKeys("Accept", "Forwarded");
+        assertThat(proxied.getValue().getHeaders().get("accept")).containsExactly("application/json");
     }
 
     @Test
@@ -128,7 +134,7 @@ class MfeAdapterProxyTest {
     void forward_withVersionExtractionStrategy_extractsVersion() throws Exception {
         HeaderVersionExtractionStrategy strategy = mock(HeaderVersionExtractionStrategy.class);
         when(strategy.extract(any())).thenReturn(new VersionedPath("2", "/persons"));
-        proxy = new MfeAdapterProxy(handleRequestUseCase, Optional.of(strategy));
+        proxy = new MfeAdapterProxy(handleRequestUseCase, Optional.of(strategy), headerPolicy);
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v2/persons");
         req.addHeader("X-API-Version", "2");
         ProxiedResponse response = ProxiedResponse.builder().statusCode(200)
@@ -146,7 +152,7 @@ class MfeAdapterProxyTest {
         MfeAdapterProperties props = new MfeAdapterProperties();
         props.getVersioning().setChannels(List.of("web"));
         proxy = new MfeAdapterProxy(handleRequestUseCase,
-                Optional.of(new PathVersionExtractionStrategy(props)));
+                Optional.of(new PathVersionExtractionStrategy(props)), headerPolicy);
         ArgumentCaptor<ProxiedRequest> request = ArgumentCaptor.captor();
         when(handleRequestUseCase.handle(request.capture(), isNull()))
                 .thenReturn(ProxiedResponse.builder().statusCode(200).build());
@@ -163,7 +169,7 @@ class MfeAdapterProxyTest {
     void forward_versionExtractorReturnsNull_pathUnchanged() throws Exception {
         HeaderVersionExtractionStrategy strategy = mock(HeaderVersionExtractionStrategy.class);
         when(strategy.extract(any())).thenReturn(null);
-        proxy = new MfeAdapterProxy(handleRequestUseCase, Optional.of(strategy));
+        proxy = new MfeAdapterProxy(handleRequestUseCase, Optional.of(strategy), headerPolicy);
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/persons");
         ProxiedResponse response = ProxiedResponse.builder().statusCode(200).build();
         when(handleRequestUseCase.handle(any(ProxiedRequest.class), isNull())).thenReturn(response);
@@ -174,7 +180,7 @@ class MfeAdapterProxyTest {
     }
 
     @Test
-    @DisplayName("forward – response has custom headers → they are propagated")
+    @DisplayName("forward – the pipeline's response headers, which the header policy checked and the MFA's own code may add to, are propagated")
     void forward_responseHeaders_arePropagated() throws Exception {
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/v1/persons");
         ProxiedResponse response = ProxiedResponse.builder()

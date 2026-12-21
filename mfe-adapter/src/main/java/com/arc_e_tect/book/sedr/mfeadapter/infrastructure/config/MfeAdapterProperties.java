@@ -28,6 +28,7 @@ public class MfeAdapterProperties {
     private Routing routing = new Routing();
     private Security security = new Security();
     private ExposedOperations exposedOperations = new ExposedOperations();
+    private Headers headers = new Headers();
 
     // -----------------------------------------------------------------
     // Getters / setters
@@ -60,6 +61,9 @@ public class MfeAdapterProperties {
 
     public ExposedOperations getExposedOperations() { return exposedOperations; }
     public void setExposedOperations(ExposedOperations exposedOperations) { this.exposedOperations = exposedOperations; }
+
+    public Headers getHeaders() { return headers; }
+    public void setHeaders(Headers headers) { this.headers = headers; }
 
     // -----------------------------------------------------------------
     // Nested configuration classes
@@ -208,6 +212,33 @@ public class MfeAdapterProperties {
         public void setContextPath(String contextPath) { this.contextPath = contextPath; }
         public Capability getCircuitBreaker() { return circuitBreaker; }
         public void setCircuitBreaker(Capability circuitBreaker) { this.circuitBreaker = circuitBreaker; }
+    }
+
+    /**
+     * The headers that cross the MFA besides those the header policy allows by default,
+     * {@code mfe-adapter.headers.*}; see
+     * {@link com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy}.
+     * A header that must never cross, such as {@code Cookie} or {@code Set-Cookie}, can't be
+     * allowed: the MFA doesn't start.
+     */
+    public static class Headers {
+        /** The MFE's request headers that reach the microservice. */
+        private Allowed request = new Allowed();
+        /** The microservice's response headers that reach the MFE. */
+        private Allowed response = new Allowed();
+
+        public Allowed getRequest() { return request; }
+        public void setRequest(Allowed request) { this.request = request; }
+        public Allowed getResponse() { return response; }
+        public void setResponse(Allowed response) { this.response = response; }
+
+        public static class Allowed {
+            /** Names of the headers allowed besides the default ones; their case doesn't matter. */
+            private java.util.List<String> allowed = java.util.List.of();
+
+            public java.util.List<String> getAllowed() { return allowed; }
+            public void setAllowed(java.util.List<String> allowed) { this.allowed = allowed; }
+        }
     }
 
     public static class Versioning {

@@ -10,6 +10,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import io.netty.channel.ConnectTimeoutException;
@@ -86,7 +87,7 @@ class MicroserviceRestClientAdapterTest {
                                                      Optional<TokenRelay> tokenRelay) {
         props.getMicroservice().setBaseUrl(baseUrl);
         return new MicroserviceRestClientAdapter(
-                WebClient.builder().baseUrl(baseUrl).build(), props, routingStrategy, tokenRelay);
+                WebClient.builder().baseUrl(baseUrl).build(), props, routingStrategy, tokenRelay, new HeaderPolicy(props));
     }
 
     private static ProxiedRequest get(String path) {
@@ -99,19 +100,19 @@ class MicroserviceRestClientAdapterTest {
 
     @ParameterizedTest(name = "status {0}")
     @ValueSource(ints = {200, 400, 404, 409, 500})
-    @DisplayName("forward – the microservice's status, body and headers are returned, whatever the status")
+    @DisplayName("forward – the microservice's status, body and allowed headers are returned, whatever the status")
     void forward_anyStatus_returnsStatusBodyAndHeaders(int status) {
         microservice.stubFor(any(urlEqualTo("/v1/familyties")).willReturn(aResponse()
                 .withStatus(status)
                 .withHeader("Content-Type", "application/json")
-                .withHeader("X-Custom-Header", "keep-me")
+                .withHeader("Cache-Control", "no-store")
                 .withBody("{\"message\":\"status " + status + "\"}")));
 
         ProxiedResponse response = adapter.forward(get("/v1/familyties"), null);
 
         assertThat(response.getStatusCode()).isEqualTo(status);
         assertThat(new String(response.getBody())).isEqualTo("{\"message\":\"status " + status + "\"}");
-        assertThat(response.getHeaders()).containsEntry("X-Custom-Header", List.of("keep-me"));
+        assertThat(response.getHeaders()).containsEntry("Cache-Control", List.of("no-store"));
         assertThat(response.getHeaders()).containsEntry("Content-Type", List.of("application/json"));
     }
 
@@ -127,23 +128,30 @@ class MicroserviceRestClientAdapterTest {
     }
 
     @Test
-    @DisplayName("forward – hop-by-hop response headers are not returned")
-    void forward_hopByHopResponseHeaders_areNotReturned() {
+    @DisplayName("forward – the response headers pass the header policy: hop-by-hop headers, Set-Cookie and unlisted headers are not returned")
+    void forward_responseHeaders_passTheHeaderPolicy() {
+        props.getHeaders().getResponse().setAllowed(List.of("X-Total-Count"));
+        MicroserviceRestClientAdapter configured = adapterFor(microservice.baseUrl(), Optional.empty());
         microservice.stubFor(any(urlEqualTo("/v1/familyties")).willReturn(aResponse()
                 .withStatus(200)
                 .withHeader("Connection", "keep-alive")
                 .withHeader("Keep-Alive", "timeout=5")
-                .withHeader("X-Custom-Header", "keep-me")
+                .withHeader("Set-Cookie", "MSSESSION=abc; Path=/")
+                .withHeader("X-Internal-Node", "ms-3")
+                .withHeader("X-Total-Count", "42")
+                .withHeader("ETag", "\"1\"")
                 .withBody("{}")));
 
-        ProxiedResponse response = adapter.forward(get("/v1/familyties"), null);
+        ProxiedResponse response = configured.forward(get("/v1/familyties"), null);
 
         assertThat(response.getHeaders().keySet())
                 .noneMatch(name -> name.equalsIgnoreCase("Content-Length"))
                 .noneMatch(name -> name.equalsIgnoreCase("Transfer-Encoding"))
                 .noneMatch(name -> name.equalsIgnoreCase("Connection"))
-                .noneMatch(name -> name.equalsIgnoreCase("Keep-Alive"));
-        assertThat(response.getHeaders()).containsKey("X-Custom-Header");
+                .noneMatch(name -> name.equalsIgnoreCase("Keep-Alive"))
+                .noneMatch(name -> name.equalsIgnoreCase("Set-Cookie"))
+                .noneMatch(name -> name.equalsIgnoreCase("X-Internal-Node"));
+        assertThat(response.getHeaders()).containsKeys("etag", "x-total-count");
     }
 
     // -----------------------------------------------------------------
@@ -276,16 +284,13 @@ class MicroserviceRestClientAdapterTest {
     }
 
     @Test
-    @DisplayName("forward – forwardable headers are passed on; cookies, credentials and API-key headers are not")
-    void forward_headers_onlyForwardableArePassedOn() {
+    @DisplayName("forward – the request's headers, which the header policy checked when the MFA received them, are passed on as the pipeline left them; the hop-by-hop headers are not")
+    void forward_headers_arePassedOnAsThePipelineLeftThem() {
         Map<String, List<String>> headers = new HashMap<>();
         headers.put("Accept", List.of("application/json"));
-        headers.put("Cookie", List.of("MFESESSION=abc"));
-        headers.put("Authorization", List.of("Bearer user-token"));
-        headers.put("X-API-Key", List.of("key123"));
-        headers.put("X-API-Key-Validated", List.of("true"));
-        headers.put("X-XSRF-TOKEN", List.of("csrf-token"));
+        headers.put("X-Added-By-A-Transformer", List.of("on purpose"));
         headers.put("Connection", List.of("keep-alive"));
+        headers.put("Keep-Alive", List.of("timeout=5"));
         headers.put(null, List.of("a header without a name"));
         ProxiedRequest request = ProxiedRequest.builder()
                 .method("GET").path("/v1/familyties").headers(headers).build();
@@ -294,11 +299,8 @@ class MicroserviceRestClientAdapterTest {
 
         microservice.verify(getRequestedFor(urlEqualTo("/v1/familyties"))
                 .withHeader("Accept", equalTo("application/json"))
-                .withHeader("Cookie", absent())
-                .withHeader("Authorization", absent())
-                .withHeader("X-API-Key", absent())
-                .withHeader("X-API-Key-Validated", absent())
-                .withHeader("X-XSRF-TOKEN", absent()));
+                .withHeader("X-Added-By-A-Transformer", equalTo("on purpose"))
+                .withHeader("Keep-Alive", absent()));
     }
 
     @Test
@@ -455,7 +457,7 @@ class MicroserviceRestClientAdapterTest {
                 new ConnectTimeoutException("connection timed out"), request.method(), request.url(), request.headers())))
                 .build();
         MicroserviceRestClientAdapter slow = new MicroserviceRestClientAdapter(
-                webClient, props, Optional.empty(), Optional.empty());
+                webClient, props, Optional.empty(), Optional.empty(), new HeaderPolicy(props));
 
         assertThatThrownBy(() -> slow.forward(get("/v1/familyties"), null))
                 .isInstanceOf(MfeAdapterException.class)

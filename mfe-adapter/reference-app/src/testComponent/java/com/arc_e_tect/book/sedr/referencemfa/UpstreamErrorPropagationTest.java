@@ -92,12 +92,12 @@ class UpstreamErrorPropagationTest {
         microservice.stubFor(get(urlEqualTo("/v1/familyties/lastnames/Ghost")).willReturn(aResponse()
                 .withStatus(404)
                 .withHeader("Content-Type", "application/problem+json")
-                .withHeader("X-Custom-Header", "keep-me")
+                .withHeader("Cache-Control", "no-store")
                 .withBody(NOT_FOUND_PROBLEM)));
 
         mockMvc.perform(MockMvcRequestBuilders.get("/v1/familyties/lastnames/Ghost"))
                 .andExpect(status().isNotFound())
-                .andExpect(header().string("X-Custom-Header", "keep-me"))
+                .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(content().json(NOT_FOUND_PROBLEM, JsonCompareMode.STRICT));
     }

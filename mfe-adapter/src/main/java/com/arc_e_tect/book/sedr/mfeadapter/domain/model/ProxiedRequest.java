@@ -1,7 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.model;
 
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +28,7 @@ public final class ProxiedRequest {
         this.method = builder.method;
         this.path = builder.path;
         this.queryString = builder.queryString;
-        this.headers = Collections.unmodifiableMap(new HashMap<>(builder.headers));
+        this.headers = HeaderMaps.caseInsensitiveCopy(builder.headers);
         this.body = builder.body != null ? builder.body.clone() : new byte[0];
         this.apiKeyScope = builder.apiKeyScope;
         this.version = builder.version;
@@ -48,6 +47,7 @@ public final class ProxiedRequest {
         return queryString;
     }
 
+    /** The headers by name: case-insensitive and unmodifiable. */
     public Map<String, List<String>> getHeaders() {
         return headers;
     }

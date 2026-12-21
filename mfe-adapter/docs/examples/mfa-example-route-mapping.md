@@ -92,17 +92,12 @@ The MS used in this example is the Family Ties microservice, as in the payload-s
 Its source lives in `family-ties/` at the repository root.
 No routing or translation logic needs to be added to the MS.
 
-### Hop-by-hop header forwarding (library fix)
+### Hop-by-hop header forwarding
 
 The MS returns `Transfer-Encoding: chunked` in its responses.
-`MicroserviceRestClientAdapter` must **not** forward hop-by-hop headers from the upstream
-MS response to the caller.  Forwarding `Transfer-Encoding` causes Spring Boot to emit a
-second `Transfer-Encoding: chunked` header, which breaks client-side chunk parsing and
-results in an empty response body.
+The MFA must **not** forward hop-by-hop headers from the MS response to the caller.
+Forwarding `Transfer-Encoding` causes Spring Boot to emit a second `Transfer-Encoding: chunked` header, which breaks client-side chunk parsing and results in an empty response body.
 
-The fix is in the library's `MicroserviceRestClientAdapter.forward()` method:
-response headers are filtered through `isForwardableResponseHeader(name)` before being
-placed in the `ProxiedResponse`.  The filtered headers are:
-`transfer-encoding`, `content-length`, `connection`, `keep-alive`, `te`, `trailer`, `upgrade`.
+The framework's header policy passes on only the response headers on its allow-list, and never the hop-by-hop headers or `Content-Length`; see "Header Policy" in the developer guide.
 
 The examples' MFAs consume the framework as a library, so they get this fix with it.

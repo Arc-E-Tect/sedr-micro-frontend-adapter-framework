@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("Domain model classes")
 class ModelClassesTest {
@@ -153,5 +154,55 @@ class ModelClassesTest {
 
         assertThat(response.getHeaders()).containsKey("Content-Type");
         assertThat(response.getStatusCode()).isEqualTo(200);
+    }
+
+    // -----------------------------------------------------------------
+    // Header names are case-insensitive (RFC 9110, section 5.1)
+    // -----------------------------------------------------------------
+
+    private static Map<String, List<String>> headersWithoutAName() {
+        Map<String, List<String>> headers = new java.util.HashMap<>();
+        headers.put("Content-Type", List.of("application/json"));
+        headers.put(null, List.of("a header without a name"));
+        return headers;
+    }
+
+    @Test
+    @DisplayName("ProxiedRequest – a header is found whatever the spelling of its name")
+    void proxiedRequest_headerLookupIgnoresCase() {
+        ProxiedRequest request = ProxiedRequest.builder().method("GET").path("/x")
+                .headers(Map.of("Content-Type", List.of("application/json"))).build();
+
+        assertThat(request.getHeaders().get("content-type")).containsExactly("application/json");
+        assertThat(request.getHeaders()).containsKey("CONTENT-TYPE");
+    }
+
+    @Test
+    @DisplayName("ProxiedRequest – the headers can't be changed, and a header without a name is left out")
+    void proxiedRequest_headersUnmodifiableWithoutNamelessHeaders() {
+        ProxiedRequest request = ProxiedRequest.builder().method("GET").path("/x").headers(headersWithoutAName()).build();
+
+        assertThat(request.getHeaders()).containsOnlyKeys("Content-Type");
+        assertThatThrownBy(() -> request.getHeaders().put("X-Custom", List.of("value")))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    @DisplayName("ProxiedResponse – a header is found whatever the spelling of its name")
+    void proxiedResponse_headerLookupIgnoresCase() {
+        ProxiedResponse response = ProxiedResponse.builder().statusCode(200)
+                .headers(Map.of("ETag", List.of("\"1\""))).build();
+
+        assertThat(response.getHeaders().get("etag")).containsExactly("\"1\"");
+    }
+
+    @Test
+    @DisplayName("ProxiedResponse – the headers can't be changed, and a header without a name is left out")
+    void proxiedResponse_headersUnmodifiableWithoutNamelessHeaders() {
+        ProxiedResponse response = ProxiedResponse.builder().statusCode(200).headers(headersWithoutAName()).build();
+
+        assertThat(response.getHeaders()).containsOnlyKeys("Content-Type");
+        assertThatThrownBy(() -> response.getHeaders().put("X-Custom", List.of("value")))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 }
