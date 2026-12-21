@@ -9,6 +9,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.PassThroughRoutingStrategy
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -28,12 +29,15 @@ import java.util.Optional;
  * Adapter that forwards HTTP requests to the associated microservice using the
  * {@code microserviceWebClient}.
  *
- * <p>The token reaches the microservice only through a {@link TokenRelay}
- * (token-relay capability), which sets its headers after the inbound headers
+ * <p>The request's headers are those the {@link HeaderPolicy} let in from the MFE, as the
+ * request pipeline left them: the MFA's own code may add any header.
+ * Only the hop-by-hop and framing headers are left out.
+ * The token reaches the microservice only through a {@link TokenRelay}
+ * (token-relay capability), which sets its headers after the request's headers
  * are copied; without one the microservice receives no token.
  * The microservice's response, whatever its
  * status, is mapped to a {@link ProxiedResponse} with its status, body and
- * forwardable headers, and returned to the calling application service: an
+ * the headers the header policy allows, and returned to the calling application service: an
  * error answer of the microservice, such as {@code 404} or {@code 409}, reaches
  * the MFE as it is.
  * Only a microservice that cannot be reached raises an
@@ -64,12 +68,15 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
     private final MfeAdapterProperties mfeAdapterProperties;
     private final RoutingStrategy routingStrategy;
     private final TokenRelay tokenRelay;
+    private final HeaderPolicy headerPolicy;
 
     public MicroserviceRestClientAdapter(@Qualifier("microserviceWebClient") WebClient webClient,
                                           MfeAdapterProperties mfeAdapterProperties,
                                           Optional<RoutingStrategy> routingStrategy,
-                                          Optional<TokenRelay> tokenRelay) {
+                                          Optional<TokenRelay> tokenRelay,
+                                          HeaderPolicy headerPolicy) {
         this.webClient = webClient;
+        this.headerPolicy = headerPolicy;
         this.mfeAdapterProperties = mfeAdapterProperties;
         this.routingStrategy = routingStrategy.orElseGet(PassThroughRoutingStrategy::new);
         this.tokenRelay = tokenRelay.orElse(null);
@@ -88,12 +95,7 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
                 .method(HttpMethod.valueOf(request.getMethod()))
                 .uri(uri)
                 .headers(headers -> {
-                    request.getHeaders().forEach(
-                            (name, values) -> {
-                                if (isForwardableHeader(name)) {
-                                    headers.addAll(name, values);
-                                }
-                            });
+                    HeaderPolicy.withoutWireHeaders(request.getHeaders()).forEach(headers::addAll);
                     if (forwardScope) {
                         headers.set(ag.getScopeHeader(), request.getApiKeyScope().name());
                     }
@@ -108,15 +110,11 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
         Objects.requireNonNull(msResponse, "toEntity always emits a response");
 
         Map<String, List<String>> responseHeaders = new LinkedHashMap<>();
-        msResponse.getHeaders().forEach((name, values) -> {
-            if (isForwardableResponseHeader(name)) {
-                responseHeaders.put(name, values);
-            }
-        });
+        msResponse.getHeaders().forEach(responseHeaders::put);
 
         return ProxiedResponse.builder()
                 .statusCode(msResponse.getStatusCode().value())
-                .headers(responseHeaders)
+                .headers(headerPolicy.fromMicroservice(responseHeaders))
                 .body(msResponse.getBody())
                 .build();
     }
@@ -163,31 +161,5 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
             }
         }
         return encoded.toString();
-    }
-
-    private boolean isForwardableHeader(String name) {
-        if (name == null) return false;
-        String lower = name.toLowerCase();
-        // Hop-by-hop, MFA-internal, and scope headers that must not be forwarded from inbound;
-        // Host and Content-Length belong to the outbound request, which sets its own
-        return switch (lower) {
-            case "connection", "keep-alive", "proxy-authenticate",
-                 "proxy-authorization", "te", "trailer", "transfer-encoding",
-                 "upgrade", "cookie", "authorization", "host", "content-length",
-                 "x-api-key", "x-api-key-validated", "x-api-key-scope", "x-xsrf-token" -> false;
-            default -> true;
-        };
-    }
-
-    private boolean isForwardableResponseHeader(String name) {
-        // Hop-by-hop headers must not be forwarded from the upstream response.
-        // Spring Boot will apply its own Transfer-Encoding/Content-Length when
-        // writing the ResponseEntity, so forwarding these from the MS would
-        // produce duplicate headers and break chunked-encoding parsing on the client.
-        return switch (name.toLowerCase()) {
-            case "transfer-encoding", "content-length", "connection",
-                 "keep-alive", "te", "trailer", "upgrade" -> false;
-            default -> true;
-        };
     }
 }

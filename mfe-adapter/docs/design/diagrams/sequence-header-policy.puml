@@ -1,0 +1,26 @@
+@startuml sequence-header-policy
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam backgroundColor white
+
+title Headers That Would Lead to Unwanted Outcomes Don't Cross the MFA
+
+participant "MFE\n(browser)" as MFE
+participant "MFA" as MFA
+participant "Microservice" as MS
+
+MFE -> MFA : GET /v1/persons\nAccept, Cookie, X-Forwarded-For: 203.0.113.1,\nForwarded: for=203.0.113.1;host=evil.example
+note over MFA #FFDDDD
+  Passed on, the cookie would hand the session id, a credential, to the microservice,
+  and the forged forwarding headers would make it log or trust an address and a host
+  the client chose.
+end note
+MFA -> MS : GET /v1/persons\nAccept,\nForwarded: for=192.0.2.43;host=mfa.example.com;proto=https
+note right of MFA : only the allowed headers, and the Forwarded header the MFA sets itself
+MS --> MFA : 200\nContent-Type, ETag, Set-Cookie: MSSESSION=abc, X-Internal-Node: ms-3
+note over MFA #FFDDDD
+  Passed on, Set-Cookie would set a cookie on the MFA's origin,
+  and X-Internal-Node would tell the browser how the microservice is deployed.
+end note
+MFA --> MFE : 200\nContent-Type, ETag
+@enduml

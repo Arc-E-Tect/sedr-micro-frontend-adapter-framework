@@ -5,6 +5,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionExtractionStrategy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionedPath;
@@ -16,11 +17,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.StreamUtils;
 
 import java.io.IOException;
-import java.util.Collections;
-import java.util.Enumeration;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -37,8 +33,11 @@ import java.util.function.Function;
  * is extracted from the request and stored on {@link ProxiedRequest#getVersion()}.
  * A frontend channel in the path is stored on {@link ProxiedRequest#getChannel()}.
  *
- * <p>The microservice's response, whatever its status, is returned to the MFE
- * with its status, body and forwardable headers.
+ * <p>Only the MFE's request headers that the {@link HeaderPolicy} allows enter the request
+ * pipeline, with the {@code Forwarded} header the MFA sets.
+ * The microservice's response, whatever its status, is returned to the MFE
+ * with its status, body and the headers the pipeline returns: those of the microservice that
+ * the header policy allows, and those the MFA's own response transformers add.
  */
 public class MfeAdapterProxy {
 
@@ -47,23 +46,28 @@ public class MfeAdapterProxy {
     private final HandleRequestUseCase handleRequestUseCase;
     private final VersionExtractionStrategy versionExtractionStrategy;
     private final Function<HttpServletRequest, Optional<UserToken>> userToken;
+    private final HeaderPolicy headerPolicy;
 
     /** A proxy that passes on the user token as it is in the session. */
     public MfeAdapterProxy(HandleRequestUseCase handleRequestUseCase,
-                           Optional<VersionExtractionStrategy> versionExtractionStrategy) {
-        this(handleRequestUseCase, versionExtractionStrategy, UserSession::userToken);
+                           Optional<VersionExtractionStrategy> versionExtractionStrategy,
+                           HeaderPolicy headerPolicy) {
+        this(handleRequestUseCase, versionExtractionStrategy, UserSession::userToken, headerPolicy);
     }
 
     /**
      * @param handleRequestUseCase      the request pipeline
      * @param versionExtractionStrategy reads the API version; empty for none
      * @param userToken                 finds the user token of a request, such as {@link ValidUserToken#of}
+     * @param headerPolicy              decides which of the MFE's headers enter the pipeline
      */
     public MfeAdapterProxy(HandleRequestUseCase handleRequestUseCase,
                            Optional<VersionExtractionStrategy> versionExtractionStrategy,
-                           Function<HttpServletRequest, Optional<UserToken>> userToken) {
+                           Function<HttpServletRequest, Optional<UserToken>> userToken,
+                           HeaderPolicy headerPolicy) {
         this.handleRequestUseCase = handleRequestUseCase;
         this.userToken = userToken;
+        this.headerPolicy = headerPolicy;
         this.versionExtractionStrategy = versionExtractionStrategy.orElse(null);
         if (this.versionExtractionStrategy == null) {
             log.info("No VersionExtractionStrategy bean configured – version extraction is disabled");
@@ -98,7 +102,7 @@ public class MfeAdapterProxy {
                 .method(httpRequest.getMethod())
                 .path(path)
                 .queryString(httpRequest.getQueryString())
-                .headers(extractHeaders(httpRequest))
+                .headers(headerPolicy.fromMfe(httpRequest))
                 .body(StreamUtils.copyToByteArray(httpRequest.getInputStream()))
                 .apiKeyScope(scope)
                 .version(version)
@@ -117,24 +121,5 @@ public class MfeAdapterProxy {
                 .status(response.getStatusCode())
                 .headers(responseHeaders)
                 .body(response.getBody());
-    }
-
-    // -----------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------
-
-    // Every header but the cookies: they are the MFA's own, and the session cookie is a credential
-    private Map<String, List<String>> extractHeaders(HttpServletRequest request) {
-        Map<String, List<String>> headers = new HashMap<>();
-        Enumeration<String> headerNames = request.getHeaderNames();
-        if (headerNames != null) {
-            while (headerNames.hasMoreElements()) {
-                String name = headerNames.nextElement();
-                if (!HttpHeaders.COOKIE.equalsIgnoreCase(name)) {
-                    headers.put(name, Collections.list(request.getHeaders(name)));
-                }
-            }
-        }
-        return headers;
     }
 }

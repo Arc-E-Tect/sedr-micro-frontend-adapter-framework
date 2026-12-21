@@ -10,6 +10,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -76,11 +77,11 @@ class MfeAdapterExceptionHandlerTest {
         logoutUserUseCase = mock(LogoutUserUseCase.class);
         mockMvc = MockMvcBuilders
                 .standaloneSetup(
-                        new MfeAdapterProxyController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty()), everything()),
+                        new MfeAdapterProxyController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty(), new HeaderPolicy(new MfeAdapterProperties())), everything()),
                         new AuthenticationController(logoutUserUseCase),
                         new SessionController(),
                         new ConsumerController(),
-                        new ForwardingConsumerController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty())))
+                        new ForwardingConsumerController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty(), new HeaderPolicy(new MfeAdapterProperties()))))
                 .setControllerAdvice(new MfeAdapterExceptionHandler())
                 .build();
     }
@@ -113,7 +114,7 @@ class MfeAdapterExceptionHandlerTest {
     @DisplayName("an operation that the MFA doesn't expose → 404 problem details, and nothing is forwarded")
     void operationNotExposed_is404Problem() throws Exception {
         MockMvc closed = MockMvcBuilders
-                .standaloneSetup(new MfeAdapterProxyController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty()),
+                .standaloneSetup(new MfeAdapterProxyController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty(), new HeaderPolicy(new MfeAdapterProperties())),
                         ExposedOperations.of(new MfeAdapterProperties.ExposedOperations(), false)))
                 .setControllerAdvice(new MfeAdapterExceptionHandler())
                 .build();
