@@ -1,0 +1,35 @@
+@startuml sequence-back-channel-logout
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam backgroundColor white
+
+title The Provider Ends a User's Sessions at the MFA
+
+participant "OIDC Provider" as IdP
+participant "MFA\n(POST /logout/connect/back-channel/oidc)" as MFA
+database "Session store" as Store
+participant "Browser" as Browser
+
+IdP -> MFA : logout token (sub, sid)
+MFA -> IdP : the provider's keys (jwks_uri), when not known yet
+MFA -> MFA : validate the signature, issuer, audience,\nissue time, event, and that there is no nonce
+
+alt the token is not valid
+  MFA --> IdP : 400 invalid_request
+  note right of MFA : no session ends
+else the token has a sid but no sub
+  MFA --> IdP : 400 invalid_request
+  note over MFA, Store #FFDDDD
+    The store finds sessions by their user only: no session ends,
+    and the user stays logged in at the MFA until the session
+    is idle for too long or reaches its maximum lifetime.
+  end note
+else the token has a sub
+  MFA -> Store : the sessions of sub
+  Store --> MFA : sessions, each with the sid of its login
+  MFA -> Store : delete those with the token's sid,\nor all of them without one
+  MFA --> IdP : 200
+  Browser -> MFA : next request, with the ended session's cookie
+  MFA --> Browser : 401
+end
+@enduml

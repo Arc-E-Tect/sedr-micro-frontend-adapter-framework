@@ -17,7 +17,7 @@ Container_Boundary(mfaApp, "MFA Spring Boot App") {
     Component(filter, "GatewayTrustFilter", "Spring Filter", "With gateway trust on: rejects requests the GatewayTrustVerifier does not trust, by default those without the gateway's client certificate, the X-API-Key-Validated header and a known scope.")
     Component(proxyCtrl, "MfaProxyController", "Spring MVC Controller", "Receives all proxied API calls from the AG.")
     Component(oidcLogin, "OidcLogin", "Spring Security OAuth 2.0 client", "With login on: handles /auth/login and /auth/callback, validates the ID token and checks the page after the login.")
-    Component(authCtrl, "AuthenticationController", "Spring MVC Controller", "With login on: handles /auth/logout.")
+    Component(oidcLogout, "OidcLogout", "Spring Security logout", "With login on: handles POST /auth/logout, and, when on, the provider's logout tokens and the redirect to its end_session_endpoint.")
     Component(sessionCtrl, "SessionController", "Spring MVC Controller", "With sessions on: GET /auth/session tells the MFE whether the user has a valid session.")
     Component(session, "Spring Session", "Servlet Filter", "With sessions on: keeps the user's session and its cookie. The proxied request needs a valid session.")
 
@@ -44,7 +44,6 @@ Rel(ag, session, "HTTP request", "HTTPS mTLS")
 Rel(session, filter, "passes through")
 Rel(filter, proxyCtrl, "passes through")
 Rel(filter, oidcLogin, "passes through")
-Rel(filter, authCtrl, "passes through")
 Rel(filter, sessionCtrl, "passes through")
 
 ' Controller → Service
@@ -52,9 +51,10 @@ Rel(proxyCtrl, handleSvc, "handle(ProxiedRequest, userToken)")
 Rel(proxyCtrl, validToken, "of(request)")
 Rel(validToken, session, "reads and replaces the user token")
 Rel(validToken, refreshAdapter, "refresh(userToken)")
-Rel(authCtrl, logoutSvc, "logout(userToken)")
+Rel(session, oidcLogout, "passes through")
+Rel(oidcLogout, logoutSvc, "logout(userToken)")
 Rel(oidcLogin, session, "starts the session")
-Rel(authCtrl, session, "ends the session")
+Rel(oidcLogout, session, "ends the session")
 
 ' Service → SPI
 Rel(handleSvc, spi, "validates & transforms")

@@ -186,8 +186,36 @@ public class MfeAdapterProperties {
 
         public String getDefaultRedirectUri() { return defaultRedirectUri; }
         public void setDefaultRedirectUri(String defaultRedirectUri) { this.defaultRedirectUri = defaultRedirectUri; }
+        /** The logout at the identity provider too (OpenID Connect RP-Initiated Logout 1.0). */
+        private ProviderLogout providerLogout = new ProviderLogout();
+        /** The logout of the identity provider's users at the MFA (OpenID Connect Back-Channel Logout 1.0). */
+        private Capability backChannelLogout = new Capability();
+
         public List<String> getAllowedRedirectUris() { return allowedRedirectUris; }
         public void setAllowedRedirectUris(List<String> allowedRedirectUris) { this.allowedRedirectUris = allowedRedirectUris; }
+        public ProviderLogout getProviderLogout() { return providerLogout; }
+        public void setProviderLogout(ProviderLogout providerLogout) { this.providerLogout = providerLogout; }
+        public Capability getBackChannelLogout() { return backChannelLogout; }
+        public void setBackChannelLogout(Capability backChannelLogout) { this.backChannelLogout = backChannelLogout; }
+    }
+
+    /**
+     * The logout at the identity provider: after the MFA's own logout the browser goes to the
+     * provider's {@code end_session_endpoint}, which ends the user's session there and sends the
+     * browser on to the page after the logout.
+     */
+    public static class ProviderLogout {
+        private boolean enabled;
+        /**
+         * The page after the logout ({@code post_logout_redirect_uri}): an absolute http(s) address,
+         * registered at the identity provider.
+         */
+        private String postLogoutRedirectUri;
+
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public String getPostLogoutRedirectUri() { return postLogoutRedirectUri; }
+        public void setPostLogoutRedirectUri(String postLogoutRedirectUri) { this.postLogoutRedirectUri = postLogoutRedirectUri; }
     }
 
     public static class AuthorizationService {

@@ -580,6 +580,7 @@ paths:
         Revokes the session's tokens at the OIDC provider, deletes the session, and expires the `__Host-mfa-session` cookie.
         The session also ends when the OIDC provider can't revoke the tokens.
         Without a session there is nothing to end, and the answer is the same.
+        The user stays logged in at the OIDC provider: this MFA doesn't switch on the logout there (OpenID Connect RP-Initiated Logout 1.0).
       security: []
       parameters:
         - $ref: '#/components/parameters/CsrfToken'
@@ -604,6 +605,47 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+        '500':
+          description: An unexpected failure inside the MFA (answered by the MFA)
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components/shared/ProblemDetail.yaml'
+
+  /auth/csrf:
+    get:
+      tags: [auth]
+      operationId: csrfToken
+      summary: Get the CSRF token for a form
+      description: |
+        A request with the token in the header `X-XSRF-TOKEN` uses the value of the cookie `__Host-XSRF-TOKEN`.
+        A form can't set a header, and sends the token in the form field `_csrf`, which takes only the masked value answered here.
+        The masked value is new for every request.
+      security: []
+      responses:
+        '200':
+          description: The CSRF token, masked, with the names of the header and the form field that carry it
+          headers:
+            Cache-Control:
+              description: The token is not to be cached
+              schema:
+                type: string
+                example: no-cache, no-store, max-age=0, must-revalidate
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [headerName, parameterName, token]
+                properties:
+                  headerName:
+                    type: string
+                    example: X-XSRF-TOKEN
+                  parameterName:
+                    type: string
+                    example: _csrf
+                  token:
+                    type: string
+                    description: The masked token, for the form field
         '500':
           description: An unexpected failure inside the MFA (answered by the MFA)
           content:

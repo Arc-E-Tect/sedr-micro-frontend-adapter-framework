@@ -326,6 +326,7 @@ The framework uses Spring Security's OAuth 2.0 client; the example only configur
 * A login returns only to the MFE's own pages (`mfe-adapter.login.allowed-redirect-uris`).
 * Keycloak's access token expires after five minutes; the MFA then gets a new one with the refresh token.
 * At logout the MFA revokes the refresh token and the access token at Keycloak.
+* The user stays logged in at Keycloak after the logout: the logout at the identity provider (OpenID Connect RP-Initiated Logout 1.0) and its logout of users at the MFA (Back-Channel Logout 1.0) are opt-in, and this example doesn't switch them on; see the framework's developer guide.
 
 Keycloak imports the realm from `keycloak/mfa-realm.json`: the MFA's client and the <<_demo_users,demo users>>.
 Their secrets are in the environment variables `SECURITY_MFA_CLIENT_SECRET` and `SECURITY_MFA_USER_PASSWORD`, never in a file.
@@ -540,7 +541,7 @@ Under `spring.profiles.active=security-mfa`:
 |Bean / Class                       |Switch (`mfe-adapter.security.…`)
 |Spring Session, `SessionController`, `CsrfTokenRepository` |`session.enabled=true`
 |`OidcLogin` (Spring Security's OAuth 2.0 client) |`login.enabled=true`
-|`AuthenticationController`, `LogoutApplicationService`, `OidcTokenRevocationAdapter`, `OidcTokenRefreshAdapter` |`login.enabled=true`
+|`OidcLogout`, `CsrfTokenController`, `LogoutApplicationService`, `OidcTokenRevocationAdapter`, `OidcTokenRefreshAdapter` |`login.enabled=true`
 |`AuthorizationServiceAdapter`, `SessionInnerToken`, `ValidUserToken` |`token-exchange.enabled=true`
 |`BearerTokenRelay`                 |`token-relay.enabled=true`
 |`GatewayTrustFilter`, `X509GatewayTrustVerifier` |`gateway-trust.enabled=true`

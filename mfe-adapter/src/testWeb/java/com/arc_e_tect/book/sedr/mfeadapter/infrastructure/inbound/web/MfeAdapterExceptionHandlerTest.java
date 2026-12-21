@@ -7,9 +7,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutExcep
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.ValidationException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,9 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -34,7 +29,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,11 +40,9 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -69,17 +61,14 @@ class MfeAdapterExceptionHandlerTest {
              "detail":"No person with last name Ghost","instance":"/v1/familyties/lastnames/Ghost"}""";
 
     private HandleRequestUseCase handleRequestUseCase;
-    private LogoutUserUseCase logoutUserUseCase;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         handleRequestUseCase = mock(HandleRequestUseCase.class);
-        logoutUserUseCase = mock(LogoutUserUseCase.class);
         mockMvc = MockMvcBuilders
                 .standaloneSetup(
                         new MfeAdapterProxyController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty(), new HeaderPolicy(new MfeAdapterProperties())), everything()),
-                        new AuthenticationController(logoutUserUseCase),
                         new SessionController(),
                         new ConsumerController(),
                         new ForwardingConsumerController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty(), new HeaderPolicy(new MfeAdapterProperties()))))
@@ -228,26 +217,6 @@ class MfeAdapterExceptionHandlerTest {
 
         expectProblem(mockMvc.perform(get("/v1/familyties")),
                 404, "Not Found", "No such channel", "/v1/familyties");
-    }
-
-    // -----------------------------------------------------------------
-    // The authentication endpoints
-    // -----------------------------------------------------------------
-
-    @Test
-    @DisplayName("/auth/logout with a use case of the MFA's own that fails → 503 problem details, and the session has ended")
-    void logoutUseCaseFails_is503AndSessionHasEnded() throws Exception {
-        willThrow(new UpstreamUnavailableException("OIDC provider", new ConnectException()))
-                .given(logoutUserUseCase).logout(any());
-        MockHttpServletRequest login = new MockHttpServletRequest();
-        UserSession.start(login, new MockHttpServletResponse(),
-                new UserToken("user-token", Instant.now().plusSeconds(300), "jdoe"));
-        MockHttpSession session = (MockHttpSession) login.getSession(false);
-
-        expectProblem(mockMvc.perform(post("/auth/logout").session(session)),
-                503, "Service Unavailable", "The OIDC provider is unavailable", "/auth/logout");
-
-        assertThat(session.isInvalid()).isTrue();
     }
 
     @Test

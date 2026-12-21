@@ -18,6 +18,7 @@ import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.OAuth2RefreshToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 import java.time.Instant;
@@ -54,6 +55,28 @@ class LoginSuccessHandlerTest {
         SecurityContext context = (SecurityContext) request.getSession(false)
                 .getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
         assertThat(context.getAuthentication().getName()).isEqualTo("jdoe");
+    }
+
+    @Test
+    @DisplayName("the session's context holds the OIDC user with the ID token, for the logout, named by its subject whatever the name attribute")
+    void contextHoldsOidcUser() {
+        MockHttpServletRequest request = callbackOfLoginTo("/persons/1");
+        OidcIdToken idToken = new OidcIdToken("id-1", NOW, NOW.plusSeconds(300),
+                Map.of("sub", "jdoe", "sid", "provider-session-1", "preferred_username", "john"));
+        OAuth2AuthenticationToken authentication = new OAuth2AuthenticationToken(
+                new DefaultOidcUser(List.of(), idToken, "preferred_username"), List.of(), "mfa");
+
+        new LoginSuccessHandler(authorizedClients(authentication, request))
+                .onAuthenticationSuccess(request, new MockHttpServletResponse(), authentication);
+
+        SecurityContext context = (SecurityContext) request.getSession(false)
+                .getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        OAuth2AuthenticationToken kept = (OAuth2AuthenticationToken) context.getAuthentication();
+        assertThat(kept.getName()).isEqualTo("jdoe");
+        assertThat(kept.getAuthorizedClientRegistrationId()).isEqualTo("mfa");
+        OidcUser user = (OidcUser) kept.getPrincipal();
+        assertThat(user.getIdToken().getTokenValue()).isEqualTo("id-1");
+        assertThat(user.getIdToken().getClaimAsString("sid")).isEqualTo("provider-session-1");
     }
 
     @Test

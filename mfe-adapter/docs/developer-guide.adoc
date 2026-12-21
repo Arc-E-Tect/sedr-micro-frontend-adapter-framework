@@ -809,13 +809,92 @@ The `csrf` line gives the chain the CSRF protection of the framework's chain; se
 
 ==== Logout
 
-`POST /auth/logout` revokes the refresh token and the access token at the `revocation_endpoint` of the discovery document, and then ends the session.
+`POST /auth/logout` revokes the refresh token and the access token at the `revocation_endpoint` of the discovery document (RFC 7009), and then ends the session.
+It is Spring Security's logout, in the security filter chain.
 Like every write it needs the CSRF token, so another site can't log the user out; see <<_csrf_protection>>.
 A provider without that endpoint is skipped: the tokens stay valid until they expire.
 
 Nothing keeps a user from logging out.
-When the provider can't revoke the tokens, or doesn't respond in time, the session still ends and the answer is still `204`; the MFA logs a warning, and the tokens stay valid at the provider until they expire.
+When the provider can't revoke the tokens, or doesn't respond in time, the session still ends; the MFA logs a warning, and the tokens stay valid at the provider until they expire.
+So does a `LogoutUserUseCase` of the MFA's own that fails.
 A `TokenRevocationPort` bean replaces the revocation, a `LogoutUserUseCase` bean the whole use case.
+
+By default the answer is `204`, and the user is still logged in at the provider: a new login there needs no password.
+Two standards of OpenID Connect go further, each switched on by itself:
+
+[source,yaml]
+----
+mfe-adapter:
+  login:
+    provider-logout:
+      enabled: true
+      post-logout-redirect-uri: https://mfe.example.com/goodbye
+    back-channel-logout:
+      enabled: true
+----
+
+===== The Logout at the Provider
+
+With `provider-logout.enabled` the logout follows https://openid.net/specs/openid-connect-rpinitiated-1_0.html[OpenID Connect RP-Initiated Logout 1.0].
+After the MFA's own logout the answer is `302` to the provider's `end_session_endpoint`, with the ID token of the login as `id_token_hint` and the page after the logout as `post_logout_redirect_uri`.
+The provider ends the user's session there, and sends the browser on to that page.
+
+The page must be an absolute `http` or `https` address, registered at the provider as a page after the logout; the MFA doesn't start with another one.
+A logout without a session, or at a provider whose discovery document has no `end_session_endpoint`, sends the browser straight to the page.
+
+A redirect to another site only works for a browser that navigates, so the MFE logs out with a form instead of with `fetch` or `XMLHttpRequest`.
+A form can't set a header, and sends the CSRF token as the form field `_csrf`; that field needs the masked token, which `GET /auth/csrf` answers:
+
+[source,json]
+----
+{"headerName": "X-XSRF-TOKEN", "parameterName": "_csrf", "token": "…"}
+----
+
+[source,javascript]
+----
+const csrf = await (await fetch('/auth/csrf')).json();
+const form = Object.assign(document.createElement('form'), {method: 'POST', action: '/auth/logout'});
+form.append(Object.assign(document.createElement('input'), {type: 'hidden', name: csrf.parameterName, value: csrf.token}));
+document.body.append(form);
+form.submit();
+----
+
+The masked token is new for every request, and only the form field takes it; the cookie's value in the form field gets `403`.
+A logout with `fetch` or `XMLHttpRequest`, with the token in the header, also gets the `302`, but the browser follows it in the background, where it ends nothing at the provider.
+
+===== The Provider's Logout at the MFA
+
+With `back-channel-logout.enabled` the provider can end the user's sessions at the MFA, following https://openid.net/specs/openid-connect-backchannel-1_0.html[OpenID Connect Back-Channel Logout 1.0], for example when the user logs out of another application of the same provider.
+The provider sends a logout token to `POST /logout/connect/back-channel/{registrationId}`, for example `/logout/connect/back-channel/oidc`; register that address at the provider as the client's back-channel logout URI.
+The request comes from the provider, not from a browser, so it needs no CSRF token, and with gateway trust on it doesn't need the gateway's proof either: the signed logout token proves where it comes from.
+The MFA must be reachable there from the provider.
+
+Spring Security validates the token: its signature with the keys of the provider's `jwks_uri`, its issuer, audience, issue time, event and the absence of a nonce.
+A token it can't validate gets `400` with an OAuth 2.0 error, and ends nothing.
+
+The MFA then deletes the sessions of the token's user (`sub`) in Spring Session's store.
+With a session at the provider (`sid`) only the sessions of the logins in that provider session end; without one, all of the user's sessions do.
+A token with a `sid` but without a `sub` gets `400`, because the store finds sessions by their user.
+The sessions end straight in the store, so the next request of any replica finds none and gets `401`.
+
+The store must find sessions by their user: it must be a `FindByIndexNameSessionRepository`, as Spring Session's JDBC store is.
+With another store the MFA doesn't start.
+
+Spring Security fetches the provider's keys for the logout tokens with an HTTP client of its own, not with the MFA's client for the provider.
+Its timeouts, proxy and TLS settings therefore don't apply to it.
+
+.A logout token that ends a session at the MFA
+plantuml::design/diagrams/sequence-back-channel-logout.puml[format=svg,opts=inline]
+
+===== The Logout in a Chain of the MFA's Own
+
+An MFA with a `SecurityFilterChain` of its own adds the logout to it with the `OidcLogout` bean, after the login:
+
+[source,java]
+----
+oidcLogin.applyTo(http);
+oidcLogout.applyTo(http);
+----
 
 ==== Moving From `mfe-adapter.oidc-provider`
 
@@ -972,7 +1051,8 @@ An MFA that doesn't use the framework's login starts the session itself, once th
 UserSession.start(request, response, new UserToken(accessToken, expiresAt, subject));
 ----
 
-`UserSession.start` deletes a session the browser already has, stores the user token for the token exchange, and makes the user known to Spring Security.
+`UserSession.start` deletes a session the browser already has, stores the user token for the token exchange, and makes the user known to Spring Security by the token's subject.
+A fourth argument, an `Authentication` named by that subject, makes the user known as that one instead; the framework's login keeps the OpenID Connect user with its ID token there, which the logout at the provider needs.
 `UserSession.end(request)` ends the session.
 
 With login off, the framework's security chain asks for a session on every path, including those of your login.
@@ -1561,7 +1641,7 @@ Also the answer of the circuit breaker around the microservice while its circuit
 The service may have handled the request all the same, so an MFE shouldn't repeat a write without looking first.
 |===
 
-The handler applies only to the framework's own controllers (`MfeAdapterProxyController`, `AuthenticationController` and `SessionController`), and to controllers of the MFA's own that are marked `@MfeAdapterErrors` (see <<_own_forwarding_controllers>>), so the error handling of the MFA's other controllers stays its own.
+The handler applies only to the framework's own controllers (`MfeAdapterProxyController` and `SessionController`), and to controllers of the MFA's own that are marked `@MfeAdapterErrors` (see <<_own_forwarding_controllers>>), so the error handling of the MFA's other controllers stays its own.
 To answer differently, declare a bean of type `MfeAdapterExceptionHandler`; the framework's default then steps aside.
 
 [[_timeouts]]
@@ -1838,6 +1918,22 @@ The following table lists every supported property.
 | —
 | Pages that a login may ask for with `redirect_uri`, next to the default page: path patterns, or http(s) addresses with one.
   Example: `/persons/**,https://mfe.example.com/persons/**`.
+
+| `mfe-adapter.login.provider-logout.enabled`
+| `false`
+| After the logout, send the browser to the provider's `end_session_endpoint` (OpenID Connect RP-Initiated Logout 1.0).
+  See <<_the_logout_at_the_provider>>.
+
+| `mfe-adapter.login.provider-logout.post-logout-redirect-uri`
+| —
+| The page after the logout at the provider: an absolute http(s) address, registered at the provider.
+  Required with `provider-logout.enabled`.
+
+| `mfe-adapter.login.back-channel-logout.enabled`
+| `false`
+| Let the provider end the user's sessions with a logout token (OpenID Connect Back-Channel Logout 1.0).
+  Requires a session store that is a `FindByIndexNameSessionRepository`.
+  See <<_the_providers_logout_at_the_mfa>>.
 
 | `spring.security.oauth2.client.registration.<id>.*`, `spring.security.oauth2.client.provider.<id>.*`
 | —

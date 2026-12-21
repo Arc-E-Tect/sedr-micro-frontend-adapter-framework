@@ -51,7 +51,7 @@ import java.util.Map;
  * An application that wants another error format defines its own bean of this type.
  */
 @RestControllerAdvice(assignableTypes = {
-        MfeAdapterProxyController.class, AuthenticationController.class, SessionController.class},
+        MfeAdapterProxyController.class, SessionController.class},
         annotations = MfeAdapterErrors.class)
 public class MfeAdapterExceptionHandler {
 

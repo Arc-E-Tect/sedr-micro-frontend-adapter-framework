@@ -34,7 +34,8 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.TokenRevocationP
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefreshPort;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.AuthenticationController;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.CsrfTokenController;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.logout.OidcLogout;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ExposedOperations;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxy;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
@@ -233,7 +234,8 @@ class MfeAdapterAutoConfigurationTest {
                 assertThat(context).doesNotHaveBean(ClientRegistrationRepository.class);
                 assertThat(context).doesNotHaveBean(LogoutUserUseCase.class);
                 assertThat(context).doesNotHaveBean(TokenRevocationPort.class);
-                assertThat(context).doesNotHaveBean(AuthenticationController.class);
+                assertThat(context).doesNotHaveBean(OidcLogout.class);
+                assertThat(context).doesNotHaveBean(CsrfTokenController.class);
                 assertThat(context).doesNotHaveBean("oidcProviderWebClient");
                 // token exchange
                 assertThat(context).doesNotHaveBean(InnerTokenServicePort.class);
@@ -259,7 +261,7 @@ class MfeAdapterAutoConfigurationTest {
                 assertThat(context).getBean(SessionRepository.class)
                         .isInstanceOf(JdbcIndexedSessionRepository.class);
                 assertThat(context).hasSingleBean(SessionController.class);
-                assertThat(context).doesNotHaveBean(AuthenticationController.class);
+                assertThat(context).doesNotHaveBean(OidcLogout.class);
                 assertThat(context).doesNotHaveBean(ClientRegistrationRepository.class);
             });
         }
@@ -273,11 +275,24 @@ class MfeAdapterAutoConfigurationTest {
                 assertThat(context).hasSingleBean(SecurityFilterChain.class);
                 assertThat(context).getBean(LogoutUserUseCase.class).isInstanceOf(LogoutApplicationService.class);
                 assertThat(context).getBean(TokenRevocationPort.class).isInstanceOf(OidcTokenRevocationAdapter.class);
-                assertThat(context.getBean(AuthenticationController.class)).isNotNull();
+                assertThat(context.getBean(OidcLogout.class)).isNotNull();
+                assertThat(context.getBean(CsrfTokenController.class)).isNotNull();
                 assertThat(context.getBean(OidcLogin.class)).isNotNull();
                 assertThat(context.getBean(UserTokenRefreshPort.class)).isNotNull();
                 assertThat(context).hasBean("oidcProviderWebClient");
             });
+        }
+
+        @Test
+        @DisplayName("mfe-adapter.login.provider-logout.enabled=true, with an absolute page after the logout: the logout at the provider")
+        void loginWithProviderLogout() {
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withPropertyValues("mfe-adapter.login.provider-logout.enabled=true",
+                            "mfe-adapter.login.provider-logout.post-logout-redirect-uri=https://mfe.example.com/goodbye")
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context.getBean(OidcLogout.class)).isNotNull();
+                    });
         }
 
         @Test
@@ -546,6 +561,27 @@ class MfeAdapterAutoConfigurationTest {
                     .withPropertyValues("mfe-adapter.login.default-redirect-uri=//evil.example")
                     .run(context -> assertFailedNaming(context,
                             "mfe-adapter.login.default-redirect-uri", "//evil.example"));
+        }
+
+        @ParameterizedTest
+        @DisplayName("RP-Initiated Logout without an absolute http(s) address of the page after the logout")
+        @ValueSource(strings = {"", "/goodbye", "{baseUrl}/goodbye", "ftp://mfe.example.com/goodbye", "//mfe.example.com/goodbye"})
+        void providerLogoutWithoutAbsolutePage(String page) {
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withPropertyValues("mfe-adapter.login.provider-logout.enabled=true",
+                            "mfe-adapter.login.provider-logout.post-logout-redirect-uri=" + page)
+                    .run(context -> assertFailedNaming(context,
+                            "mfe-adapter.login.provider-logout.post-logout-redirect-uri", "absolute"));
+        }
+
+        @Test
+        @DisplayName("Back-Channel Logout with a session store that can't find sessions by their user")
+        void backChannelLogoutWithoutIndexedStore() {
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withPropertyValues("mfe-adapter.login.back-channel-logout.enabled=true")
+                    .withUserConfiguration(OwnSessionStore.class)
+                    .run(context -> assertFailedNaming(context,
+                            "mfe-adapter.login.back-channel-logout.enabled", "FindByIndexNameSessionRepository"));
         }
 
         private void assertFailedNaming(AssertableWebApplicationContext context,
