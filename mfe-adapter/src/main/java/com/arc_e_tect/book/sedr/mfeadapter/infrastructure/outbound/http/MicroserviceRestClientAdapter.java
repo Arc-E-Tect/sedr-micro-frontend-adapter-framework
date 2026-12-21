@@ -1,6 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
@@ -98,7 +98,7 @@ public class MicroserviceRestClientAdapter implements MicroserviceClientPort {
                         headers.set(ag.getScopeHeader(), request.getApiKeyScope().name());
                     }
                     if (tokenRelay != null && token != null) {
-                        tokenRelay.relay(headers, token);
+                        tokenRelay.relay(headers::set, token);
                     }
                 })
                 .bodyValue(request.getBody())

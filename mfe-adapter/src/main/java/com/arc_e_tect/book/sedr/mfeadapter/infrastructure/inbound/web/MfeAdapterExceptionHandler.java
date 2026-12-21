@@ -1,10 +1,10 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.ValidationException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.ValidationException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

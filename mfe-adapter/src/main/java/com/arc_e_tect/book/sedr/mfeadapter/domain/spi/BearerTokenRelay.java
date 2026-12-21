@@ -1,7 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
-import org.springframework.http.HttpHeaders;
 
 /**
  * The default {@link TokenRelay}: the token as a Bearer token in the
@@ -10,7 +9,7 @@ import org.springframework.http.HttpHeaders;
 public class BearerTokenRelay implements TokenRelay {
 
     @Override
-    public void relay(HttpHeaders outboundHeaders, RelayedToken token) {
-        outboundHeaders.setBearerAuth(token.tokenValue());
+    public void relay(OutboundHeaders outboundHeaders, RelayedToken token) {
+        outboundHeaders.set("Authorization", "Bearer " + token.tokenValue());
     }
 }

@@ -1,6 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.application.service;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.MfeAdapterException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.MfeAdapterException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.TokenRevocationPort;

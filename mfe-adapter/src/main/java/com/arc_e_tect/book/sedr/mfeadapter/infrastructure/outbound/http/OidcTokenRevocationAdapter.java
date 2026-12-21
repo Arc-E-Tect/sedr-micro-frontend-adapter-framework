@@ -23,9 +23,9 @@ import java.nio.charset.StandardCharsets;
  * <p>The endpoint is optional: without one the token stays valid until it expires.
  *
  * <p>When the provider can't be reached, the adapter raises an
- * {@link com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException};
+ * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException};
  * when it answers with an error status, a
- * {@link com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException}.
+ * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException}.
  */
 public class OidcTokenRevocationAdapter implements TokenRevocationPort {
 

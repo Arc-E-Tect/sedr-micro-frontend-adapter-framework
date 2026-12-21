@@ -1,7 +1,7 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.model;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 
 /**
  * Why the circuit breaker around the microservice hands a request to the

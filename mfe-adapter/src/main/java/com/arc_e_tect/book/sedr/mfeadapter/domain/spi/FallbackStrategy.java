@@ -20,9 +20,9 @@ public interface FallbackStrategy {
      * @param request the request for the microservice
      * @param failure why there is no good answer
      * @return the answer for the MFE
-     * @throws com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException
+     * @throws com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException
      *         to answer with a problem detail instead: {@code 503}, or {@code 504} for an
-     *         {@link com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException}
+     *         {@link com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException}
      */
     ProxiedResponse fallback(ProxiedRequest request, MicroserviceFailure failure);
 }

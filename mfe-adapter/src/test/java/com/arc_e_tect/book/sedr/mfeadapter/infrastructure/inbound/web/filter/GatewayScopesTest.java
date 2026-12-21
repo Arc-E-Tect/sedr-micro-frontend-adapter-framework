@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter;
 
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;

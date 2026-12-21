@@ -1,10 +1,10 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,9 +34,7 @@ class RoutingStrategiesTest {
     @Test
     @DisplayName("PrefixStripping – strips configured context-path prefix")
     void prefixStripping_stripsPrefix() {
-        MfeAdapterProperties props = new MfeAdapterProperties();
-        props.getMicroservice().setContextPath("/api");
-        PrefixStrippingRoutingStrategy strategy = new PrefixStrippingRoutingStrategy(props);
+        PrefixStrippingRoutingStrategy strategy = new PrefixStrippingRoutingStrategy("/api");
 
         assertThat(strategy.resolvePath(requestWith("/api/persons"))).isEqualTo("/persons");
     }
@@ -44,9 +42,7 @@ class RoutingStrategiesTest {
     @Test
     @DisplayName("PrefixStripping – stripped path empty → returns /")
     void prefixStripping_emptyRemainder_returnsRoot() {
-        MfeAdapterProperties props = new MfeAdapterProperties();
-        props.getMicroservice().setContextPath("/api");
-        PrefixStrippingRoutingStrategy strategy = new PrefixStrippingRoutingStrategy(props);
+        PrefixStrippingRoutingStrategy strategy = new PrefixStrippingRoutingStrategy("/api");
 
         assertThat(strategy.resolvePath(requestWith("/api"))).isEqualTo("/");
     }
@@ -54,19 +50,23 @@ class RoutingStrategiesTest {
     @Test
     @DisplayName("PrefixStripping – path does not start with prefix → returned unchanged")
     void prefixStripping_noMatch_returnsOriginal() {
-        MfeAdapterProperties props = new MfeAdapterProperties();
-        props.getMicroservice().setContextPath("/api");
-        PrefixStrippingRoutingStrategy strategy = new PrefixStrippingRoutingStrategy(props);
+        PrefixStrippingRoutingStrategy strategy = new PrefixStrippingRoutingStrategy("/api");
 
         assertThat(strategy.resolvePath(requestWith("/other/path"))).isEqualTo("/other/path");
     }
 
     @Test
+    @DisplayName("PrefixStripping – no context-path → path unchanged")
+    void prefixStripping_nullContextPath_returnsOriginal() {
+        PrefixStrippingRoutingStrategy strategy = new PrefixStrippingRoutingStrategy(null);
+
+        assertThat(strategy.resolvePath(requestWith("/v1/persons"))).isEqualTo("/v1/persons");
+    }
+
+    @Test
     @DisplayName("PrefixStripping – blank context-path → path unchanged")
     void prefixStripping_blankContextPath_returnsOriginal() {
-        MfeAdapterProperties props = new MfeAdapterProperties();
-        props.getMicroservice().setContextPath("  ");
-        PrefixStrippingRoutingStrategy strategy = new PrefixStrippingRoutingStrategy(props);
+        PrefixStrippingRoutingStrategy strategy = new PrefixStrippingRoutingStrategy("  ");
 
         assertThat(strategy.resolvePath(requestWith("/v1/persons"))).isEqualTo("/v1/persons");
     }
@@ -78,12 +78,10 @@ class RoutingStrategiesTest {
     @Test
     @DisplayName("PathMapping – matches longest prefix and replaces it")
     void pathMapping_longestPrefixWins() {
-        MfeAdapterProperties props = new MfeAdapterProperties();
-        props.getRouting().setPathMappings(Map.of(
+        PathMappingRoutingStrategy strategy = new PathMappingRoutingStrategy(Map.of(
                 "/api/v1", "/v1",
                 "/api/v1/persons", "/persons"
         ));
-        PathMappingRoutingStrategy strategy = new PathMappingRoutingStrategy(props);
 
         // /api/v1/persons should match the longer prefix
         assertThat(strategy.resolvePath(requestWith("/api/v1/persons/123")))
@@ -91,11 +89,19 @@ class RoutingStrategiesTest {
     }
 
     @Test
+    @DisplayName("PathMapping – later changes to the given mappings don't change the strategy")
+    void pathMapping_copiesTheMappings() {
+        Map<String, String> mappings = new LinkedHashMap<>(Map.of("/api/v1", "/v1"));
+        PathMappingRoutingStrategy strategy = new PathMappingRoutingStrategy(mappings);
+        mappings.put("/api/v1", "/changed");
+
+        assertThat(strategy.resolvePath(requestWith("/api/v1/persons"))).isEqualTo("/v1/persons");
+    }
+
+    @Test
     @DisplayName("PathMapping – no prefix match → path returned unchanged")
     void pathMapping_noMatch_returnsOriginal() {
-        MfeAdapterProperties props = new MfeAdapterProperties();
-        props.getRouting().setPathMappings(Map.of("/api/v1", "/v1"));
-        PathMappingRoutingStrategy strategy = new PathMappingRoutingStrategy(props);
+        PathMappingRoutingStrategy strategy = new PathMappingRoutingStrategy(Map.of("/api/v1", "/v1"));
 
         assertThat(strategy.resolvePath(requestWith("/other/path"))).isEqualTo("/other/path");
     }
@@ -103,8 +109,7 @@ class RoutingStrategiesTest {
     @Test
     @DisplayName("PathMapping – empty mappings → path returned unchanged")
     void pathMapping_emptyMappings_returnsOriginal() {
-        MfeAdapterProperties props = new MfeAdapterProperties();
-        PathMappingRoutingStrategy strategy = new PathMappingRoutingStrategy(props);
+        PathMappingRoutingStrategy strategy = new PathMappingRoutingStrategy(Map.of());
 
         assertThat(strategy.resolvePath(requestWith("/v1/persons"))).isEqualTo("/v1/persons");
     }
@@ -112,9 +117,7 @@ class RoutingStrategiesTest {
     @Test
     @DisplayName("PathMapping – null mappings → path returned unchanged")
     void pathMapping_nullMappings_returnsOriginal() {
-        MfeAdapterProperties props = new MfeAdapterProperties();
-        props.getRouting().setPathMappings(null);
-        PathMappingRoutingStrategy strategy = new PathMappingRoutingStrategy(props);
+        PathMappingRoutingStrategy strategy = new PathMappingRoutingStrategy(null);
 
         assertThat(strategy.resolvePath(requestWith("/v1/persons"))).isEqualTo("/v1/persons");
     }

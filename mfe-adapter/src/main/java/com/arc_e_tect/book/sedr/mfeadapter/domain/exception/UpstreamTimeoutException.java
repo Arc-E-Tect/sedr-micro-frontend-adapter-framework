@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.application.exception;
+package com.arc_e_tect.book.sedr.mfeadapter.domain.exception;
 
 /**
  * Thrown when a service behind the MFA doesn't respond in time: it doesn't accept the

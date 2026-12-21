@@ -1,5 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter;
 
+import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;

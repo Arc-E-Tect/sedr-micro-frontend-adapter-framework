@@ -24,7 +24,7 @@ public interface MicroserviceClientPort {
      * @param token   the token for the microservice: the inner token, or the user token
      *                itself; {@code null} when there is none
      * @return the raw response from the microservice, with its status, body and forwardable headers
-     * @throws com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException
+     * @throws com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException
      *         when the microservice cannot be reached
      */
     ProxiedResponse forward(ProxiedRequest request, RelayedToken token);

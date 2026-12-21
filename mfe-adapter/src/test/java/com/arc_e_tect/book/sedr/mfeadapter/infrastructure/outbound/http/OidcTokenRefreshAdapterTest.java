@@ -1,9 +1,9 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

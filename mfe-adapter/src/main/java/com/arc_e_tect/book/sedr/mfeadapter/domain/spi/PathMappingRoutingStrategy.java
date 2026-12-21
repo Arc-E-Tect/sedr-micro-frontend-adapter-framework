@@ -1,7 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
 
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
 
 import java.util.Comparator;
 import java.util.Map;
@@ -13,11 +12,12 @@ import java.util.Map;
  * <p>The longest matching entry in the mapping table wins.  If no entry
  * matches, the original path is forwarded unchanged.
  *
- * <p>Enable via a bean declaration:
+ * <p>Enable via a bean declaration, for example with the mappings from
+ * {@code mfe-adapter.routing.path-mappings}:
  * <pre>{@code
  * @Bean
  * public RoutingStrategy routingStrategy(MfeAdapterProperties props) {
- *     return new PathMappingRoutingStrategy(props);
+ *     return new PathMappingRoutingStrategy(props.getRouting().getPathMappings());
  * }
  * }</pre>
  *
@@ -32,19 +32,18 @@ import java.util.Map;
  */
 public class PathMappingRoutingStrategy implements RoutingStrategy {
 
-    private final MfeAdapterProperties mfeAdapterProperties;
+    private final Map<String, String> mappings;
 
-    public PathMappingRoutingStrategy(MfeAdapterProperties mfeAdapterProperties) {
-        this.mfeAdapterProperties = mfeAdapterProperties;
+    /**
+     * @param mappings incoming path prefixes, each with the prefix that replaces it; {@code null} maps nothing.
+     *                 The strategy keeps a copy.
+     */
+    public PathMappingRoutingStrategy(Map<String, String> mappings) {
+        this.mappings = mappings == null ? Map.of() : Map.copyOf(mappings);
     }
 
     @Override
     public String resolvePath(ProxiedRequest request) {
-        Map<String, String> mappings = mfeAdapterProperties.getRouting().getPathMappings();
-        if (mappings == null || mappings.isEmpty()) {
-            return request.getPath();
-        }
-
         String path = request.getPath();
         return mappings.keySet().stream()
                 .filter(path::startsWith)

@@ -1,6 +1,5 @@
 package com.arc_e_tect.book.sedr.mfeadapter.domain.model;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.ApiKeyScope;
 
 import java.util.Collections;
 import java.util.HashMap;

@@ -1,6 +1,6 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
 
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.AuthenticationException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;

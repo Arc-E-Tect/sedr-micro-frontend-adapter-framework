@@ -139,7 +139,9 @@ plantuml::design/diagrams/c4-container.puml[format=svg,opts=inline]
 
 The MFE Adapter implements the *Hexagonal Architecture* (also known as Ports & Adapters) pattern.
 This style was chosen because it makes the MFE Adapter easy to test, adapt, and extend without changing business logic.
-The domain and application layers are completely free of framework-specific annotations and are therefore portable and independently testable.
+The domain and application layers are completely free of framework code and are therefore portable and independently testable.
+Dependencies point inwards: the infrastructure depends on the application and the domain, the application on the domain, and the domain on neither.
+`HexagonalArchitectureTest`, an ArchUnit test, checks both.
 
 === Layer Responsibilities
 
@@ -148,6 +150,7 @@ The domain and application layers are completely free of framework-specific anno
 The domain layer contains the core business concepts of the MFE Adapter.
 It defines domain models (pure Java records and value objects) and port interfaces (inbound and outbound).
 The domain layer must not depend on any infrastructure framework.
+Its packages are `domain.model`, `domain.exception`, `domain.port` and `domain.spi`.
 
 .Domain models
 * `UserToken` — wraps the raw OIDC `access_token` with its expiry, its subject and its refresh token; kept in the user's session.
@@ -155,6 +158,10 @@ The domain layer must not depend on any infrastructure framework.
 * `RelayedToken` — what a `TokenRelay` gets: the `InnerToken`, or the `UserToken` itself.
 * `ProxiedRequest` / `ProxiedResponse` — transport-agnostic wrappers for HTTP request/response data forwarded to the MS.
 * `ValidationResult` — carries the outcome of SPI-based request validation.
+* `ApiKeyScope` — the scope that the API Gateway granted the request's API key: `READ`, `WRITE` or `AUDIT`.
+
+.Exceptions
+* `MfeAdapterException` and its subclasses, such as `UpstreamUnavailableException` and `ValidationException` — the failures that the ports and plug points promise; the infrastructure turns each into its answer to the MFE.
 
 .Inbound ports (use cases)
 * `HandleRequestUseCase` — entry point for every proxied API call from the MFE.

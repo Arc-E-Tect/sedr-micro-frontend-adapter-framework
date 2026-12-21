@@ -1,7 +1,7 @@
 package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
 
 import java.util.Map;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.ValidationException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.ValidationException;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ValidationResult;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.FallbackStrategy;
@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.OidcLogin;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterExceptionHandler;
-import com.arc_e_tect.book.sedr.mfeadapter.application.exception.UpstreamUnavailableException;
+import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.LogoutApplicationService;
 import com.arc_e_tect.book.sedr.mfeadapter.application.service.MfeAdapterRequestApplicationService;
 import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
