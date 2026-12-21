@@ -108,7 +108,10 @@ tasks.named('testArchitecture') {
     def levels = ['test'] + testLevels
     dependsOn(levels.collect { sourceSets.named(it).get().classesTaskName })
     levels.each { level ->
-        systemProperty "test-level.${level}", sourceSets.named(level).get().output.classesDirs.asPath
+        def suite = sourceSets.named(level).get()
+        systemProperty "test-level.${level}", suite.output.classesDirs.asPath
+        // TestLevelsTest reads these classes: as inputs, a change to them runs the suite again instead of taking it from the cache
+        inputs.files(suite.output.classesDirs).withPropertyName("test-level.${level}").withPathSensitivity(PathSensitivity.RELATIVE)
     }
 }
 
