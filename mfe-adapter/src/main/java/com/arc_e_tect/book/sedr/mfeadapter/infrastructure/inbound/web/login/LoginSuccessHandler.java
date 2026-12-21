@@ -11,6 +11,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
@@ -31,15 +33,21 @@ class LoginSuccessHandler implements AuthenticationSuccessHandler {
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication) {
-        OAuth2AuthorizedClient client = authorizedClients.loadAuthorizedClient(
-                ((OAuth2AuthenticationToken) authentication).getAuthorizedClientRegistrationId(),
-                authentication, request);
-        String subject = ((OidcUser) authentication.getPrincipal()).getSubject();
+        OAuth2AuthenticationToken login = (OAuth2AuthenticationToken) authentication;
+        String registrationId = login.getAuthorizedClientRegistrationId();
+        OAuth2AuthorizedClient client = authorizedClients.loadAuthorizedClient(registrationId, authentication, request);
+        OidcUser user = (OidcUser) authentication.getPrincipal();
+        String subject = user.getSubject();
         String page = LoginRequestResolver.page(request.getSession());
 
         // Replaces the session of the login itself, with all that Spring Security kept in it
+        // The user named by the subject, so the store finds the user's sessions by it, with the ID token
+        // that the logout at the identity provider needs
         UserSession.start(request, response,
-                UserTokens.of(client.getAccessToken(), client.getRefreshToken(), subject));
+                UserTokens.of(client.getAccessToken(), client.getRefreshToken(), subject),
+                new OAuth2AuthenticationToken(
+                        new DefaultOidcUser(user.getAuthorities(), user.getIdToken(), user.getUserInfo(), IdTokenClaimNames.SUB),
+                        login.getAuthorities(), registrationId));
         log.info("Session started for subject '{}'", subject);
 
         // Not sendRedirect: the server would make a path absolute with the request's Host header

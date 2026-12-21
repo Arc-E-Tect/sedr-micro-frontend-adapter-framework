@@ -5,6 +5,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.preauth.PreAuthenticatedAuthenticationToken;
@@ -20,6 +21,7 @@ import java.util.Optional;
  *
  * <p>The framework's login uses this class, and so does an MFA with a login of its own:
  * {@link #start} after the user has authenticated, {@link #end} at logout.
+ * The framework's logout ends it through Spring Security, which invalidates the session.
  */
 public final class UserSession {
 
@@ -31,7 +33,7 @@ public final class UserSession {
     }
 
     /**
-     * Starts a session for an authenticated user.
+     * Starts a session for an authenticated user, whom Spring Security knows by the token's subject.
      * A session that the request already has is deleted, so an id that was known
      * before the login is worth nothing after it (session fixation).
      *
@@ -40,6 +42,27 @@ public final class UserSession {
      * @param userToken the token of the authenticated user, kept in the session
      */
     public static void start(HttpServletRequest request, HttpServletResponse response, UserToken userToken) {
+        start(request, response, userToken,
+                new PreAuthenticatedAuthenticationToken(userToken.subject(), "N/A", List.of()));
+    }
+
+    /**
+     * Starts a session for an authenticated user, whom Spring Security knows by the given authentication.
+     * A session that the request already has is deleted, so an id that was known
+     * before the login is worth nothing after it (session fixation).
+     *
+     * <p>The authentication is named by the token's subject: the session store finds a user's
+     * sessions by that name, as the back-channel logout does.
+     * The framework's login keeps the OpenID Connect user with its ID token, which the logout
+     * at the identity provider needs.
+     *
+     * @param request        the request that completes the login
+     * @param response       its response, which gets the session cookie
+     * @param userToken      the token of the authenticated user, kept in the session
+     * @param authentication the authenticated user, kept in Spring Security's context in the session
+     */
+    public static void start(HttpServletRequest request, HttpServletResponse response, UserToken userToken,
+                             Authentication authentication) {
         end(request);
         HttpSession session = request.getSession(true);
         session.setAttribute(USER_TOKEN, userToken);
@@ -48,7 +71,7 @@ public final class UserSession {
         session.setAttribute(INNER_TOKEN, NO_TOKEN_YET);
 
         SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(new PreAuthenticatedAuthenticationToken(userToken.subject(), "N/A", List.of()));
+        context.setAuthentication(authentication);
         new HttpSessionSecurityContextRepository().saveContext(context, request, response);
     }
 

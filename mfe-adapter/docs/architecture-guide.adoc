@@ -213,11 +213,12 @@ The infrastructure layer contains all framework-specific code.
 It adapts the domain ports to concrete technologies.
 
 .Inbound adapters
-* Spring MVC controllers (`MfeAdapterProxyController`, and `AuthenticationController` for the logout) translate HTTP to domain use-case calls.
+* Spring MVC controllers (`MfeAdapterProxyController`) translate HTTP to domain use-case calls.
 * `MfeAdapterProxy` turns an MFE request into a call of the request pipeline and its answer into the response; the catch-all `MfeAdapterProxyController` uses it, and so can an MFA's own controllers, with the catch-all switched off (`mfe-adapter.catch-all-proxy.enabled=false`).
 * `ExposedOperations` holds the operations the proxy controller forwards, from `mfe-adapter.exposed-operations`, and answers `404` for any other request; see <<_exposed_operations>>.
 * `OidcLogin` adds the login to the security filter chain: Spring Security's OAuth 2.0 client at `/auth/login` and `/auth/callback`, the check of the page after the login, and the start of the user's session; see <<_login>>.
-* `SessionController` answers `GET /auth/session`, with which the MFE checks whether the user has a valid session.
+* `OidcLogout` adds the logout to the security filter chain: Spring Security's logout at `POST /auth/logout`, which revokes the user's tokens and ends the session, with OpenID Connect RP-Initiated Logout 1.0 and Back-Channel Logout 1.0 each when it is on; see <<_logout>>.
+* `SessionController` answers `GET /auth/session`, with which the MFE checks whether the user has a valid session, and `CsrfTokenController` answers `GET /auth/csrf`, the masked CSRF token for a form such as the logout's.
 * `UserSession` starts, reads and ends the user's session, an `HttpSession` that Spring Session keeps in its store.
 * `SessionInnerToken` keeps the inner token in the session, and has it exchanged again shortly before it expires; see <<_inner_token>>.
 * `ValidUserToken` gives the proxy controller the session's user token, refreshed when it expires; see <<_token_lifecycle>>.
@@ -374,8 +375,12 @@ When the user token leaves the MFE Adapter, for the token exchange or for the MS
   A store that saves the whole session can still lose them to an overlapping request, so the MFA needs one that saves only what changed, as the JDBC and Redis stores do.
   When two replicas refresh at the same moment, the one that is refused looks in the store for the tokens of the other.
 
+[[_logout]]
 A logout revokes the refresh token first and then the access token, and always ends the session.
 When the OIDC Provider can't revoke them, the MFA logs a warning: keeping the session open would leave the user logged in, which is worse than tokens that live on at the provider until they expire.
+The user's session at the OIDC Provider stays, unless the MFA sends the browser on to the provider's `end_session_endpoint` (OpenID Connect RP-Initiated Logout 1.0).
+The provider can also end the user's sessions at the MFA itself, with a logout token (OpenID Connect Back-Channel Logout 1.0): the MFA deletes them in the session store, where every replica sees that they are gone.
+Both are opt-in; see the developer guide.
 
 The session holds only the tokens.
 The clients' secrets stay in the configuration and never reach the session store.

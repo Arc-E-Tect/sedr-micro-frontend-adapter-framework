@@ -5,6 +5,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.Gat
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.SessionLifetimeFilter;
 import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.OidcLogin;
+import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.logout.OidcLogout;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -65,23 +66,26 @@ import java.util.List;
  * The chain steps aside when the application defines its own
  * {@link SecurityFilterChain}.
  * It has a {@link GatewayTrustFilter} only with gateway trust on, a
- * {@link SessionLifetimeFilter} only with sessions on, and the {@link OidcLogin} only with
- * login on.
+ * {@link SessionLifetimeFilter} only with sessions on, and the {@link OidcLogin} and
+ * {@link OidcLogout} only with login on.
  */
 @EnableWebSecurity
 public class SecurityConfiguration {
 
     private final ObjectProvider<GatewayTrustFilter> gatewayTrustFilter;
     private final ObjectProvider<OidcLogin> oidcLogin;
+    private final ObjectProvider<OidcLogout> oidcLogout;
     private final ObjectProvider<CsrfTokenRepository> csrfTokenRepository;
     private final MfeAdapterProperties mfeAdapterProperties;
 
     public SecurityConfiguration(ObjectProvider<GatewayTrustFilter> gatewayTrustFilter,
                                  ObjectProvider<OidcLogin> oidcLogin,
+                                 ObjectProvider<OidcLogout> oidcLogout,
                                  ObjectProvider<CsrfTokenRepository> csrfTokenRepository,
                                  MfeAdapterProperties mfeAdapterProperties) {
         this.gatewayTrustFilter = gatewayTrustFilter;
         this.oidcLogin = oidcLogin;
+        this.oidcLogout = oidcLogout;
         this.csrfTokenRepository = csrfTokenRepository;
         this.mfeAdapterProperties = mfeAdapterProperties;
     }
@@ -169,6 +173,9 @@ public class SecurityConfiguration {
 
         // Login: /auth/login and /auth/callback are answered by the chain itself
         oidcLogin.ifAvailable(login -> login.applyTo(http));
+
+        // Logout: /auth/logout, and the identity provider's back-channel logout when it is on
+        oidcLogout.ifAvailable(logout -> logout.applyTo(http));
 
         return http.build();
     }

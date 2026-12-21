@@ -249,11 +249,15 @@ class SessionTest {
 
             mockMvc.perform(post("/auth/logout").cookie(cookie).with(TestSessions.csrfToken()))
                     .andExpect(status().isNoContent())
-                    .andExpect(header().string(HttpHeaders.SET_COOKIE,
+                    // Spring Security's logout expires the CSRF token's cookie too: the next request gets a new token
+                    .andExpect(header().stringValues(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.hasItems(
                             org.hamcrest.Matchers.allOf(
                                     org.hamcrest.Matchers.startsWith("__Host-MFESESSION=;"),
                                     org.hamcrest.Matchers.containsString("Max-Age=0"),
-                                    org.hamcrest.Matchers.containsString("Secure"))));
+                                    org.hamcrest.Matchers.containsString("Secure")),
+                            org.hamcrest.Matchers.allOf(
+                                    org.hamcrest.Matchers.startsWith("__Host-XSRF-TOKEN=;"),
+                                    org.hamcrest.Matchers.containsString("Max-Age=0")))));
 
             assertThat(identityProvider.revocationRequests()).hasSize(1);
             assertThat(StubIdentityProvider.form(identityProvider.revocationRequests().getFirst()))
