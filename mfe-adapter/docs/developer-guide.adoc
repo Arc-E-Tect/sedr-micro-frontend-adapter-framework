@@ -100,17 +100,21 @@ mfe-adapter/
 │   ├── main/
 │   │   ├── java/com/arc_e_tect/book/sedr/mfeadapter/
 │   │   │   ├── domain/
+│   │   │   │   ├── exception/        # MfeAdapterException hierarchy
 │   │   │   │   ├── model/            # Pure domain records/classes
 │   │   │   │   ├── port/inbound/     # Use-case interfaces
 │   │   │   │   ├── port/outbound/    # Technology port interfaces
 │   │   │   │   └── spi/              # Extension point interfaces
 │   │   │   ├── application/
-│   │   │   │   ├── exception/        # MfeAdapterException hierarchy
 │   │   │   │   └── service/          # Use-case implementations
 │   │   │   └── infrastructure/
 │   │   │       ├── config/           # Auto-configuration & properties
+│   │   │       │   └── security/     # One auto-configuration per security capability
 │   │   │       ├── inbound/
-│   │   │       │   └── web/          # Controllers, filter, DTOs
+│   │   │       │   └── web/          # Controllers, the proxy, the user's session, problem details
+│   │   │       │       ├── filter/   # Gateway trust and the API key's scope
+│   │   │       │       ├── login/    # Login with OpenID Connect
+│   │   │       │       └── strategy/ # Version extraction
 │   │   │       └── outbound/
 │   │   │           ├── http/         # WebClient adapters
 │   │   │           └── resilience/   # Circuit breaker around the microservice
@@ -1877,6 +1881,10 @@ The examples in `examples/` show a test for each part:
 | ArchUnit tests: the MFA holds no copy of the framework, serves one MFE and talks to one microservice.
 | `FrameworkUsageArchitectureTest` and `MfaScopeArchitectureTest` in each example
 
+| The terminology
+| An ArchUnit test: no `dto` package; request and response types, and Command, Query and Result objects, each have a package of their own.
+| `TerminologyArchitectureTest` in each example
+
 | The API that the MFA offers the MFE
 | Contract tests against the MFA, with the microservice simulated by stubs from the same contract.
 | The `contractTest` suite of `mfa-example-contract-drift`
@@ -1945,7 +1953,7 @@ The framework's tests are split by level, each level a Gradle test suite with a 
 
 | `testArchitecture`
 | `mfe-adapter/src/testArchitecture`
-| The architecture rules, through ArchUnit; `HexagonalArchitectureTest` keeps the dependencies pointing inwards and the domain free of Spring, and `TestLevelsTest` keeps each test in the suite of its level.
+| The architecture rules, through ArchUnit; `HexagonalArchitectureTest` keeps the dependencies pointing inwards and the domain free of Spring, `TerminologyArchitectureTest` forbids `dto` packages, and `TestLevelsTest` keeps each test in the suite of its level.
 
 | `testComponent`
 | `mfe-adapter/reference-app/src/testComponent`
