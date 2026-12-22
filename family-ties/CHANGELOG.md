@@ -1,3 +1,9 @@
+## [0.1.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/family-ties-v0.1.0...family-ties-v0.1.1) (2026-12-22)
+
+### 📝 Documentation
+
+* make the documentation describe this repository ([#145](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/145)) ([d703bcf](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/d703bcf0c5a9406be2d62e6ba8e91ea9e0589fb3)), closes [#35](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/35), references [#145](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/145)
+
 # [0.1.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/family-ties-v0.0.1...family-ties-v0.1.0) (2026-12-22)
 
 ### 🐛 Bug Fixes
