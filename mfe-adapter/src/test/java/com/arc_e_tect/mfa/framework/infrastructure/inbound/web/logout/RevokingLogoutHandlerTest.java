@@ -1,9 +1,9 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.logout;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.logout;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.UserSession;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.port.inbound.LogoutUserUseCase;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.UserSession;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

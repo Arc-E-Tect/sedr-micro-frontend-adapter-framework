@@ -1,10 +1,10 @@
-package com.arc_e_tect.book.sedr.referencemfa;
+package com.arc_e_tect.mfa.referenceapp;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
+import com.arc_e_tect.mfa.framework.domain.model.InnerToken;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.InnerTokenServicePort;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.MicroserviceClientPort;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import jakarta.servlet.http.Cookie;
@@ -35,7 +35,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import static com.arc_e_tect.book.sedr.referencemfa.StubIdentityProvider.refreshedTokens;
+import static com.arc_e_tect.mfa.referenceapp.StubIdentityProvider.refreshedTokens;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.jsonResponse;
 import static org.assertj.core.api.Assertions.assertThat;

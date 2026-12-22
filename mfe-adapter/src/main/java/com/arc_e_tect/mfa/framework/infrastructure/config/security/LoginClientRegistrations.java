@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
+package com.arc_e_tect.mfa.framework.infrastructure.config.security;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.WebAddress;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.UpstreamFailures;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.login.WebAddress;
+import com.arc_e_tect.mfa.framework.infrastructure.outbound.http.UpstreamFailures;
 import org.springframework.beans.BeanUtils;
 import org.springframework.boot.context.properties.source.InvalidConfigurationPropertyValueException;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientProperties;

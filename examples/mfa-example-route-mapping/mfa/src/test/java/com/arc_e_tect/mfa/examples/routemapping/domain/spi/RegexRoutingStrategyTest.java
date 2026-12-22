@@ -1,7 +1,7 @@
-package com.arc_e_tect.examples.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.examples.routemapping.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.examples.mfeadapter.infrastructure.config.RouteMappingProperties;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.examples.routemapping.infrastructure.config.RouteMappingProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

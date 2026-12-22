@@ -1,9 +1,9 @@
-package com.arc_e_tect.examples.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.examples.routemapping.infrastructure.config;
 
-import com.arc_e_tect.examples.mfeadapter.domain.spi.DutchToEnglishRequestTransformer;
-import com.arc_e_tect.examples.mfeadapter.domain.spi.EnglishToDutchResponseTransformer;
-import com.arc_e_tect.examples.mfeadapter.domain.spi.RegexRoutingStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
+import com.arc_e_tect.mfa.examples.routemapping.domain.spi.DutchToEnglishRequestTransformer;
+import com.arc_e_tect.mfa.examples.routemapping.domain.spi.EnglishToDutchResponseTransformer;
+import com.arc_e_tect.mfa.examples.routemapping.domain.spi.RegexRoutingStrategy;
+import com.arc_e_tect.mfa.framework.domain.spi.RoutingStrategy;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,7 +14,7 @@ import tools.jackson.databind.ObjectMapper;
  * Spring configuration that registers the route-mapping beans.
  *
  * <p>Active only when the {@code route-mapping} Spring profile is set.
- * Registers the {@link com.arc_e_tect.examples.mfeadapter.domain.spi.RegexRoutingStrategy}
+ * Registers the {@link com.arc_e_tect.mfa.examples.routemapping.domain.spi.RegexRoutingStrategy}
  * which rewrites the inbound path using a configurable regex pattern and replacement,
  * as well as the payload-shaping transformer beans for Dutch ⇔ English field-name translation.
  */

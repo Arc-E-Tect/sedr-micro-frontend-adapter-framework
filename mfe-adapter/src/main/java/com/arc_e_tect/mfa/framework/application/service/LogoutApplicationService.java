@@ -1,9 +1,9 @@
-package com.arc_e_tect.book.sedr.mfeadapter.application.service;
+package com.arc_e_tect.mfa.framework.application.service;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.MfeAdapterException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.TokenRevocationPort;
+import com.arc_e_tect.mfa.framework.domain.exception.MfeAdapterException;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.port.inbound.LogoutUserUseCase;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.TokenRevocationPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

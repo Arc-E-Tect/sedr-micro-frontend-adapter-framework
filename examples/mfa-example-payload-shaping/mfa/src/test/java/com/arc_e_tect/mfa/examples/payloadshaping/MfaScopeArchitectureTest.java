@@ -1,4 +1,4 @@
-package com.arc_e_tect.examples.mfeadapter;
+package com.arc_e_tect.mfa.examples.payloadshaping;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -17,7 +17,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
  */
 class MfaScopeArchitectureTest {
 
-    private static final String BASE_PACKAGE = "com.arc_e_tect.examples.mfeadapter";
+    private static final String BASE_PACKAGE = "com.arc_e_tect.mfa.examples.payloadshaping";
 
     private final JavaClasses classes = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)

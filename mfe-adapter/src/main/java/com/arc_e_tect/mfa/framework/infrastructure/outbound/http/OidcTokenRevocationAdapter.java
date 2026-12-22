@@ -1,8 +1,8 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
+package com.arc_e_tect.mfa.framework.infrastructure.outbound.http;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.TokenRevocationPort;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.LoginClientRegistrations;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.TokenRevocationPort;
+import com.arc_e_tect.mfa.framework.infrastructure.config.security.LoginClientRegistrations;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -23,9 +23,9 @@ import java.nio.charset.StandardCharsets;
  * <p>The endpoint is optional: without one the token stays valid until it expires.
  *
  * <p>When the provider can't be reached, the adapter raises an
- * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException};
+ * {@link com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException};
  * when it answers with an error status, a
- * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException}.
+ * {@link com.arc_e_tect.mfa.framework.domain.exception.BadUpstreamResponseException}.
  */
 public class OidcTokenRevocationAdapter implements TokenRevocationPort {
 

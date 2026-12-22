@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.framework.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
 
 import java.util.Comparator;
 import java.util.Map;

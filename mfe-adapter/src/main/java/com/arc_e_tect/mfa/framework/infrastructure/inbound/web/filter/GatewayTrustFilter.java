@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ProblemDetailWriter;
+import com.arc_e_tect.mfa.framework.domain.model.ApiKeyScope;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.ProblemDetailWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

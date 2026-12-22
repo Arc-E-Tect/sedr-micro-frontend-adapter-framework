@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.referencemfa;
+package com.arc_e_tect.mfa.referenceapp;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.UserSession;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.UserSession;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;

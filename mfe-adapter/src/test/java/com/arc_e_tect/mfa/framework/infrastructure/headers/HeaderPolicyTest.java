@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers;
+package com.arc_e_tect.mfa.framework.infrastructure.headers;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

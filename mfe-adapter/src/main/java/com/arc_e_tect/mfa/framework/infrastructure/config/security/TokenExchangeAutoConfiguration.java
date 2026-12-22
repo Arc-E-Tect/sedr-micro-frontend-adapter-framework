@@ -1,13 +1,13 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
+package com.arc_e_tect.mfa.framework.infrastructure.config.security;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefreshPort;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MutualTls;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.OutboundHttpClients;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionInnerToken;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ValidUserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http.AuthorizationServiceAdapter;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.InnerTokenServicePort;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.UserTokenRefreshPort;
+import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.infrastructure.config.MutualTls;
+import com.arc_e_tect.mfa.framework.infrastructure.config.OutboundHttpClients;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.SessionInnerToken;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.ValidUserToken;
+import com.arc_e_tect.mfa.framework.infrastructure.outbound.http.AuthorizationServiceAdapter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;

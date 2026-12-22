@@ -8,7 +8,7 @@ plugins {
     id 'info.solidsoft.pitest' version '1.19.0'
 }
 
-group = 'com.arctect'
+group = 'com.arc-e-tect'
 
 java {
     toolchain {
@@ -157,7 +157,7 @@ tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) 
 pitest {
     pitestVersion = '1.31.0'
     junit5PluginVersion = '1.2.3'
-    targetClasses = ['com.arc_e_tect.book.sedr.mfeadapter.*']
+    targetClasses = ['com.arc_e_tect.mfa.framework.*']
     testSourceSets = [sourceSets.test, sourceSets.testWeb, sourceSets.testAutoConfiguration]
     mutationThreshold = 100
     // Re-analyses only the mutants whose class or tests changed since the history was written; CI keeps it (see build.yml).
@@ -169,3 +169,45 @@ pitest {
     timestampedReports = false
 }
 tasks.named('check') { dependsOn(tasks.named('pitest')) }
+
+// Coordinates gate (#37): the jar that applications depend on is com.arc-e-tect:mfe-adapter, at the version that the
+// release workflow writes into gradle.properties (0.0.0 in git), and holds only the framework's package
+// com.arc_e_tect.mfa.framework, the Java spelling of the group.
+def releasedVersion = new Properties().with { props ->
+    file('gradle.properties').withInputStream { props.load(it) }
+    props.getProperty('version')
+}
+tasks.register('verifyCoordinates') {
+    group = 'verification'
+    description = 'Checks the coordinates and the package of the framework\'s jar.'
+    def jarFile = tasks.named('jar').flatMap { it.archiveFile }
+    def coordinates = "${project.group}:${project.name}:${project.version}"
+    inputs.file(jarFile).withPropertyName('jar').withPathSensitivity(PathSensitivity.NAME_ONLY)
+    inputs.property('coordinates', coordinates)
+    inputs.property('releasedVersion', releasedVersion)
+    doLast {
+        def problems = []
+        def expected = "com.arc-e-tect:mfe-adapter:${releasedVersion}"
+        if (coordinates != expected) {
+            problems << "the coordinates are ${coordinates}, not ${expected}"
+        }
+        if (!(releasedVersion ==~ /\d+\.\d+\.\d+/)) {
+            problems << "the version ${releasedVersion} in gradle.properties is no semantic version"
+        }
+        def jar = jarFile.get().asFile
+        if (jar.name != "mfe-adapter-${releasedVersion}.jar") {
+            problems << "the jar is named ${jar.name}"
+        }
+        def elsewhere = new java.util.zip.ZipFile(jar).withCloseable { zip ->
+            zip.entries().collect { it.name }
+                .findAll { it.endsWith('.class') && !it.startsWith('com/arc_e_tect/mfa/framework/') }
+        }
+        if (elsewhere) {
+            problems << "the jar holds classes outside com.arc_e_tect.mfa.framework, such as ${elsewhere.take(3)}"
+        }
+        if (problems) {
+            throw new GradleException("The framework's jar is not as published: ${problems.join('; ')}")
+        }
+    }
+}
+tasks.named('check') { dependsOn(tasks.named('verifyCoordinates')) }

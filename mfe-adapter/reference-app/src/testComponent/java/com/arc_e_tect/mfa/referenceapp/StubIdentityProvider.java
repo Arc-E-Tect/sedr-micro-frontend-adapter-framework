@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.referencemfa;
+package com.arc_e_tect.mfa.referenceapp;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;

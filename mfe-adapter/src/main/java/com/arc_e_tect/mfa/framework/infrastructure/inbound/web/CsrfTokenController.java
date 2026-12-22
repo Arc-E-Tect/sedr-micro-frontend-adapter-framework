@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web;
 
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;

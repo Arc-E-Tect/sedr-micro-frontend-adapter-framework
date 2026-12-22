@@ -1,9 +1,9 @@
-package com.arc_e_tect.examples.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.examples.routemapping.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
+import com.arc_e_tect.mfa.framework.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.spi.ResponseTransformer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;

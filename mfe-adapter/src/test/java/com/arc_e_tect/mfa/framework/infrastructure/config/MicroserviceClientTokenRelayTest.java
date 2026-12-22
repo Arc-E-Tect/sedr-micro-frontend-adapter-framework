@@ -1,11 +1,11 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.framework.infrastructure.config;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
+import com.arc_e_tect.mfa.framework.domain.model.InnerToken;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.MicroserviceClientPort;
+import com.arc_e_tect.mfa.framework.domain.spi.RoutingStrategy;
+import com.arc_e_tect.mfa.framework.domain.spi.TokenRelay;
+import com.arc_e_tect.mfa.framework.infrastructure.headers.HeaderPolicy;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;

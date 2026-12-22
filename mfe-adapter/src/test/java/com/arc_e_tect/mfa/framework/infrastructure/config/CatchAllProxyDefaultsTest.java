@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.framework.infrastructure.config;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

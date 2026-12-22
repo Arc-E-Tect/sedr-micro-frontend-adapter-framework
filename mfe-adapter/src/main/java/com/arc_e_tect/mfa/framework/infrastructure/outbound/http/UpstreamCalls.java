@@ -1,8 +1,8 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
+package com.arc_e_tect.mfa.framework.infrastructure.outbound.http;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
 import io.netty.handler.timeout.TimeoutException;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;

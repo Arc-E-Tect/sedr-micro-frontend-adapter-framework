@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.framework.domain.spi;
 
 /**
  * The headers of the request that the framework forwards to the microservice,

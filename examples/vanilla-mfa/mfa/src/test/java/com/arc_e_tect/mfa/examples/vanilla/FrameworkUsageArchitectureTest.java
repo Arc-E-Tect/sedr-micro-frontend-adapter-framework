@@ -1,4 +1,4 @@
-package com.arc_e_tect.examples.mfeadapter;
+package com.arc_e_tect.mfa.examples.vanilla;
 
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -19,8 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("Framework usage")
 class FrameworkUsageArchitectureTest {
 
-    private static final String FRAMEWORK_PACKAGE = "com.arc_e_tect.book.sedr.mfeadapter";
-    private static final String EXAMPLE_PACKAGE = "com.arc_e_tect.examples.mfeadapter";
+    private static final String FRAMEWORK_PACKAGE = "com.arc_e_tect.mfa.framework";
+    private static final String EXAMPLE_PACKAGE = "com.arc_e_tect.mfa.examples.vanilla";
 
     @Test
     @DisplayName("the framework is on the classpath")

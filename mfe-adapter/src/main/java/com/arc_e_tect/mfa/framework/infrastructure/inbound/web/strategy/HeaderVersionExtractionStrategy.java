@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.strategy;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**

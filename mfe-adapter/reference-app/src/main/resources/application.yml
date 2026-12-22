@@ -118,19 +118,14 @@ mfe-adapter:
     mtls:
       enabled: true
 
-  api-gateway:
-    validated-header: X-API-Key-Validated
-    validated-value: "true"
-
   microservice:
     base-url: ${MFE_ADAPTER_MS_BASE_URL}
-    context-path: /api
 
 
 
 # ── Logging ──────────────────────────────────────────────────────────────────
 logging:
   level:
-    com.arc_e_tect.book.sedr.mfeadapter: INFO
+    com.arc_e_tect.mfa.framework: INFO
     org.springframework.security: WARN
     org.springframework.web: WARN

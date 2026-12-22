@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
+package com.arc_e_tect.mfa.framework.infrastructure.config.security;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientProperties;

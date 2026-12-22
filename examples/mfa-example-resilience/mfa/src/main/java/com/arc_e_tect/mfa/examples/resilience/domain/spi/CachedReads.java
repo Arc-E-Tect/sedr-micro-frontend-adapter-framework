@@ -1,12 +1,12 @@
-package com.arc_e_tect.examples.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.examples.resilience.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.MicroserviceFailure;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.DefaultFallbackStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.FallbackStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.mfa.framework.domain.model.MicroserviceFailure;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.spi.DefaultFallbackStrategy;
+import com.arc_e_tect.mfa.framework.domain.spi.FallbackStrategy;
+import com.arc_e_tect.mfa.framework.domain.spi.ResponseTransformer;
 import org.springframework.core.Ordered;
 
 import java.time.Clock;

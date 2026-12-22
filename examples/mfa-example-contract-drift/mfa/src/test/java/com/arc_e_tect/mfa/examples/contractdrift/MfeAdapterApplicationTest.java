@@ -1,7 +1,7 @@
-package com.arc_e_tect.examples.mfeadapter;
+package com.arc_e_tect.mfa.examples.contractdrift;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxy;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxyController;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.MfeAdapterProxy;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.MfeAdapterProxyController;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

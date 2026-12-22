@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.referencemfa;
+package com.arc_e_tect.mfa.referenceapp;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
+import com.arc_e_tect.mfa.framework.domain.model.InnerToken;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.InnerTokenServicePort;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;

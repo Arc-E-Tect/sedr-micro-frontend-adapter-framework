@@ -97,6 +97,9 @@ Its jobs check the projects of the repository:
 | Test the repository's scripts | the tests of the Git hooks, the release scripts and the CI rules | `node --test .githooks/*.test.js release/*.test.js .github/*.test.js` |
 | Scan for secrets | gitleaks over the pull request's commits, or over `main`'s whole history | `gitleaks git --redact .` |
 
+The repository's own tests, in `.github`, `.githooks` and `release`, and the framework's coordinates gate, guard rules such as the packages of every project and the jobs a change runs.
+Update them in the same pull request when what they guard changes, for example when an example is added; see [.github/copilot-instructions.md](.github/copilot-instructions.md), which the AI coding agents follow too.
+
 The stack tests need the secrets `SSL_KEYSTORE_PASSWORD`, `POSTGRES_PASSWORD` and `H2_PASSWORD`.
 The workflow generates them for each run; locally, export your own.
 

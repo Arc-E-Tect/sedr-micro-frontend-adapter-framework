@@ -1,13 +1,13 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.resilience;
+package com.arc_e_tect.mfa.framework.infrastructure.outbound.resilience;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.MicroserviceFailure;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.DefaultFallbackStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.FallbackStrategy;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.model.MicroserviceFailure;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.MicroserviceClientPort;
+import com.arc_e_tect.mfa.framework.domain.spi.DefaultFallbackStrategy;
+import com.arc_e_tect.mfa.framework.domain.spi.FallbackStrategy;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

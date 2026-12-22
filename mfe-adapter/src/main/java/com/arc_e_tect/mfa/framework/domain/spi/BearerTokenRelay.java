@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.framework.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
+import com.arc_e_tect.mfa.framework.domain.model.RelayedToken;
 
 /**
  * The default {@link TokenRelay}: the token as a Bearer token in the

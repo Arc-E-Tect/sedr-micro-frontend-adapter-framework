@@ -1,4 +1,4 @@
-package com.arc_e_tect.examples.mfeadapter;
+package com.arc_e_tect.mfa.examples.contractdrift;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  *
  * <p>All MFA instances share this main class. Behaviour is driven by
  * configuration ({@code application.yml}) and by providing Spring beans
- * that implement the SPI interfaces in {@code com.arc_e_tect.examples.mfeadapter.domain.spi}.
+ * that implement the SPI interfaces in {@code com.arc_e_tect.mfa.examples.contractdrift.domain.spi}.
  */
 @SpringBootApplication
 @ConfigurationPropertiesScan

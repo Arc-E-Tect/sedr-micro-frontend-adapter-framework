@@ -1,9 +1,9 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.framework.infrastructure.config;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.OidcLogin;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.PagesAfterLogin;
+import com.arc_e_tect.mfa.framework.domain.model.ApiKeyScope;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter.GatewayTrustFilter;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.login.OidcLogin;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.login.PagesAfterLogin;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;

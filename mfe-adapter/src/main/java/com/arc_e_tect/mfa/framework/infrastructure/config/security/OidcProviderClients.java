@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
+package com.arc_e_tect.mfa.framework.infrastructure.config.security;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.OutboundHttpClients;
+import com.arc_e_tect.mfa.framework.infrastructure.config.OutboundHttpClients;
 import org.springframework.http.client.ReactorClientHttpRequestFactory;
 import org.springframework.http.converter.FormHttpMessageConverter;
 import org.springframework.security.oauth2.client.endpoint.AbstractOAuth2AuthorizationGrantRequest;

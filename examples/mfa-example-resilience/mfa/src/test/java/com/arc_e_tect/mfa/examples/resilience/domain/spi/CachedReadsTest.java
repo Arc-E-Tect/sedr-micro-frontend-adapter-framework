@@ -1,10 +1,10 @@
-package com.arc_e_tect.examples.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.examples.resilience.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.MicroserviceFailure;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.model.MicroserviceFailure;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;

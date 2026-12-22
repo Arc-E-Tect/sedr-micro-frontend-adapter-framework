@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.login;
 
 import org.springframework.http.server.PathContainer;
 

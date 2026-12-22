@@ -1,15 +1,15 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.MalformedRequestException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.ValidationException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
+import com.arc_e_tect.mfa.framework.domain.exception.AuthenticationException;
+import com.arc_e_tect.mfa.framework.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.mfa.framework.domain.exception.MalformedRequestException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.exception.ValidationException;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.port.inbound.HandleRequestUseCase;
+import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.infrastructure.headers.HeaderPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

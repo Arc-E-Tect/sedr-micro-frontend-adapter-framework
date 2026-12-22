@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.exception;
+package com.arc_e_tect.mfa.framework.domain.exception;
 
 /**
  * Thrown when a service behind the MFA cannot be reached at all, for example

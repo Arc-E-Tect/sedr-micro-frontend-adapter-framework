@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
+package com.arc_e_tect.mfa.framework.infrastructure.config.security;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionController;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.SessionController;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

@@ -1,4 +1,4 @@
-package com.arc_e_tect.examples.mfeadapter;
+package com.arc_e_tect.mfa.examples.security;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

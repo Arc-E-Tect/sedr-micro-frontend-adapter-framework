@@ -1,6 +1,6 @@
-package com.arc_e_tect.examples.mfeadapter.contracttest;
+package com.arc_e_tect.mfa.examples.contractdrift.contracttest;
 
-import com.arc_e_tect.examples.mfeadapter.contract.restdocs.AddPersonContractTests;
+import com.arc_e_tect.mfa.examples.contractdrift.contract.restdocs.AddPersonContractTests;
 
 /** The generated contract tests of {@code AddPerson}, against the MFA. */
 class AddPersonContractTest extends MfaContractTest implements AddPersonContractTests {

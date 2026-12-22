@@ -1,11 +1,11 @@
-package com.arc_e_tect.book.sedr.referencemfa;
+package com.arc_e_tect.mfa.referenceapp;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.SessionInnerToken;
+import com.arc_e_tect.mfa.framework.domain.model.InnerToken;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.InnerTokenServicePort;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.MicroserviceClientPort;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.SessionInnerToken;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
@@ -46,8 +46,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import static com.arc_e_tect.book.sedr.referencemfa.StubAuthorizationService.claims;
-import static com.arc_e_tect.book.sedr.referencemfa.StubAuthorizationService.exchanged;
+import static com.arc_e_tect.mfa.referenceapp.StubAuthorizationService.claims;
+import static com.arc_e_tect.mfa.referenceapp.StubAuthorizationService.exchanged;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.jsonResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;

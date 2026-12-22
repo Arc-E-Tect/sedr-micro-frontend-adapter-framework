@@ -1,14 +1,14 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionExtractionStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.VersionedPath;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.port.inbound.HandleRequestUseCase;
+import com.arc_e_tect.mfa.framework.domain.model.ApiKeyScope;
+import com.arc_e_tect.mfa.framework.infrastructure.headers.HeaderPolicy;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter.GatewayTrustFilter;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.strategy.VersionExtractionStrategy;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.strategy.VersionedPath;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

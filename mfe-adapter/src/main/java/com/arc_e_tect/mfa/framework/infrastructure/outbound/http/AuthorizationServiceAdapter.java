@@ -1,11 +1,11 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
+package com.arc_e_tect.mfa.framework.infrastructure.outbound.http;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.InnerTokenServicePort;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.UserTokens;
+import com.arc_e_tect.mfa.framework.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.model.InnerToken;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.InnerTokenServicePort;
+import com.arc_e_tect.mfa.framework.infrastructure.config.security.UserTokens;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.client.endpoint.TokenExchangeGrantRequest;

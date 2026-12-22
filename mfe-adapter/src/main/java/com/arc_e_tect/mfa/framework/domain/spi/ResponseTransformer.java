@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.framework.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
 
 /**
  * SPI – transforms a {@link ProxiedResponse} before it is returned to the MFE.

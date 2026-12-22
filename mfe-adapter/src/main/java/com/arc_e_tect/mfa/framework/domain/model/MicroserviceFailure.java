@@ -1,11 +1,11 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.model;
+package com.arc_e_tect.mfa.framework.domain.model;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
 
 /**
  * Why the circuit breaker around the microservice hands a request to the
- * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.FallbackStrategy}.
+ * {@link com.arc_e_tect.mfa.framework.domain.spi.FallbackStrategy}.
  */
 public sealed interface MicroserviceFailure {
 

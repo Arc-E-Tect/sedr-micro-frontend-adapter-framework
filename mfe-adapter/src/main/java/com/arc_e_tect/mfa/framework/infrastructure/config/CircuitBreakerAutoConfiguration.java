@@ -1,8 +1,8 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.framework.infrastructure.config;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.DefaultFallbackStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.FallbackStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.resilience.MicroserviceCircuitBreaker;
+import com.arc_e_tect.mfa.framework.domain.spi.DefaultFallbackStrategy;
+import com.arc_e_tect.mfa.framework.domain.spi.FallbackStrategy;
+import com.arc_e_tect.mfa.framework.infrastructure.outbound.resilience.MicroserviceCircuitBreaker;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;

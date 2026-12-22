@@ -1,6 +1,6 @@
-package com.arc_e_tect.examples.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.examples.security.infrastructure.config;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
+import com.arc_e_tect.mfa.framework.domain.spi.RoutingStrategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

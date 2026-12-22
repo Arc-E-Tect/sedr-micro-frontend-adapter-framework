@@ -1,9 +1,9 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefreshPort;
+import com.arc_e_tect.mfa.framework.domain.exception.AuthenticationException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.UserTokenRefreshPort;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

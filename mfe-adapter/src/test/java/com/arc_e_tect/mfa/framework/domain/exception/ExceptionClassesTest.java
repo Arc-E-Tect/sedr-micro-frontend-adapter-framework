@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.exception;
+package com.arc_e_tect.mfa.framework.domain.exception;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

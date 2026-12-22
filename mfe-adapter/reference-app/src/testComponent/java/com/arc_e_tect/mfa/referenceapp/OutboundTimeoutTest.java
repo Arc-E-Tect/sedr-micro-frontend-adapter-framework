@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.referencemfa;
+package com.arc_e_tect.mfa.referenceapp;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.referencemfa.StubIdentityProvider.Start;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.referenceapp.StubIdentityProvider.Start;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import io.netty.channel.ChannelOption;
@@ -30,9 +30,9 @@ import reactor.netty.http.client.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
 
-import static com.arc_e_tect.book.sedr.referencemfa.StubAuthorizationService.claims;
-import static com.arc_e_tect.book.sedr.referencemfa.StubAuthorizationService.exchanged;
-import static com.arc_e_tect.book.sedr.referencemfa.StubIdentityProvider.refreshedTokens;
+import static com.arc_e_tect.mfa.referenceapp.StubAuthorizationService.claims;
+import static com.arc_e_tect.mfa.referenceapp.StubAuthorizationService.exchanged;
+import static com.arc_e_tect.mfa.referenceapp.StubIdentityProvider.refreshedTokens;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;

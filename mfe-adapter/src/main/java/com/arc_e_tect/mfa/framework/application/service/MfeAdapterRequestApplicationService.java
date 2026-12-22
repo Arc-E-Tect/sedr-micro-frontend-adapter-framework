@@ -1,17 +1,17 @@
-package com.arc_e_tect.book.sedr.mfeadapter.application.service;
+package com.arc_e_tect.mfa.framework.application.service;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.ValidationException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ValidationResult;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer;
+import com.arc_e_tect.mfa.framework.domain.exception.AuthenticationException;
+import com.arc_e_tect.mfa.framework.domain.exception.ValidationException;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.model.RelayedToken;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.model.ValidationResult;
+import com.arc_e_tect.mfa.framework.domain.port.inbound.HandleRequestUseCase;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.MicroserviceClientPort;
+import com.arc_e_tect.mfa.framework.domain.spi.RequestTransformer;
+import com.arc_e_tect.mfa.framework.domain.spi.RequestValidator;
+import com.arc_e_tect.mfa.framework.domain.spi.ResponseTransformer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

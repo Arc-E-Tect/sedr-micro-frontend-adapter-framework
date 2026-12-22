@@ -1,9 +1,9 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.exception;
+package com.arc_e_tect.mfa.framework.domain.exception;
 
 import java.util.List;
 
 /**
- * Thrown when one or more {@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator}
+ * Thrown when one or more {@link com.arc_e_tect.mfa.framework.domain.spi.RequestValidator}
  * implementations reject the inbound request.
  */
 public class ValidationException extends MfeAdapterException {

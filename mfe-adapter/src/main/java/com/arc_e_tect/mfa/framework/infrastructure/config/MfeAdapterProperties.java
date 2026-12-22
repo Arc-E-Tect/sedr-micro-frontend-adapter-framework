@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.framework.infrastructure.config;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
+import com.arc_e_tect.mfa.framework.domain.model.ApiKeyScope;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.http.HttpMethod;
 
@@ -245,7 +245,7 @@ public class MfeAdapterProperties {
     /**
      * The headers that cross the MFA besides those the header policy allows by default,
      * {@code mfe-adapter.headers.*}; see
-     * {@link com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy}.
+     * {@link com.arc_e_tect.mfa.framework.infrastructure.headers.HeaderPolicy}.
      * A header that must never cross, such as {@code Cookie} or {@code Set-Cookie}, can't be
      * allowed: the MFA doesn't start.
      */
@@ -272,7 +272,7 @@ public class MfeAdapterProperties {
     public static class Versioning {
         /**
          * Header from which the API version is read when
-         * {@link com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.HeaderVersionExtractionStrategy}
+         * {@link com.arc_e_tect.mfa.framework.infrastructure.inbound.web.strategy.HeaderVersionExtractionStrategy}
          * is configured.
          */
         private String versionHeader = "X-API-Version";
@@ -280,7 +280,7 @@ public class MfeAdapterProperties {
         /**
          * Names of the frontend channels, such as {@code web} and {@code mobile}, that can
          * follow the version in the path when
-         * {@link com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy.PathVersionExtractionStrategy}
+         * {@link com.arc_e_tect.mfa.framework.infrastructure.inbound.web.strategy.PathVersionExtractionStrategy}
          * is configured.
          * A segment that isn't listed here is a part of the resource's path.
          */
@@ -296,7 +296,7 @@ public class MfeAdapterProperties {
      * The operations of the MFE-facing API that the MFA forwards, {@code mfe-adapter.exposed-operations.*}.
      * Every other request gets {@code 404}, without a call to the microservice, unless
      * {@code pass-through} is on; see
-     * {@link com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ExposedOperations}.
+     * {@link com.arc_e_tect.mfa.framework.infrastructure.inbound.web.ExposedOperations}.
      */
     public static class ExposedOperations {
         /** Forwards every request, listed or not: a development aid, never for production. */
@@ -340,7 +340,7 @@ public class MfeAdapterProperties {
         /**
          * Static path mappings: keys are incoming path prefixes, values are
          * the replacement prefixes to use when forwarding.
-         * Used by {@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.PathMappingRoutingStrategy}.
+         * Used by {@link com.arc_e_tect.mfa.framework.domain.spi.PathMappingRoutingStrategy}.
          */
         private java.util.Map<String, String> pathMappings = new java.util.LinkedHashMap<>();
 

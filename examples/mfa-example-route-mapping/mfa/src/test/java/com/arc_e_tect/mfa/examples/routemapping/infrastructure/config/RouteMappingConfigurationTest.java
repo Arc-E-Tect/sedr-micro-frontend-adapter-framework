@@ -1,4 +1,4 @@
-package com.arc_e_tect.examples.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.examples.routemapping.infrastructure.config;
 
 import tools.jackson.databind.ObjectMapper;
 

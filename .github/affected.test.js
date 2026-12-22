@@ -77,13 +77,13 @@ test('the framework: its check and the reference app\'s gate, every example MFA 
         referenceAppGate: true,
         smoke: ['real'],
     });
-    assert.deepEqual(affected(['mfe-adapter/src/main/java/com/arc_e_tect/book/sedr/mfeadapter/domain/model/ProxiedRequest.java']), expected);
+    assert.deepEqual(affected(['mfe-adapter/src/main/java/com/arc_e_tect/mfa/framework/domain/model/ProxiedRequest.java']), expected);
     assert.deepEqual(affected(['mfe-adapter/build.gradle']), expected);
 });
 
 test('the framework\'s tests: the same jobs, in which Gradle\'s build cache runs only the suites whose inputs changed', () => {
     assert.deepEqual(
-        affected(['mfe-adapter/src/testArchitecture/java/com/arc_e_tect/book/sedr/mfeadapter/HexagonalArchitectureTest.java']),
+        affected(['mfe-adapter/src/testArchitecture/java/com/arc_e_tect/mfa/framework/HexagonalArchitectureTest.java']),
         only({ gradle: ['mfe-adapter', ...EXAMPLE_MFAS], referenceAppGate: true, smoke: ['real'] }));
 });
 
@@ -119,7 +119,7 @@ test('Blue Needle: its tests and build, and both smoke tests', () => {
 });
 
 test('an example\'s MFA: its check only', () => {
-    assert.deepEqual(affected(['examples/mfa-example-resilience/mfa/src/main/java/com/arc_e_tect/examples/mfeadapter/domain/spi/CachedReads.java']),
+    assert.deepEqual(affected(['examples/mfa-example-resilience/mfa/src/main/java/com/arc_e_tect/mfa/examples/resilience/domain/spi/CachedReads.java']),
         only({ gradle: ['examples/mfa-example-resilience/mfa'] }));
 });
 
@@ -129,7 +129,7 @@ test('an example\'s MFE: its tests and build only', () => {
 });
 
 test('the security example\'s gateway: its check only, because it doesn\'t include the framework', () => {
-    assert.deepEqual(affected(['examples/mfa-example-security/gateway/src/main/java/com/arc_e_tect/examples/gateway/ApiKeyFilter.java']),
+    assert.deepEqual(affected(['examples/mfa-example-security/gateway/src/main/java/com/arc_e_tect/mfa/examples/security/gateway/ApiKeyFilter.java']),
         only({ gradle: ['examples/mfa-example-security/gateway'] }));
 });
 

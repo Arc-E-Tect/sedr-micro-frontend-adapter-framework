@@ -1,8 +1,8 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
+import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.domain.model.ApiKeyScope;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter.GatewayTrustFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

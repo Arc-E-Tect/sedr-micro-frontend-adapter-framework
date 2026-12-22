@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.exception;
+package com.arc_e_tect.mfa.framework.domain.exception;
 
 /**
  * Thrown when a request cannot be authenticated, for example when the

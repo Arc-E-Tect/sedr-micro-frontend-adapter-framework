@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.logout;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.logout;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
+import com.arc_e_tect.mfa.framework.domain.port.inbound.LogoutUserUseCase;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;

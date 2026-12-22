@@ -1,10 +1,10 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
+package com.arc_e_tect.mfa.framework.infrastructure.outbound.http;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.BadUpstreamResponseException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamTimeoutException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.exception.AuthenticationException;
+import com.arc_e_tect.mfa.framework.domain.exception.BadUpstreamResponseException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamTimeoutException;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResponseClient;

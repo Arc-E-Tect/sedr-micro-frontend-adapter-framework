@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.model;
+package com.arc_e_tect.mfa.framework.domain.model;
 
 /**
  * Represents the scope granted by a validated API key.

@@ -1,4 +1,4 @@
-package com.arc_e_tect.examples.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.examples.payloadshaping.domain.spi;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;

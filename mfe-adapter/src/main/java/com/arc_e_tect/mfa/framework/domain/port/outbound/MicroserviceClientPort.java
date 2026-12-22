@@ -1,15 +1,15 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound;
+package com.arc_e_tect.mfa.framework.domain.port.outbound;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.model.RelayedToken;
 
 /**
  * Secondary port – outbound HTTP client for the associated microservice.
  *
  * <p>The adapter implementation uses a mTLS-enabled {@code WebClient} to
  * forward requests, and gives the token to a
- * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay}.
+ * {@link com.arc_e_tect.mfa.framework.domain.spi.TokenRelay}.
  */
 public interface MicroserviceClientPort {
 
@@ -24,7 +24,7 @@ public interface MicroserviceClientPort {
      * @param token   the token for the microservice: the inner token, or the user token
      *                itself; {@code null} when there is none
      * @return the raw response from the microservice, with its status, body and forwardable headers
-     * @throws com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException
+     * @throws com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException
      *         when the microservice cannot be reached
      */
     ProxiedResponse forward(ProxiedRequest request, RelayedToken token);

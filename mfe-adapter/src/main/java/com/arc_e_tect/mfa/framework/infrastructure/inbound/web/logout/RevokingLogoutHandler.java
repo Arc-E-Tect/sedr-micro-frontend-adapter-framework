@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.logout;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.logout;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.LogoutUserUseCase;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.UserSession;
+import com.arc_e_tect.mfa.framework.domain.port.inbound.LogoutUserUseCase;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.UserSession;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;

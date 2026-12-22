@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound;
+package com.arc_e_tect.mfa.framework.domain.port.outbound;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.AuthenticationException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.exception.AuthenticationException;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
 
 /**
  * Secondary port – a new user token from the OIDC Provider, with the refresh token of

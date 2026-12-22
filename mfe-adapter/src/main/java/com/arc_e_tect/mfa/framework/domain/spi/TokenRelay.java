@@ -1,13 +1,13 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.framework.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
+import com.arc_e_tect.mfa.framework.domain.model.RelayedToken;
 
 /**
  * SPI that decides how the user's token reaches the microservice.
  *
- * <p>The token is an {@link com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken},
+ * <p>The token is an {@link com.arc_e_tect.mfa.framework.domain.model.InnerToken},
  * or, with {@code mfe-adapter.security.token-relay.token=user}, the
- * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken} itself.
+ * {@link com.arc_e_tect.mfa.framework.domain.model.UserToken} itself.
  *
  * <p>The framework calls it for every forwarded request that has such a
  * token, after the inbound headers are copied, so what it sets wins.

@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.referencemfa;
+package com.arc_e_tect.mfa.referenceapp;
 
 import java.io.IOException;
 import java.nio.file.Files;

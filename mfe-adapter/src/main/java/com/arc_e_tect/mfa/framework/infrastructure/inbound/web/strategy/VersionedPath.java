@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.strategy;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.strategy;
 
 /**
  * Immutable value object that holds the result of version extraction from an

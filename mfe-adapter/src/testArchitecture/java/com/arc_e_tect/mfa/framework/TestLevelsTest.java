@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter;
+package com.arc_e_tect.mfa.framework;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;

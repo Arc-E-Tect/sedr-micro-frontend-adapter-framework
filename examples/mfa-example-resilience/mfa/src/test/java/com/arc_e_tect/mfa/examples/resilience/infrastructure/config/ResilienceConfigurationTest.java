@@ -1,4 +1,4 @@
-package com.arc_e_tect.examples.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.examples.resilience.infrastructure.config;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

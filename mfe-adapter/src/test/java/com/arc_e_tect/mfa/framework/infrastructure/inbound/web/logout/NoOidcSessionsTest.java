@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.logout;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.logout;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

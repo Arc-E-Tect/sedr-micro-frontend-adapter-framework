@@ -1,8 +1,8 @@
-package com.arc_e_tect.examples.mfeadapter.domain.spi;
+package com.arc_e_tect.mfa.examples.security.domain.spi;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.examples.mfeadapter.infrastructure.config.SecurityMfaProperties;
+import com.arc_e_tect.mfa.framework.domain.spi.RoutingStrategy;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.examples.security.infrastructure.config.SecurityMfaProperties;
 
 import java.util.regex.Pattern;
 

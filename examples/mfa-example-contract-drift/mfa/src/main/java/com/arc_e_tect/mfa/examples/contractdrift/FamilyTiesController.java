@@ -1,7 +1,7 @@
-package com.arc_e_tect.examples.mfeadapter;
+package com.arc_e_tect.mfa.examples.contractdrift;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterErrors;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxy;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.MfeAdapterErrors;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.MfeAdapterProxy;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;

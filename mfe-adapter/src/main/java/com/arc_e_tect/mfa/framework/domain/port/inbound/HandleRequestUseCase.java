@@ -1,8 +1,8 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound;
+package com.arc_e_tect.mfa.framework.domain.port.inbound;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
 
 /**
  * Primary port – handles a proxied HTTP request.

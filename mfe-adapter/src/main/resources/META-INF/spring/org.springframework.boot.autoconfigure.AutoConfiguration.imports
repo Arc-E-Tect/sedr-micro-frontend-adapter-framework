@@ -1,7 +1,7 @@
-com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterAutoConfiguration
-com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.LoginAutoConfiguration
-com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.SessionAutoConfiguration
-com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.TokenExchangeAutoConfiguration
-com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.TokenRelayAutoConfiguration
-com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.GatewayTrustAutoConfiguration
-com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.CircuitBreakerAutoConfiguration
+com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterAutoConfiguration
+com.arc_e_tect.mfa.framework.infrastructure.config.security.LoginAutoConfiguration
+com.arc_e_tect.mfa.framework.infrastructure.config.security.SessionAutoConfiguration
+com.arc_e_tect.mfa.framework.infrastructure.config.security.TokenExchangeAutoConfiguration
+com.arc_e_tect.mfa.framework.infrastructure.config.security.TokenRelayAutoConfiguration
+com.arc_e_tect.mfa.framework.infrastructure.config.security.GatewayTrustAutoConfiguration
+com.arc_e_tect.mfa.framework.infrastructure.config.CircuitBreakerAutoConfiguration

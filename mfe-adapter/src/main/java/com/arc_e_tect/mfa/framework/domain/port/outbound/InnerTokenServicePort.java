@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound;
+package com.arc_e_tect.mfa.framework.domain.port.outbound;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.InnerToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.model.InnerToken;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
 
 /**
  * Secondary port – interaction with the Authorization Service.

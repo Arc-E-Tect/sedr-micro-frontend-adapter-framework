@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ApiKeyScope;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.domain.model.ApiKeyScope;
+import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -85,6 +85,23 @@ class X509GatewayTrustVerifierTest {
             request.addHeader("X-API-Key-Scope", "READ");
 
             assertThat(verifier.verify(request)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("the headers and the value that the MFA configured → trusted; the defaults no longer count")
+        void configuredHeadersAndValue_areTheOnesThatCount() {
+            properties.getApiGateway().setValidatedHeader("X-Gateway-Checked");
+            properties.getApiGateway().setValidatedValue("yes");
+            properties.getApiGateway().setScopeHeader("X-Gateway-Scope");
+            MockHttpServletRequest configured = fromGateway("CN=api-gateway");
+            configured.addHeader("X-Gateway-Checked", "yes");
+            configured.addHeader("X-Gateway-Scope", "READ");
+            MockHttpServletRequest withDefaultValue = fromGateway("CN=api-gateway");
+            withDefaultValue.addHeader("X-Gateway-Checked", "true");
+            withDefaultValue.addHeader("X-Gateway-Scope", "READ");
+
+            assertThat(verifier.verify(configured)).contains(ApiKeyScope.READ);
+            assertThat(verifier.verify(withDefaultValue)).isEmpty();
         }
 
         @Test

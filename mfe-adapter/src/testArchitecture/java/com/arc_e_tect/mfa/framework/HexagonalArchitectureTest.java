@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter;
+package com.arc_e_tect.mfa.framework;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -18,7 +18,7 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
  */
 class HexagonalArchitectureTest {
 
-    private static final String BASE_PACKAGE = "com.arc_e_tect.book.sedr.mfeadapter";
+    private static final String BASE_PACKAGE = "com.arc_e_tect.mfa.framework";
     private static final String DOMAIN = BASE_PACKAGE + ".domain..";
     private static final String APPLICATION = BASE_PACKAGE + ".application..";
     private static final String INFRASTRUCTURE = BASE_PACKAGE + ".infrastructure..";

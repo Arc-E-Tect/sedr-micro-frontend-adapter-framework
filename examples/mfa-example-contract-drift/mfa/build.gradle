@@ -10,7 +10,7 @@ plugins {
     id 'com.arc-e-tect.api-only-suite' version '3.12.2'
 }
 
-group = 'com.arc_e_tect.examples.mfeadapter'
+group = 'com.arc-e-tect'
 
 java {
     toolchain {
@@ -27,7 +27,7 @@ dependencies {
     implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
 
     // The MFE Adapter framework, from mfe-adapter through the composite build (settings.gradle)
-    implementation 'com.arctect:mfe-adapter'
+    implementation 'com.arc-e-tect:mfe-adapter'
 
     // Testing
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -152,8 +152,8 @@ tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) 
 pitest {
     pitestVersion = '1.31.0'
     junit5PluginVersion = '1.2.3'
-    targetClasses = ['com.arc_e_tect.examples.mfeadapter.*']
-    excludedClasses = ['com.arc_e_tect.examples.mfeadapter.MfeAdapterApplication']
+    targetClasses = ['com.arc_e_tect.mfa.examples.contractdrift.*']
+    excludedClasses = ['com.arc_e_tect.mfa.examples.contractdrift.MfeAdapterApplication']
     testSourceSets = [sourceSets.test]
     mutationThreshold = 90
     threads = 4
@@ -222,7 +222,7 @@ tasks.named('fetchApiSpecMfaApi') { dependsOn publishApiContract }
 
 apiOnlyTranscriberJ {
     subscription('mfa-api') {
-        basePackage = 'com.arc_e_tect.examples.mfeadapter.contract'
+        basePackage = 'com.arc_e_tect.mfa.examples.contractdrift.contract'
         sourceSets = ['contractTest']
 
         // The contract tests: one interface per operation, which the contract suite implements

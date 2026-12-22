@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.model;
+package com.arc_e_tect.mfa.framework.domain.model;
 
 import java.util.ArrayList;
 import java.util.Collections;

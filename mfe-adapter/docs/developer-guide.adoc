@@ -40,7 +40,7 @@ includeBuild('../path/to/mfe-adapter')
 [source,groovy]
 ----
 dependencies {
-    implementation 'com.arctect:mfe-adapter'
+    implementation 'com.arc-e-tect:mfe-adapter'
 }
 ----
 
@@ -48,7 +48,7 @@ The dependency needs no version: the composite build substitutes the framework's
 The framework is released as a GitHub release, tagged `mfe-adapter-v<version>`, and not published to a registry yet.
 
 The MFA needs nothing more than a `@SpringBootApplication` class and its `application.yml`.
-Its application class must not sit in the framework's package (`com.arc_e_tect.book.sedr.mfeadapter`): the framework's beans come from its auto-configuration, not from component scanning.
+Its application class must not sit in the framework's package (`com.arc_e_tect.mfa.framework`): the framework's beans come from its auto-configuration, not from component scanning.
 The reference MFA in `reference-app` is the smallest example.
 
 === Run the Tests
@@ -87,7 +87,7 @@ mfe-adapter/
 │   └── gradle-wrapper.properties     # Wrapper distribution config
 ├── src/
 │   ├── main/
-│   │   ├── java/com/arc_e_tect/book/sedr/mfeadapter/
+│   │   ├── java/com/arc_e_tect/mfa/framework/
 │   │   │   ├── domain/
 │   │   │   │   ├── exception/        # MfeAdapterException hierarchy
 │   │   │   │   ├── model/            # Pure domain records/classes
@@ -112,20 +112,20 @@ mfe-adapter/
 │   │       └── spring/
 │   │           └── org.springframework.boot.autoconfigure.AutoConfiguration.imports
 │   └── test/
-│       └── java/com/arc_e_tect/book/sedr/mfeadapter/
+│       └── java/com/arc_e_tect/mfa/framework/
 │           ├── application/service/  # Unit tests for services
 │           └── infrastructure/       # Auto-configuration, filter & adapter tests
 ├── reference-app/                    # The reference MFA: the framework, nothing added
 │   ├── build.gradle                  # Spring Boot application
 │   └── src/
 │       ├── main/
-│       │   ├── java/com/arc_e_tect/book/sedr/referencemfa/
+│       │   ├── java/com/arc_e_tect/mfa/referenceapp/
 │       │   │   └── ReferenceMfaApplication.java
 │       │   └── resources/
 │       │       ├── application.yml       # Default (production) config
 │       │       └── application-local.yml # Local dev overrides
 │       └── test/
-│           ├── java/com/arc_e_tect/book/sedr/referencemfa/  # Context & security tests
+│           ├── java/com/arc_e_tect/mfa/referenceapp/  # Context & security tests
 │           └── resources/
 │               └── application-test.yml  # Test profile config
 └── docs/
@@ -386,10 +386,10 @@ mfe-adapter:
       enabled: true
   api-gateway:
     trusted-subjects: [api-gateway]          # common names of the AG's client certificates
-    validated-header: X-API-Key-Validated    # header set by the AG
-    validated-value:  "true"                 # expected value
-    scope-header:     X-API-Key-Scope        # scope header set by the AG
 ----
+
+The AG's headers default to `X-API-Key-Validated: true` and `X-API-Key-Scope`.
+Set `validated-header`, `validated-value` and `scope-header` under `mfe-adapter.api-gateway` only when your AG uses others.
 
 Anyone can send a header, so a header alone proves nothing about the sender.
 The default verifier, `X509GatewayTrustVerifier`, therefore believes the AG's headers only on a connection that the AG itself opened, proven by mutual TLS.
@@ -478,13 +478,13 @@ For any other proof, declare a bean that implements `GatewayTrustVerifier` too; 
 
 When gateway trust is on, the `GatewayTrustVerifier` returns the granted scope, and the MFA can forward it to the microservice.
 Scope forwarding is enabled by default (`mfe-adapter.api-gateway.forward-scope=true`).
+To switch it off:
 
 [source,yaml]
 ----
 mfe-adapter:
   api-gateway:
-    scope-header: X-API-Key-Scope   # header forwarded to the MS
-    forward-scope: true              # set to false to suppress forwarding
+    forward-scope: false   # suppresses forwarding of the scope header (X-API-Key-Scope by default)
 ----
 
 The scope value (`READ`, `WRITE`, or `AUDIT`) is also available to SPI implementations via `ProxiedRequest.getApiKeyScope()`.
@@ -1347,10 +1347,10 @@ Each capability's auto-configuration can be excluded on its own, for an MFA that
 spring:
   autoconfigure:
     exclude:
-      - com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security.LoginAutoConfiguration
+      - com.arc_e_tect.mfa.framework.infrastructure.config.security.LoginAutoConfiguration
 ----
 
-The auto-configurations are `LoginAutoConfiguration`, `SessionAutoConfiguration`, `TokenExchangeAutoConfiguration`, `TokenRelayAutoConfiguration` and `GatewayTrustAutoConfiguration`, in `com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security`.
+The auto-configurations are `LoginAutoConfiguration`, `SessionAutoConfiguration`, `TokenExchangeAutoConfiguration`, `TokenRelayAutoConfiguration` and `GatewayTrustAutoConfiguration`, in `com.arc_e_tect.mfa.framework.infrastructure.config.security`.
 
 == Replacing Other Defaults
 
@@ -1398,7 +1398,7 @@ plantuml::design/diagrams/sequence-request-proxy.puml[format=svg,opts=inline]
 
 === SPI Interfaces
 
-Three extension point interfaces are provided in the `com.arc_e_tect.book.sedr.mfeadapter.domain.spi` package.
+Three extension point interfaces are provided in the `com.arc_e_tect.mfa.framework.domain.spi` package.
 
 ==== `RequestValidator`
 

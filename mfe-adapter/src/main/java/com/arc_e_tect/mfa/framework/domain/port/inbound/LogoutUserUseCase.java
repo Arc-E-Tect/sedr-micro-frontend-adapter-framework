@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound;
+package com.arc_e_tect.mfa.framework.domain.port.inbound;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
 
 /**
  * Primary port – the user's logout.

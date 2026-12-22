@@ -1,6 +1,6 @@
-package com.arc_e_tect.examples.mfeadapter.contracttest;
+package com.arc_e_tect.mfa.examples.contractdrift.contracttest;
 
-import com.arc_e_tect.examples.mfeadapter.contract.ContractManifest;
+import com.arc_e_tect.mfa.examples.contractdrift.contract.ContractManifest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;

@@ -11,13 +11,8 @@ server:
     enabled: false
 
 mfe-adapter:
-  api-gateway:
-    validated-header: X-API-Key-Validated
-    validated-value: "true"
-
   microservice:
     base-url: http://localhost:8082
-    context-path: /api
 
   security:
     mtls:

@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web;
+package com.arc_e_tect.mfa.framework.infrastructure.inbound.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
@@ -15,9 +15,9 @@ import java.io.IOException;
  * operations of {@link ExposedOperations}, which answers {@code 404} for any other, and
  * leaves the forwarding to the {@link MfeAdapterProxy}.
  * MFA-specific behaviour is injected through the SPI interfaces
- * ({@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestTransformer},
- * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer},
- * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RequestValidator}).
+ * ({@link com.arc_e_tect.mfa.framework.domain.spi.RequestTransformer},
+ * {@link com.arc_e_tect.mfa.framework.domain.spi.ResponseTransformer},
+ * {@link com.arc_e_tect.mfa.framework.domain.spi.RequestValidator}).
  *
  * <p>An MFA whose own controllers map its operations switches it off with
  * {@code mfe-adapter.catch-all-proxy.enabled=false}.

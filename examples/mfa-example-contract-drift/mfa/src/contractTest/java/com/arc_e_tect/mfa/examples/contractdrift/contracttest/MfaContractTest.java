@@ -1,6 +1,6 @@
-package com.arc_e_tect.examples.mfeadapter.contracttest;
+package com.arc_e_tect.mfa.examples.contractdrift.contracttest;
 
-import com.arc_e_tect.examples.mfeadapter.contract.ContractCase;
+import com.arc_e_tect.mfa.examples.contractdrift.contract.ContractCase;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;

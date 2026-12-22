@@ -1,15 +1,15 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.outbound.http;
+package com.arc_e_tect.mfa.framework.infrastructure.outbound.http;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.exception.UpstreamUnavailableException;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.MicroserviceClientPort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.PassThroughRoutingStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.RoutingStrategy;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers.HeaderPolicy;
+import com.arc_e_tect.mfa.framework.domain.exception.UpstreamUnavailableException;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.model.RelayedToken;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.MicroserviceClientPort;
+import com.arc_e_tect.mfa.framework.domain.spi.PassThroughRoutingStrategy;
+import com.arc_e_tect.mfa.framework.domain.spi.RoutingStrategy;
+import com.arc_e_tect.mfa.framework.domain.spi.TokenRelay;
+import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.infrastructure.headers.HeaderPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;

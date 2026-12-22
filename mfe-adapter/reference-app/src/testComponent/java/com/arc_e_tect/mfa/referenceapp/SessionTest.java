@@ -1,9 +1,9 @@
-package com.arc_e_tect.book.sedr.referencemfa;
+package com.arc_e_tect.mfa.referenceapp;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedRequest;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.ProxiedResponse;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.model.UserToken;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.inbound.HandleRequestUseCase;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedRequest;
+import com.arc_e_tect.mfa.framework.domain.model.ProxiedResponse;
+import com.arc_e_tect.mfa.framework.domain.model.UserToken;
+import com.arc_e_tect.mfa.framework.domain.port.inbound.HandleRequestUseCase;
 import com.github.tomakehurst.wiremock.http.Fault;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterAll;
@@ -52,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Spring Session and its default store: the identity provider is a stub
  * ({@link StubIdentityProvider}), and only the request pipeline is mocked.
  */
-@SpringBootTest(properties = "logging.level.com.arc_e_tect.book.sedr.mfeadapter=TRACE")
+@SpringBootTest(properties = "logging.level.com.arc_e_tect.mfa.framework=TRACE")
 @ActiveProfiles("test")
 @ExtendWith(OutputCaptureExtension.class)
 @DisplayName("The user's session")

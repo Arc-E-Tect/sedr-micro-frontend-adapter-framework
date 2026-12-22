@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.exception;
+package com.arc_e_tect.mfa.framework.domain.exception;
 
 /**
  * Base runtime exception for all MFA-specific failures.

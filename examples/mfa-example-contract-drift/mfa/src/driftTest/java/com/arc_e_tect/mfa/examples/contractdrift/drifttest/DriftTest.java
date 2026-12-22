@@ -1,4 +1,4 @@
-package com.arc_e_tect.examples.mfeadapter.drifttest;
+package com.arc_e_tect.mfa.examples.contractdrift.drifttest;
 
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
@@ -42,7 +42,7 @@ class DriftTest {
     private static final Set<String> NOT_COPIED = Set.of("build", ".gradle", "mfe", "node_modules");
 
     private static final String CONTROLLER =
-            "mfa/src/main/java/com/arc_e_tect/examples/mfeadapter/FamilyTiesController.java";
+            "mfa/src/main/java/com/arc_e_tect/mfa/examples/contractdrift/FamilyTiesController.java";
     private static final String CONTRACT = "openapi/mfa-api.yaml";
 
     @TempDir
@@ -112,14 +112,14 @@ class DriftTest {
     @DisplayName("an operation whose contract tests no class runs: the contract suite's guard")
     void untestedOperation() throws IOException {
         Path test = copy.resolve(
-                "mfa/src/contractTest/java/com/arc_e_tect/examples/mfeadapter/contracttest/AddRelationshipContractTest.java");
+                "mfa/src/contractTest/java/com/arc_e_tect/mfa/examples/contractdrift/contracttest/AddRelationshipContractTest.java");
         originals.put(test, Files.readAllBytes(test));
         Files.delete(test);
 
         assertThat(failingBuild().getOutput())
                 .contains("Every operation of the contract > has a class here that runs its generated contract tests FAILED");
         assertThat(copy.resolve("mfa/build/test-results/contractTest/"
-                + "TEST-com.arc_e_tect.examples.mfeadapter.contracttest.EveryOperationIsTestedTest.xml"))
+                + "TEST-com.arc_e_tect.mfa.examples.contractdrift.contracttest.EveryOperationIsTestedTest.xml"))
                 .content().contains("AddRelationship");
     }
 

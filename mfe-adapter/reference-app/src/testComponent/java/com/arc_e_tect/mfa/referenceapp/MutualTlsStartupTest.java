@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.referencemfa;
+package com.arc_e_tect.mfa.referenceapp;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

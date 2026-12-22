@@ -217,7 +217,7 @@ Replace the JDBC store by the one for Redis in the MFA's build:
 [source,groovy]
 ----
 dependencies {
-    implementation('com.arctect:mfe-adapter') {
+    implementation('com.arc-e-tect:mfe-adapter') {
         exclude group: 'org.springframework.boot', module: 'spring-boot-starter-session-jdbc'
     }
     implementation 'org.springframework.boot:spring-boot-starter-session-data-redis'

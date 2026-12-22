@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter;
+package com.arc_e_tect.mfa.framework;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -12,7 +12,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
  */
 class JacksonArchitectureTest {
 
-    private static final String BASE_PACKAGE = "com.arc_e_tect.book.sedr.mfeadapter";
+    private static final String BASE_PACKAGE = "com.arc_e_tect.mfa.framework";
 
     // Main and test classes: the tests must not need Jackson 2 either.
     private final JavaClasses classes = new ClassFileImporter().importPackages(BASE_PACKAGE);

@@ -1,10 +1,10 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.security;
+package com.arc_e_tect.mfa.framework.infrastructure.config.security;
 
-import com.arc_e_tect.book.sedr.mfeadapter.domain.port.outbound.UserTokenRefreshPort;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.BearerTokenRelay;
-import com.arc_e_tect.book.sedr.mfeadapter.domain.spi.TokenRelay;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ValidUserToken;
+import com.arc_e_tect.mfa.framework.domain.port.outbound.UserTokenRefreshPort;
+import com.arc_e_tect.mfa.framework.domain.spi.BearerTokenRelay;
+import com.arc_e_tect.mfa.framework.domain.spi.TokenRelay;
+import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.ValidUserToken;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;

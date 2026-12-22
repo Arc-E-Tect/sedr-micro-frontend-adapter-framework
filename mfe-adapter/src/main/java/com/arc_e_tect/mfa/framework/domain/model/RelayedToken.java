@@ -1,4 +1,4 @@
-package com.arc_e_tect.book.sedr.mfeadapter.domain.model;
+package com.arc_e_tect.mfa.framework.domain.model;
 
 /**
  * The token that the microservice gets with a request: the {@link InnerToken}, or the

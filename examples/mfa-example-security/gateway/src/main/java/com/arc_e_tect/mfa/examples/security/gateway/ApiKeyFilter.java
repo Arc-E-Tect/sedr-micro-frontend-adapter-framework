@@ -1,4 +1,4 @@
-package com.arc_e_tect.examples.gateway;
+package com.arc_e_tect.mfa.examples.security.gateway;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

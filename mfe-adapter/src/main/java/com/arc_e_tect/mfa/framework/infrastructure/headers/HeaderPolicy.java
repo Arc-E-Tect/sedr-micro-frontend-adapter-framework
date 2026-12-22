@@ -1,6 +1,6 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.headers;
+package com.arc_e_tect.mfa.framework.infrastructure.headers;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.ArrayList;

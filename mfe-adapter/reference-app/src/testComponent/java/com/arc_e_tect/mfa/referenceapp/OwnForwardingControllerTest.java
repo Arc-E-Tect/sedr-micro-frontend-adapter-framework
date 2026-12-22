@@ -1,7 +1,7 @@
-package com.arc_e_tect.book.sedr.referencemfa;
+package com.arc_e_tect.mfa.referenceapp;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterErrors;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.MfeAdapterProxy;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.MfeAdapterErrors;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.MfeAdapterProxy;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.AfterAll;

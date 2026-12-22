@@ -1,11 +1,11 @@
-package com.arc_e_tect.book.sedr.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.framework.infrastructure.config;
 
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.ProblemDetailWriter;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayScopes;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.GatewayTrustFilter;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.filter.SessionLifetimeFilter;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.login.OidcLogin;
-import com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.logout.OidcLogout;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.ProblemDetailWriter;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter.GatewayScopes;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter.GatewayTrustFilter;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter.SessionLifetimeFilter;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.login.OidcLogin;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.logout.OidcLogout;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -35,7 +35,7 @@ import java.util.List;
  * Spring Security configuration for the MFA.
  *
  * <p>With sessions on, Spring Security reads the user from the session that the login
- * started ({@link com.arc_e_tect.book.sedr.mfeadapter.infrastructure.inbound.web.UserSession}).
+ * started ({@link com.arc_e_tect.mfa.framework.infrastructure.inbound.web.UserSession}).
  * Nothing else in the chain starts one; with sessions off it is stateless.
  *
  * <p>Authorization rules:

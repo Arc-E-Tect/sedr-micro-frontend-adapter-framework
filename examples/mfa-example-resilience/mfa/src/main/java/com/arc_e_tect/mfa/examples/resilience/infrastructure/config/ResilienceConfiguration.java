@@ -1,6 +1,6 @@
-package com.arc_e_tect.examples.mfeadapter.infrastructure.config;
+package com.arc_e_tect.mfa.examples.resilience.infrastructure.config;
 
-import com.arc_e_tect.examples.mfeadapter.domain.spi.CachedReads;
+import com.arc_e_tect.mfa.examples.resilience.domain.spi.CachedReads;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -12,8 +12,8 @@ import java.time.Clock;
  *
  * <p>Active only when the {@code resilience} Spring profile is set.
  * The framework picks the bean up twice: as a
- * {@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.ResponseTransformer}, which keeps the
- * good answers, and as the {@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.FallbackStrategy}
+ * {@link com.arc_e_tect.mfa.framework.domain.spi.ResponseTransformer}, which keeps the
+ * good answers, and as the {@link com.arc_e_tect.mfa.framework.domain.spi.FallbackStrategy}
  * of the circuit breaker, which answers from them.
  */
 @Configuration

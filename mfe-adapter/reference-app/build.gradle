@@ -7,7 +7,7 @@ plugins {
     id 'info.solidsoft.pitest'
 }
 
-group = 'com.arctect'
+group = 'com.arc-e-tect'
 
 java {
     toolchain {
@@ -40,9 +40,9 @@ tasks.named('check') { dependsOn(tasks.named('testComponent')) }
 pitest {
     pitestVersion = '1.31.0'
     junit5PluginVersion = '1.2.3'
-    targetClasses = ['com.arc_e_tect.book.sedr.mfeadapter.*']
+    targetClasses = ['com.arc_e_tect.mfa.framework.*']
     // The tests are the reference MFA's, in a package of their own
-    targetTests = ['com.arc_e_tect.book.sedr.referencemfa.*']
+    targetTests = ['com.arc_e_tect.mfa.referenceapp.*']
     additionalMutableCodePaths = project(':').sourceSets.main.output.classesDirs.files
     testSourceSets = [sourceSets.testComponent]
     mutationThreshold = 90
