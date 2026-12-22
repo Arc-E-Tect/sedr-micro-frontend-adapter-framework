@@ -430,7 +430,8 @@ plantuml::design/diagrams/sequence-authentication.puml[format=svg,opts=inline]
 
 === Simple Request Forwarding
 
-When the consuming team registers no SPI beans, the MFE Adapter applies the minimal pipeline: gateway trust → session resolution → inner token → MS forwarding.
+When the consuming team registers no SPI beans, the MFE Adapter applies the minimal pipeline: the steps of the security capabilities it switches on, gateway trust → session resolution → inner token, then MS forwarding.
+Every capability is off by default, so without any the MFA forwards the request as it is.
 This is the default behaviour and requires no custom code.
 
 [[fig-seq-simple]]

@@ -10,67 +10,81 @@ participant "Angular MFE" as MFE
 participant "API Gateway\n(AG)" as AG
 participant "GatewayTrustFilter" as Filter
 participant "Spring Security\nand Spring Session" as Session
-participant "MfaProxyController" as Ctrl
-participant "MfaRequestApplicationService" as Svc
-participant "SecServiceAdapter\n(SecService)" as SecSvc
+participant "MfeAdapterProxyController" as Ctrl
+participant "MfeAdapterRequestApplicationService" as Svc
+participant "AuthorizationServiceAdapter\n(Authorization Service)" as AuthzSvc
 participant "MicroserviceRestClientAdapter\n(MS)" as MS
 participant "Identity Provider\n(IdP)" as IdP
+
+note over Filter, MS
+    Each security step runs only when its capability is switched on
+    under mfe-adapter.security; every capability is off by default.
+    With all of them off, the MFA forwards the request as it is.
+end note
 
 User -> MFE : user action
 MFE -> AG : HTTP request\nCookie: __Host-MFESESSION=<id>
 AG -> AG : validate API key
 AG -> Filter : HTTP request\n[mTLS, X-API-Key-Validated: true,\nX-API-Key-Scope: <scope>]\nCookie: __Host-MFESESSION=<id>
 
-Filter -> Filter : check the AG's client certificate,\nthe validated header and the scope
-alt not trusted
-    Filter --> MFE : HTTP 401 Unauthorized
-else trusted
-    Filter -> Session : pass through
-    Session -> Session : look up the session\nthat the cookie names
-    alt no session, or it has ended
-        Session --> MFE : HTTP 401 Unauthorized\n(redirect to login)
-    else session valid
-        Session -> Ctrl : pass through
-        opt the user token has expired, or will within a minute
-            Ctrl -> IdP : POST {token_endpoint}\n[grant_type=refresh_token]
-            IdP --> Ctrl : new user token, kept in the session\n(refused and expired: end the session, 401)
-        end
-        Ctrl -> Svc : handle(ProxiedRequest, userToken)
-
-        opt no inner token in the session, or it expires within a minute
-            Svc -> SecSvc : swapForInnerToken(userToken)\n[token exchange, RFC 8693]
-            SecSvc -> SecSvc : check the inner token:\nsignature, type, expiry
-        end
-        alt SecService cannot be reached
-            Svc --> MFE : HTTP 503 Service Unavailable
-        else SecService does not respond in time
-            Svc --> MFE : HTTP 504 Gateway Timeout
-        else SecService answers with an error or an unusable token
-            SecSvc --> Svc : error
-            Svc --> MFE : HTTP 502 Bad Gateway
-        else inner token received, or still in the session
-            SecSvc --> Svc : innerToken, kept in the session
-
-            note over Svc
-                No RequestValidator,
-                RequestTransformer, or
-                ResponseTransformer beans
-                are registered — the
-                pipeline skips SPI steps.
-            end note
-
-            Svc -> MS : forward original request\n[Authorization: Bearer <innerToken>]
-            alt MS cannot be reached
-                Svc --> MFE : HTTP 503 Service Unavailable
-            else MS does not respond in time
-                Svc --> MFE : HTTP 504 Gateway Timeout
-            else MS answers, whatever the status
-                MS --> Svc : HTTP response (status, headers, body),\n4xx and 5xx included
-                Svc --> Ctrl : ProxiedResponse (unchanged)
-                Ctrl --> MFE : HTTP response (unchanged)
-                MFE --> User : updated UI
-            end
-        end
+opt gateway trust on (gateway-trust.enabled)
+    Filter -> Filter : check the AG's client certificate,\nthe validated header and the scope
+    break not trusted
+        Filter --> AG : HTTP 403 Forbidden\n(problem details)
+        AG --> MFE : 403
     end
+end
+Filter -> Session : pass through
+
+opt sessions on (session.enabled)
+    Session -> Session : look up the session\nthat the cookie names
+    break no session, or it has ended
+        Session --> AG : HTTP 401 Unauthorized\n(problem details)
+        AG --> MFE : 401 → the MFE sends the user to log in
+    end
+end
+Session -> Ctrl : pass through
+
+opt token exchange on, or the user token relayed
+    opt the user token has expired, or will within a minute
+        Ctrl -> IdP : POST {token_endpoint}\n[grant_type=refresh_token]
+        IdP --> Ctrl : new user token, kept in the session\n(refused and expired: end the session, 401)
+    end
+end
+Ctrl -> Svc : handle(ProxiedRequest, userToken)\n(no user token with sessions off)
+
+opt token exchange on (token-exchange.enabled)
+    opt no inner token in the session, or it expires within a minute
+        Svc -> AuthzSvc : swapForInnerToken(userToken)\n[token exchange, RFC 8693]
+        AuthzSvc -> AuthzSvc : check the inner token:\nsignature, type, expiry
+        break the Authorization Service can't be reached,\ndoesn't respond in time, or answers with an error\nor an unusable token
+            AuthzSvc --> Svc : error
+            Svc --> Ctrl : error
+            Ctrl --> AG : HTTP 503, 504 or 502\n(problem details)
+            AG --> MFE : 503, 504 or 502
+        end
+        AuthzSvc --> Svc : innerToken, kept in the session
+    end
+end
+
+note over Svc
+    No RequestValidator,
+    RequestTransformer, or
+    ResponseTransformer beans
+    are registered — the
+    pipeline skips SPI steps.
+end note
+
+Svc -> MS : forward the request\n[with token relay on: Authorization: Bearer <token>]
+alt MS cannot be reached, or does not respond in time
+    Svc --> Ctrl : error
+    Ctrl --> AG : HTTP 503 or 504\n(problem details)
+    AG --> MFE : 503 or 504
+else MS answers, whatever the status
+    MS --> Svc : HTTP response (status, headers, body),\n4xx and 5xx included
+    Svc --> Ctrl : ProxiedResponse (unchanged)
+    Ctrl --> AG : HTTP response (unchanged)
+    AG --> MFE : HTTP response
+    MFE --> User : updated UI
 end
 @enduml
