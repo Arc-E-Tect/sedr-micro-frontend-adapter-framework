@@ -19,9 +19,12 @@
 #   8. the MFA gets the inner token at the Authorization Service once for the whole session,
 #   9. the microservice refuses a request without an inner token, and allows a user only
 #      what the roles in the inner token allow,
-#  10. a logout, which needs the CSRF token too and revokes the token at the identity
-#      provider, ends the session,
-#  11. the microservice and the Authorization Service answer only over mutual TLS: no client
+#  10. a logout with the logout form, which needs the CSRF token too, ends the session at the MFA
+#      and, through the browser, at the identity provider (OpenID Connect RP-Initiated Logout 1.0):
+#      the browser ends on the MFE's page after the logout, and the next login asks for the password,
+#  11. a logout at the identity provider itself ends the session at the MFA, through the identity
+#      provider's call to the MFA over mutual TLS (OpenID Connect Back-Channel Logout 1.0),
+#  12. the microservice and the Authorization Service answer only over mutual TLS: no client
 #      without a certificate from the example's CA gets a connection,
 # and stops the example again, with its volumes and network.
 #
@@ -94,6 +97,32 @@ sign_in() {
 # The CSRF token is in a cookie that JavaScript can read; the MFE repeats it in a header
 csrf_token_in() {
   awk '$6 == "__Host-XSRF-TOKEN" { print $7 }' "$1"
+}
+
+# The masked CSRF token for a form, which GET /auth/csrf gives, new for every request
+form_token_in() {
+  curl -s -c "$1" -b "$1" "$MFE/auth/csrf" | sed -n 's/.*"token": *"\([^"]*\)".*/\1/p' || true
+}
+
+# The hidden fields of the first form on a page, as curl's --data-urlencode arguments
+hidden_fields_of() {
+  grep -o '<input[^>]*type="hidden"[^>]*>' <<<"$1" | while read -r input; do
+    printf -- '--data-urlencode\n%s=%s\n' "$(sed -n 's/.*name="\([^"]*\)".*/\1/p' <<<"$input")" \
+      "$(sed -n 's/.*value="\([^"]*\)".*/\1/p' <<<"$input")"
+  done
+}
+
+# Logs this browser out at the identity provider itself, as its own logout page does: confirms the logout
+# with the page's form. Prints the status it ends on.
+log_out_at_identity_provider() {
+  local jar=$1 page form field fields
+  page=$(curl -s -c "$jar" -b "$jar" "$IDP/realms/mfa/protocol/openid-connect/logout" || true)
+  form=$(grep -o 'action="[^"]*"' <<<"$page" | head -1 | cut -d'"' -f2 | sed 's/&amp;/\&/g' || true)
+  fields=()
+  while IFS= read -r field; do fields+=("$field"); done < <(hidden_fields_of "$page")
+  # The form's address is relative to the identity provider
+  curl -sL -c "$jar" -b "$jar" -o /dev/null -w '%{http_code}' "${fields[@]}" \
+    --data-urlencode "confirmLogout=Logout" "$IDP$form" || true
 }
 
 # Without the secrets Compose must stop and say which one is missing
@@ -185,9 +214,26 @@ check "that user can't even look up a person" "403 The user's roles don't allow 
 
 check "a logout without the CSRF token is refused" "403 A valid CSRF token is required" "$(answer_of \
   -X POST -b "$cookies" "$MFE/auth/logout")"
-check "a logout with the CSRF token is accepted" 204 "$(answer_of \
-  -X POST -b "$cookies" -H "X-XSRF-TOKEN: $csrf_token" "$MFE/auth/logout")"
+logout=$(curl -s -c "$cookies" -b "$cookies" -o /dev/null -w '%{http_code} %{redirect_url}' \
+  --data-urlencode "_csrf=$(form_token_in "$cookies")" "$MFE/auth/logout" || true)
+# The MFA answers 302; the gateway passes it on as 303, which a browser follows the same way
+logout_redirect=${logout%%\?*}
+check "the logout form sends the browser on to the identity provider's logout" \
+  "redirect $IDP/realms/mfa/protocol/openid-connect/logout" "${logout_redirect/#30[23] /redirect }"
+check "the identity provider sends the browser back to the MFE's page after the logout" "200 $MFE/logged-out" \
+  "$(curl -sL -c "$cookies" -b "$cookies" -o /dev/null -w '%{http_code} %{url_effective}' "${logout#* }" || true)"
 check "after the logout there is no session, even with the old cookie" 401 "$(status_of -b "$cookies" "$MFE/auth/session")"
+# curl keeps an expired cookie out of its file
+check "the browser no longer has a session at the identity provider" 0 \
+  "$(awk '$6 == "KEYCLOAK_IDENTITY" && $7 != ""' "$cookies" | wc -l | tr -d ' ')"
+check "the next login asks for the password again" yes "$(curl -sL -c "$cookies" -b "$cookies" \
+  "$MFE/auth/login?redirect_uri=/persons" | grep -q 'name="password"' && echo yes || echo no)"
+
+check "a user who logs out at the identity provider has a session at the MFA until then" 200 \
+  "$(status_of -b "$reader_cookies" "$MFE/auth/session")"
+check "that user can log out at the identity provider" 200 "$(log_out_at_identity_provider "$reader_cookies")"
+check "the identity provider's call ended that user's session at the MFA" 401 \
+  "$(status_of -b "$reader_cookies" "$MFE/auth/session")"
 
 if (( failures > 0 )); then
   echo "$failures check(s) failed"

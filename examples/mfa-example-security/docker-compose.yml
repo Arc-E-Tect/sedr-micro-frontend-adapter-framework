@@ -18,6 +18,8 @@
 #   5. Mutual TLS from the MFA to the microservice and the Authorization Service, and from the
 #      microservice to the Authorization Service for the keys of the inner token; the certificates
 #      come from the certs service, the MFA's and the microservice's as Spring Boot SSL bundles
+#   6. Logout at Keycloak too (OpenID Connect RP-Initiated Logout 1.0), and Keycloak's logout of users at the
+#      MFA (Back-Channel Logout 1.0), straight to the MFA over mutual TLS with Keycloak's client certificate
 #
 # Start:  set SECURITY_MFA_CLIENT_SECRET, SECURITY_MFA_AUTHZ_CLIENT_SECRET and
 #         SECURITY_MFA_USER_PASSWORD in the environment, then
@@ -73,7 +75,19 @@ services:
   # ── Identity provider (Keycloak) with the realm in keycloak/mfa-realm.json ───
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
-    command: ["start-dev", "--import-realm"]
+    # Keycloak trusts the example's CA, and presents its client certificate on its back-channel logouts to the
+    # MFA, which accepts only clients with a certificate from that CA. Keycloak takes the key store's password
+    # only on its command line; it is new with every set of certificates.
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >-
+        password=$$(cat /certs/store-password) &&
+        exec /opt/keycloak/bin/kc.sh start-dev --import-realm
+        --truststore-paths=/certs/ca.crt
+        --spi-connections-http-client--default--client-keystore=/certs/keystore.p12
+        --spi-connections-http-client--default--client-keystore-password="$$password"
+        --spi-connections-http-client--default--client-key-password="$$password"
     environment:
       KC_HTTP_PORT: "8082"
       # The browser and the MFA use the same address, because it is the issuer of the ID tokens;
@@ -85,6 +99,10 @@ services:
       SECURITY_MFA_USER_PASSWORD: ${SECURITY_MFA_USER_PASSWORD:?set SECURITY_MFA_USER_PASSWORD to a password for the demo users}
     volumes:
       - ./keycloak/mfa-realm.json:/opt/keycloak/data/import/mfa-realm.json:ro
+      - keycloak-certs:/certs:ro
+    depends_on:
+      certs:
+        condition: service_completed_successfully
     ports:
       - "8082:8082"
     healthcheck:
@@ -152,6 +170,7 @@ services:
       - mfa-certs:/certs/mfa
       - ms-certs:/certs/ms
       - authz-certs:/certs/authz
+      - keycloak-certs:/certs/keycloak
 
   # ── Micro-Frontend Adapter (security-mfa proxy) ──────────────────────────────
   mfa:
@@ -243,4 +262,5 @@ volumes:
   mfa-certs:
   ms-certs:
   authz-certs:
+  keycloak-certs:
   authz-mappings:

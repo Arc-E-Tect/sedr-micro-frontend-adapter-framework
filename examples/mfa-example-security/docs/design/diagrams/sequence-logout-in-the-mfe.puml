@@ -1,0 +1,79 @@
+@startuml sequence-logout-in-the-mfe
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam backgroundColor white
+
+title The User Logs Out in the MFE — Security Example (RP-Initiated Logout)
+
+actor "User" as User
+participant "Browser\n(MFE, Angular)" as Browser
+participant "MFE's nginx\n(localhost:4200)" as Nginx
+participant "API Gateway\n(gateway:8080)" as AG
+participant "MFA\n(mfa:8443)" as MFA
+database "Session store\n(Spring Session, H2)" as Store
+participant "Keycloak\n(localhost:8082, realm mfa)" as KC
+
+User -> Browser : clicks "Afmelden"
+
+== The masked CSRF token for the form ==
+
+Browser -> Nginx : GET /auth/csrf\n(cache: no-store)
+Nginx -> AG : GET /auth/csrf
+AG -> MFA : GET /auth/csrf\n[mutual TLS, the gateway's client certificate;\nroute /auth/**: no API key, gateway headers dropped]
+MFA --> Browser : 200 {headerName, parameterName: "_csrf", token: masked}\nCache-Control: no-store
+
+== The logout form ==
+
+Browser -> Nginx : POST /auth/logout\nContent-Type: application/x-www-form-urlencoded\n_csrf={masked token}\nCookie: ~__Host-mfa-session, ~__Host-XSRF-TOKEN\n[a navigation of the browser, not fetch]
+Nginx -> AG : POST /auth/logout
+AG -> MFA : POST /auth/logout [mutual TLS]
+MFA -> MFA : check the masked CSRF token\nagainst the cookie ~__Host-XSRF-TOKEN
+
+alt no valid CSRF token (missing, or the cookie's own value)
+  MFA --> Browser : 403 problem details\n"A valid CSRF token is required"
+  note right of MFA #FFDDDD : the session stays;\nthe user is still logged in
+else without a session
+  MFA --> Browser : 302 Location: http://localhost:4200/logged-out
+  note right of AG : the gateway passes the 302 on as 303 (#159);\nthe browser follows both alike
+else with a session
+  MFA -> KC : POST {revocation_endpoint} (RFC 7009)\nrefresh token, then access token\n[through keycloak-forward]
+  alt Keycloak doesn't revoke them, or doesn't answer in time
+    KC --> MFA : error, or no answer
+    note right of MFA #FFDDDD : the MFA logs a warning and goes on;\nthe tokens stay valid at Keycloak until they expire
+  else
+    KC --> MFA : 200
+  end
+  MFA -> Store : delete the session
+  MFA --> Browser : 302 Location: {end_session_endpoint}\n?id_token_hint={the login's ID token}\n&post_logout_redirect_uri=http://localhost:4200/logged-out\nSet-Cookie: ~__Host-mfa-session=; Max-Age=0\nSet-Cookie: ~__Host-XSRF-TOKEN=; Max-Age=0
+  note right of AG : the gateway passes the 302 on as 303 (#159)
+
+  == The logout at Keycloak ==
+
+  Browser -> KC : GET /realms/mfa/protocol/openid-connect/logout\n?id_token_hint&post_logout_redirect_uri\nCookie: KEYCLOAK_IDENTITY, KEYCLOAK_SESSION
+  KC -> KC : check the ID token hint, and that the page is\nthe client's registered post-logout redirect URI
+  alt the page isn't registered for the client
+    KC --> Browser : Keycloak's error page "Invalid redirect uri"
+    note right of KC #FFDDDD : the session at Keycloak may stay;\nthe browser doesn't return to the MFE
+  else
+    KC -> KC : end the user's session at Keycloak,\nunless the revocation already did
+    opt Keycloak still had the session
+      KC -> MFA : back-channel logout of the session's clients,\nas in "The User Logs Out at Keycloak"
+      MFA --> KC : 200; the MFA has no session of it left
+    end
+    KC --> Browser : 302 Location: http://localhost:4200/logged-out\nSet-Cookie: KEYCLOAK_IDENTITY=; Max-Age=0
+  end
+end
+
+== The page after the logout ==
+
+Browser -> Nginx : GET /logged-out
+Nginx --> Browser : index.html (the MFE)
+Browser -> Browser : route /logged-out: no guard,\nno request to the MFA
+Browser -> User : "Je bent afgemeld."\nlink "Opnieuw aanmelden" (/auth/login)
+
+opt the user logs in again
+  User -> Browser : clicks "Opnieuw aanmelden"
+  Browser -> KC : GET /auth/login → Keycloak's authorization endpoint\n[through nginx, the gateway and the MFA, as in the login]
+  KC -> User : the login form: Keycloak asks for the password again
+end
+@enduml

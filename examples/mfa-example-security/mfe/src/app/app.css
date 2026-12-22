@@ -57,3 +57,19 @@
   margin: var(--space-xl) auto;
   padding: 0 var(--space-lg) var(--space-xl);
 }
+
+.shell-nav .logout {
+  margin-left: auto;
+  background: none;
+  color: var(--text-secondary);
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+  border: 1px solid var(--surface-3);
+  cursor: pointer;
+}
+
+.shell-nav .logout:hover {
+  color: var(--accent-main);
+}

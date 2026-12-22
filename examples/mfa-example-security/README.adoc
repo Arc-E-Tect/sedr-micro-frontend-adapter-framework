@@ -15,7 +15,8 @@ The route-rewriting and field-name-translation behaviours are preserved unchange
 The additions are:
 
 . Login at Keycloak with Spring Security's OAuth 2.0 client, at `GET /auth/login` and `GET /auth/callback`.
-. Logout with `POST /auth/logout`, which revokes the user's tokens at Keycloak.
+. Logout with `POST /auth/logout`, which revokes the user's tokens at Keycloak and ends the user's session there too (OpenID Connect RP-Initiated Logout 1.0); the MFE logs out with a form, and Keycloak sends the browser back to the MFE's page `/logged-out`.
+. Keycloak's logout of users at the MFA (OpenID Connect Back-Channel Logout 1.0): when a user logs out at Keycloak, Keycloak ends the user's sessions at the MFA, straight to the MFA over mutual TLS with a client certificate of its own.
 . A refresh of the user token at Keycloak when it expires, so a user stays logged in as long as the session lasts.
 . Sessions with Spring Session, in a cookie that JavaScript can't read, and `GET /auth/session`, which tells the MFE whether there is one.
 . Protection against cross-site request forgery: every write, the logout included, needs the CSRF token from the cookie `__Host-XSRF-TOKEN`.
@@ -23,7 +24,7 @@ The additions are:
 . The check of that inner token in the microservice, which allows a user only what the roles in it allow.
 . A `SecurityMfaProperties` `@ConfigurationProperties` class that carries the routing pattern from YAML configuration.
 . An Angular `authGuard` (functional `CanActivateFn`) that asks the MFA for a valid session before allowing route activation.
-. An API gateway (Spring Cloud Gateway) that checks the MFE's API key and is the only one the MFA answers, over mutual TLS.
+. An API gateway (Spring Cloud Gateway) that checks the MFE's API key and is the only way in to the MFA for the browser, over mutual TLS.
 . Mutual TLS from the MFA to the microservice and the Authorization Service, and from the microservice to the Authorization Service, with Spring Boot SSL bundles.
 . An Angular `apiKeyInterceptor` (functional `HttpInterceptorFn`) that sends the MFE's API key with every outbound request.
 . An OpenAPI contract, `openapi/mfa-api.yaml`, that documents the `__Host-mfa-session` cookie as a security scheme, the CSRF token, the `/auth` endpoints, and the gateway headers with the `403` without them.
@@ -35,7 +36,8 @@ The additions are:
 Browser (Angular SPA)
   │  GET /auth/login          → redirect to Keycloak
   │  GET /auth/callback?code= → starts a session, sets its cookie
-  │  POST /auth/logout        → ends the session, expires its cookie
+  │  POST /auth/logout        → ends the session, expires its cookie, on to Keycloak's logout and back to /logged-out
+  │                             (see "The Logout, Step by Step")
   │  GET /auth/session        → 200 with a session, 401 without
   │  API calls + X-API-Key, writes + X-XSRF-TOKEN
   ▼
@@ -166,6 +168,7 @@ NOTE: This run has no API gateway: the MFE calls the MFA directly, and the `loca
 Nobody checks the API key, so the Relationships tab shows no `403`.
 Adding a relationship works, because it needs only the session and the CSRF token.
 Use Docker Compose to see the whole trust chain.
+A logout at Keycloak doesn't end the session at the MFA in this run either: Keycloak, in Docker, can't reach the MFA on your machine for its back-channel logout.
 
 === 4. Start the MFE (dev server)
 
@@ -205,7 +208,7 @@ This builds and starts all services in dependency order:
 |`wiremock-authz` |8083          |WireMock Authorization Service (token exchange); only over mutual TLS
 |`authz-token`    |—             |Creates the inner tokens and the key that checks them, for WireMock, then exits
 |`certs`          |—             |Creates the certificates for mutual TLS, then exits
-|`mfa`            |—             |MFA proxy (security-mfa and mtls profiles), reachable only for the gateway
+|`mfa`            |—             |MFA proxy (security-mfa and mtls profiles), reachable only for the gateway, and for Keycloak's back-channel logouts
 |`gateway`        |8080          |API gateway (Spring Cloud Gateway)
 |`mfe`            |4200          |Angular SPA, built into the image and served by nginx, which passes the API calls to the gateway
 |===
@@ -287,6 +290,8 @@ It checks that:
 
 * only the gateway reaches the MFA,
 * a user can log in at Keycloak through the MFE, and can add a person and log out, but only with the CSRF token,
+* the logout form ends the session at Keycloak too and leads to the MFE's page after the logout, and the next login asks for the password,
+* a logout at Keycloak itself ends the user's session at the MFA,
 * the microservice refuses a request without an inner token, and allows each demo user only what their role allows,
 * the microservice and the Authorization Service give no connection to a client without a certificate from the example's CA.
 
@@ -337,7 +342,45 @@ The framework uses Spring Security's OAuth 2.0 client; the example only configur
 * A login returns only to the MFE's own pages (`mfe-adapter.login.allowed-redirect-uris`).
 * Keycloak's access token expires after five minutes; the MFA then gets a new one with the refresh token.
 * At logout the MFA revokes the refresh token and the access token at Keycloak.
-* The user stays logged in at Keycloak after the logout: the logout at the identity provider (OpenID Connect RP-Initiated Logout 1.0) and its logout of users at the MFA (Back-Channel Logout 1.0) are opt-in, and this example doesn't switch them on; see the framework's developer guide.
+* The logout ends the session at Keycloak too (OpenID Connect RP-Initiated Logout 1.0, `mfe-adapter.login.provider-logout`).
+  The MFA sends the browser to Keycloak's `end_session_endpoint` with the login's ID token, and Keycloak sends it back to `http://localhost:4200/logged-out`, which the realm registers as the client's post-logout redirect URI.
+  Only a navigation of the browser follows that redirect with Keycloak's cookies, so the MFE's button `Afmelden` logs out with a form: it gets the masked CSRF token from `GET /auth/csrf` and sends it in the form field `_csrf`.
+* Keycloak ends the user's sessions at the MFA when the user logs out at Keycloak, for example in its account console (OpenID Connect Back-Channel Logout 1.0, `mfe-adapter.login.back-channel-logout`).
+  It posts a signed logout token to `https://mfa:8443/logout/connect/back-channel/oidc`, the realm's back-channel logout URL, and the MFE's next request gets `401`.
+  That call doesn't go through the gateway, which is for the browser's requests: Keycloak connects straight to the MFA, with a client certificate of the example's CA, which the MFA asks of every client.
+  The MFA doesn't trust that certificate as the gateway's; the signed logout token proves where the request comes from.
+  See the framework's developer guide for both, and <<_the_logout_step_by_step>> for every request.
+
+[[_the_logout_step_by_step]]
+==== The Logout, Step by Step
+
+A logout in the MFE takes the browser through the MFA to Keycloak and back to the MFE:
+
+. The button `Afmelden` asks the MFA for the masked CSRF token, `GET /auth/csrf`, through the MFE's nginx and the gateway, whose route `/auth/**` needs no API key.
+. It submits a form, `POST /auth/logout` with `_csrf`; a navigation of the browser, because only a navigation follows the redirect with Keycloak's cookies.
+. The MFA checks the token, revokes the user's tokens at Keycloak (RFC 7009), deletes the session, expires the cookies, and answers `302` to Keycloak's `end_session_endpoint`, with the login's ID token and the page after the logout.
+  The gateway passes the redirect on as `303` (#159); the browser follows both alike.
+. Keycloak checks that the page is registered for the client, ends its session, clears its cookies, and sends the browser to `http://localhost:4200/logged-out`.
+. The MFE shows that page without asking the MFA anything; its link `Opnieuw aanmelden` starts a new login, which asks for the password.
+
+What goes wrong is in red: a logout without a valid CSRF token keeps the session; a revocation that fails leaves the tokens valid at Keycloak until they expire; a page that the realm doesn't register stops the browser at Keycloak's error page.
+
+.The user logs out in the MFE (RP-Initiated Logout)
+plantuml::docs/design/diagrams/sequence-logout-in-the-mfe.puml[format=svg,opts=inline]
+
+A logout at Keycloak itself, for example in its account console, reaches the MFA without the browser:
+
+. Keycloak asks the user to confirm, ends its session, and clears its cookies.
+. It connects straight to the MFA, `https://mfa:8443`, not through the gateway: the gateway is for the browser's requests, and Keycloak's call is traffic inside the platform.
+  Both present a certificate of the example's CA, because the MFA asks every client for one.
+. It posts a signed logout token to `/logout/connect/back-channel/oidc`.
+  The MFA validates it with Keycloak's keys, deletes the sessions of the user's Keycloak session, and answers `200`.
+. The MFE's next request with the old cookie gets `401`, and the browser goes to the login, which asks for the password.
+
+When the call doesn't reach the MFA, for example in the local run without Docker Compose, Keycloak logs the failure and the user keeps working at the MFA until the user token expires, at most five minutes later: Keycloak then refuses to refresh it, and the MFA ends the session.
+
+.The user logs out at Keycloak (Back-Channel Logout)
+plantuml::docs/design/diagrams/sequence-logout-at-keycloak.puml[format=svg,opts=inline]
 
 Keycloak imports the realm from `keycloak/mfa-realm.json`: the MFA's client and the <<_demo_users,demo users>>.
 Their secrets are in the environment variables `SECURITY_MFA_CLIENT_SECRET` and `SECURITY_MFA_USER_PASSWORD`, never in a file.
@@ -354,7 +397,8 @@ Spring Session keeps the sessions, in the MFA's in-memory H2 database:
 * On callback: the MFA starts a new session that holds the user token and the refresh token, and deletes the one the browser already had.
 * On every other request: Spring Security reads the user from the session; without a valid session the answer is `401`.
 * When the user token has expired and Keycloak refuses the refresh token: the MFA ends the session, and the answer is `401`.
-* On logout: the MFA revokes the tokens at Keycloak, deletes the session and expires the cookie, also when Keycloak can't revoke them.
+* On logout: the MFA revokes the tokens at Keycloak, deletes the session and expires the cookie, also when Keycloak can't revoke them, and sends the browser on to Keycloak's logout.
+* On Keycloak's back-channel logout: the MFA deletes the sessions of the logins in the user's Keycloak session.
 * `GET /auth/session` answers `200` or `401`, without any data about the user.
 
 === 3. CSRF Protection
@@ -365,6 +409,7 @@ With sessions on, the framework therefore refuses a write without a CSRF token: 
 * The MFA sets the token in the cookie `__Host-XSRF-TOKEN`, which JavaScript can read, with its first answer, and renews it at login.
 * Angular's `HttpClient` repeats it in the header `X-XSRF-TOKEN` of every write; `app.config.ts` tells it the cookie's name with `withXsrfConfiguration`.
 * `RelationshipsService`, which uses `fetch()`, adds the header itself.
+* The logout is a form, which can't set a header: it sends the masked token from `GET /auth/csrf` in the field `_csrf`.
 
 === 4. Token Exchange at the Authorization Service
 
@@ -423,7 +468,7 @@ The key isn't compiled into the MFE: `mfe/public/config.json` holds it, which th
 When the gateway rejects a key, put the new key into `/config.json`, for example by mounting a file of your own at `/usr/share/nginx/html/config.json`; the MFE uses it at its next start, without a new build.
 Without `/config.json` the MFE still starts, sends no key, and gets `403` from the gateway.
 
-The `certs` container creates a CA and the certificates of the gateway, the MFA, the microservice and the Authorization Service when the example starts, and keeps them as long as they are valid.
+The `certs` container creates a CA and the certificates of the gateway, the MFA, the microservice, the Authorization Service and Keycloak when the example starts, and keeps them as long as they are valid.
 Each service gets a Docker volume with only its own private key, and `docker compose down -v` removes them.
 
 The Relationships tab (`RelationshipsService`) deliberately uses the native `fetch()` API instead of `HttpClient`, which bypasses the `apiKeyInterceptor`.
@@ -442,6 +487,8 @@ The MFA's connections to the microservice and the Authorization Service use mutu
 * The microservice gets its certificate from Spring Boot's own properties in Docker Compose: a PEM bundle `ms`, `server.ssl.client-auth=need`, and `spring.http.clients.ssl.bundle` for its call for the keys.
 * WireMock speaks only HTTPS and asks every client for a certificate.
   It reads only Java key stores, so `create-certs.sh` also gives it PKCS#12 stores, with a password that is new with every set of certificates.
+* Keycloak presents a client certificate on its back-channel logouts to the MFA: a PKCS#12 store from `create-certs.sh`, in the options `--spi-connections-http-client--default--client-keystore` and its passwords.
+  It trusts the MFA's certificate through `--truststore-paths` with the example's CA.
 
 The microservice and WireMock trust every certificate of the example's CA, also the gateway's.
 A real microservice trusts only the CA that issues the MFA's certificates, or checks the name in the certificate.
@@ -505,6 +552,7 @@ mfa-example-security/
 ├── docker-compose.yml                   # orchestrates MFE + gateway + MFA + MS + Keycloak + WireMock Authz
 ├── docker-compose.local.yml             # WireMock Authz on plain HTTP, for the local run
 ├── smoke-test.sh                        # end-to-end check of the trust chain, the login and the roles
+├── docs/design/diagrams/              # the sequence diagrams of both logouts (PlantUML)
 ├── certs/
 │   └── create-certs.sh                  # creates the certificates for mutual TLS, for every service
 ├── gateway/                             # API gateway (Spring Cloud Gateway)
@@ -560,6 +608,8 @@ Under `spring.profiles.active=security-mfa`:
 |Spring Session, `SessionController`, `CsrfTokenRepository` |`session.enabled=true`
 |`OidcLogin` (Spring Security's OAuth 2.0 client) |`login.enabled=true`
 |`OidcLogout`, `CsrfTokenController`, `LogoutApplicationService`, `OidcTokenRevocationAdapter`, `OidcTokenRefreshAdapter` |`login.enabled=true`
+|The logout at Keycloak (RP-Initiated Logout) |`mfe-adapter.login.provider-logout.enabled=true`
+|Keycloak's logout of users at the MFA (Back-Channel Logout) |`mfe-adapter.login.back-channel-logout.enabled=true`
 |`AuthorizationServiceAdapter`, `SessionInnerToken`, `ValidUserToken` |`token-exchange.enabled=true`
 |`BearerTokenRelay`                 |`token-relay.enabled=true`
 |`GatewayTrustFilter`, `X509GatewayTrustVerifier` |`gateway-trust.enabled=true`

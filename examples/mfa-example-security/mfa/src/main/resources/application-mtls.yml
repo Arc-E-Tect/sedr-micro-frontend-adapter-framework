@@ -1,5 +1,6 @@
 # Mutual TLS, next to the security-mfa profile, on every connection of the MFA but the login's:
-# - from the API gateway: a client without a certificate from the example's CA gets no connection;
+# - from the API gateway, and from Keycloak for its back-channel logouts: a client without a certificate
+#   from the example's CA gets no connection;
 # - to the microservice and the Authorization Service: the MFA presents its own certificate.
 # The certificate is the SSL bundle 'mfa' of application.yml, from the files that
 # MFE_ADAPTER_TLS_CERTIFICATE, MFE_ADAPTER_TLS_PRIVATE_KEY and MFE_ADAPTER_TLS_CA name.
@@ -11,7 +12,7 @@ server:
     bundle: mfa
     client-auth: need
   # The gateway passes on the address the browser uses in X-Forwarded headers, for the login's
-  # callback URL. Safe here, because only the gateway can connect.
+  # callback URL. Safe here, because only the gateway and Keycloak can connect, and Keycloak sends no such headers.
   forward-headers-strategy: framework
 
 spring:
