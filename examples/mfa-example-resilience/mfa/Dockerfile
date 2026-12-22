@@ -25,7 +25,7 @@ COPY examples/mfa-example-resilience/mfa/src ./src/
 RUN ./gradlew clean bootJar -x test --no-daemon
 
 # The jar under a fixed name: cp fails, and with it the build, when no jar has the expected name
-RUN cp /workspace/examples/mfa-example-resilience/mfa/build/libs/mfa-example-resilience-*.jar /workspace/app.jar
+RUN cp /workspace/examples/mfa-example-resilience/mfa/build/libs/resilience-mfa-*.jar /workspace/app.jar
 
 # Stage 2: Runtime image
 FROM eclipse-temurin:25.0.5.1_2-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a AS runtime

@@ -5,7 +5,7 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'vanilla-mfa'
+rootProject.name = 'payload-shaping-mfa'
 
 // The MFE Adapter framework, consumed from source: no publication needed.
 includeBuild('../../../mfe-adapter')

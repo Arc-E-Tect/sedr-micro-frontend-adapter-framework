@@ -5,7 +5,7 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'mfa-example-contract-drift'
+rootProject.name = 'contract-drift-mfa'
 
 // The MFE Adapter framework, consumed from source: no publication needed.
 includeBuild('../../../mfe-adapter')

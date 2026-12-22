@@ -5,7 +5,7 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'mfa-example-resilience'
+rootProject.name = 'resilience-mfa'
 
 // The MFE Adapter framework, consumed from source: no publication needed.
 includeBuild('../../../mfe-adapter')
