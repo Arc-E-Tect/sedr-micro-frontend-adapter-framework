@@ -65,24 +65,20 @@ bearer_token: EXAMPLE_TOKEN_eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9
 
 ### For Local Development
 
-1. Create a `.env` file (already in `.gitignore`):
+1. Export the secrets in your shell, or let a secret manager or a password manager's CLI export them; never write them to a file, `.env` included:
    ```bash
-   cp .env.example .env
+   export POSTGRES_PASSWORD='<your-password>'
    ```
 
-2. Add your actual secrets to `.env`:
-   ```bash
-   DATABASE_PASSWORD=your_real_password
-   API_KEY=your_real_api_key
-   ```
-
-3. Reference them as environment variables in configuration:
+2. Reference them as environment variables in configuration:
    ```yaml
-   database:
-     password: ${DATABASE_PASSWORD}
-   api:
-     key: ${API_KEY}
+   spring:
+     datasource:
+       password: ${POSTGRES_PASSWORD}
    ```
+
+Each project's README names the secrets it needs.
+A `.env` file may hold settings that are not secret, such as a port or a database name; Family Ties' `setup-test-env.sh` writes one, and leaves the secrets out of it.
 
 ### For Production
 

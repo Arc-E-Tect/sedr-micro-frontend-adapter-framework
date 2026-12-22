@@ -293,7 +293,7 @@ Use `./setup-test-env.sh` to generate these automatically.
 - `keystore.p12` files: Gitignored, generated locally
 - Pre-commit hooks: Block any credential commits
 
-See [ZERO_CREDENTIALS_POLICY.md](ZERO_CREDENTIALS_POLICY.md) for complete policy details.
+See the repository's [ZERO_CREDENTIALS_POLICY.md](../ZERO_CREDENTIALS_POLICY.md) for complete policy details.
 
 ## Test Reports
 
