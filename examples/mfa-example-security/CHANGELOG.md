@@ -1,3 +1,9 @@
+## [0.2.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.2.1...mfa-example-security-v0.2.2) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **examples:** show why the security example's Relationships tab failed a request ([#153](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/153)) ([ff8f1ab](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/ff8f1abc9057762f29330cd367ee33df4b15497f)), references [#153](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/153)
+
 ## [0.2.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.2.0...mfa-example-security-v0.2.1) (2026-12-22)
 
 ### 🐛 Bug Fixes
