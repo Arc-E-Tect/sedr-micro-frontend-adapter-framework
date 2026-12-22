@@ -5,7 +5,7 @@ plugins {
     id 'info.solidsoft.pitest' version '1.19.0'
 }
 
-group = 'com.arc_e_tect.examples.gateway'
+group = 'com.arc-e-tect'
 
 java {
     toolchain {
@@ -75,8 +75,8 @@ tasks.named('check') { dependsOn(tasks.named('jacocoTestCoverageVerification')) 
 pitest {
     pitestVersion = '1.31.0'
     junit5PluginVersion = '1.2.3'
-    targetClasses = ['com.arc_e_tect.examples.gateway.*']
-    excludedClasses = ['com.arc_e_tect.examples.gateway.GatewayApplication']
+    targetClasses = ['com.arc_e_tect.mfa.examples.security.gateway.*']
+    excludedClasses = ['com.arc_e_tect.mfa.examples.security.gateway.GatewayApplication']
     testSourceSets = [sourceSets.test]
     mutationThreshold = 90
     threads = 4

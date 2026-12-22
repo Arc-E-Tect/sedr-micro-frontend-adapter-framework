@@ -4,7 +4,7 @@ plugins {
     id 'jacoco'
 }
 
-group = 'com.arc_e_tect.examples.mfeadapter'
+group = 'com.arc-e-tect'
 
 java {
     toolchain {
@@ -21,7 +21,7 @@ dependencies {
     implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
 
     // The MFE Adapter framework, from mfe-adapter through the composite build (settings.gradle)
-    implementation 'com.arctect:mfe-adapter'
+    implementation 'com.arc-e-tect:mfe-adapter'
 
     // Testing
     testImplementation 'org.springframework.boot:spring-boot-starter-test'

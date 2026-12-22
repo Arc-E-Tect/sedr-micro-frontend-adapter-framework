@@ -1,0 +1,39 @@
+package com.arc_e_tect.mfa.framework.infrastructure.config.security;
+
+import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter.GatewayTrustFilter;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter.GatewayTrustVerifier;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter.X509GatewayTrustVerifier;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+
+/**
+ * The gateway-trust capability, {@code mfe-adapter.security.gateway-trust.enabled=true}:
+ * every request must prove that it comes through the API Gateway, or it gets
+ * {@code 403 Forbidden}.
+ *
+ * <p>A {@link GatewayTrustVerifier} bean of the application replaces the
+ * {@link X509GatewayTrustVerifier}.
+ */
+@AutoConfiguration
+@ConditionalOnProperty(prefix = "mfe-adapter.security.gateway-trust", name = "enabled", havingValue = "true")
+@EnableConfigurationProperties(MfeAdapterProperties.class)
+public class GatewayTrustAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    public GatewayTrustVerifier gatewayTrustVerifier(MfeAdapterProperties mfeAdapterProperties) {
+        return new X509GatewayTrustVerifier(mfeAdapterProperties);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public GatewayTrustFilter gatewayTrustFilter(GatewayTrustVerifier gatewayTrustVerifier,
+                                                 MfeAdapterProperties mfeAdapterProperties) {
+        return new GatewayTrustFilter(gatewayTrustVerifier,
+                mfeAdapterProperties.getSecurity().getLogin().isEnabled());
+    }
+}

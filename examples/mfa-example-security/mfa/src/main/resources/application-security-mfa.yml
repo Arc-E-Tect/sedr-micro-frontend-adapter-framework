@@ -107,9 +107,6 @@ mfe-adapter:
   api-gateway:
     # The common name in the gateway's client certificate (certs/create-certs.sh)
     trusted-subjects: [api-gateway]
-    validated-header: X-API-Key-Validated
-    validated-value: "true"
-    scope-header: X-API-Key-Scope
 
 security-mfa:
   routing:

@@ -70,13 +70,8 @@ mfe-adapter:
       - methods: [GET]
         path: /v1/dutch/familyties/relationships/{type}/lastnames/{lastName}
 
-  api-gateway:
-    validated-header: X-API-Key-Validated
-    validated-value: "true"
-
   microservice:
     base-url: ${MFE_ADAPTER_MS_BASE_URL:http://localhost:8081}
-    context-path: /api
 
   security:
     # The MFA starts only when its connections to the microservice, and with token exchange to
@@ -88,6 +83,6 @@ mfe-adapter:
 # ── Logging ──────────────────────────────────────────────────────────────────
 logging:
   level:
-    com.arc_e_tect.book.sedr.mfeadapter: INFO
+    com.arc_e_tect.mfa.framework: INFO
     org.springframework.security: WARN
     org.springframework.web: WARN

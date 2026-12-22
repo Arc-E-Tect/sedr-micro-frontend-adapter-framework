@@ -95,3 +95,45 @@ test('the Build workflow generates POSTGRES_PASSWORD for Blue Needle\'s real mod
     assert.match(smokeTests, /name: Smoke tests blue-needle/);
     assert.match(smokeTests, /POSTGRES_PASSWORD/);
 });
+
+// The framework's defaults live in one place, MfeAdapterProperties (#37): an application sets a property only to change it,
+// so that a change of a default reaches every application.
+const FRAMEWORK_DEFAULTS = {
+    'mfe-adapter.api-gateway.validated-header': 'X-API-Key-Validated',
+    'mfe-adapter.api-gateway.validated-value': 'true',
+    'mfe-adapter.microservice.context-path': '/api',
+};
+// Every MFA's configuration, its tests' included
+const MFA_CONFIGURATION = ['mfe-adapter', 'examples']
+    .flatMap((folder) => filesBelow(folder, /\/src\/[^/]+\/resources\/application[^/]*\.ya?ml$/));
+
+/** The scalar settings of a YAML file, by their dotted paths; enough for the block style of these files. */
+function settingsOf(file) {
+    const parents = [];
+    return read(file).split('\n').flatMap((line) => {
+        const setting = line.match(/^(\s*)([\w.-]+):\s*(.*?)\s*(#.*)?$/);
+        if (!setting || line.trimStart().startsWith('#')) {
+            return [];
+        }
+        const [, indent, key, value] = setting;
+        while (parents.length && parents.at(-1).indent >= indent.length) {
+            parents.pop();
+        }
+        parents.push({ indent: indent.length, key });
+        return value ? [{ path: parents.map((parent) => parent.key).join('.'), value: value.replace(/^(["'])(.*)\1$/, '$2') }] : [];
+    });
+}
+
+test('the guard reads the settings of every MFA\'s configuration', () => {
+    const settings = settingsOf('mfe-adapter/reference-app/src/main/resources/application.yml');
+    assert.ok(settings.some(({ path: setting, value }) => setting === 'mfe-adapter.security.login.enabled' && value === 'true'));
+    assert.ok(MFA_CONFIGURATION.some((file) => file.startsWith('mfe-adapter/reference-app/src/testComponent/')));
+    assert.ok(MFA_CONFIGURATION.some((file) => file.startsWith('examples/mfa-example-security/mfa/')));
+});
+
+test('no MFA repeats a default of the framework', () => {
+    const repeats = MFA_CONFIGURATION.flatMap((file) => settingsOf(file)
+        .filter(({ path: setting, value }) => FRAMEWORK_DEFAULTS[setting] === value)
+        .map(({ path: setting }) => `${file}: ${setting}`));
+    assert.deepEqual(repeats, []);
+});

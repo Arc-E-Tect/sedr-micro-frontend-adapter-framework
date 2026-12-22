@@ -35,5 +35,5 @@ mfe-adapter:
 
 logging:
   level:
-    com.arc_e_tect.examples.mfeadapter: DEBUG
+    com.arc_e_tect.mfa.examples.security: DEBUG
     org.springframework.security: DEBUG
