@@ -23,7 +23,8 @@ The checklist is organized by architectural layer.
 - [ ] API keys are scoped (`read`, `write`, `audit`).
 - [ ] API key scope is validated against the HTTP method.
 - [ ] API keys are rotated regularly.
-- [ ] API keys are stored securely (never in client-side code).
+- [ ] API keys are treated as confidential and sensitive, also the public key of a browser-only MFE (see <<api-key-guideline>>).
+- [ ] The AG can reject an abused or compromised API key at once, on its own.
 - [ ] API keys are stripped by the AG before forwarding the request.
 - [ ] AG adds a trusted header indicating successful API key validation.
 
@@ -134,10 +135,29 @@ The framework's security capabilities are off until switched on under `mfe-adapt
 - [ ] MFE repeats the CSRF token from the cookie `__Host-XSRF-TOKEN` in the header `X-XSRF-TOKEN` of every write, and doesn't send it to another origin.
 - [ ] MFE changes nothing with a `GET` request, because that needs no CSRF token.
 
+[[api-key-guideline]]
 === 4.2 API Key Handling
-- [ ] API key is never stored in client-side code.
-- [ ] API key is injected server-side (SSR) or via secure runtime config.
+
+An MFE that runs in the browser sends its API key with every request, so its users can read the key: the key is public.
+It identifies the client application, not the user, and the session, not the key, protects the user's data.
+The key is still treated as confidential and sensitive, because whoever has it can call the AG in the MFE's name.
+These principles follow:
+
+* *Not hardcoded where that can be prevented.*
+  The MFE gets the key at runtime, for example from a configuration file that the deployment provides, rather than compiled into its code.
+* *Revocable, at once and unilaterally.*
+  When a key is abused or compromised, the AG rejects it.
+  From then on the client application has no access, until it is updated with a new key.
+* *Replaceable by the client application's team.*
+  That team is responsible for making the replacement possible, and as seamless as possible: a new key without a new build, and without a release of the MFE.
+* *Secret keys stay on the server.*
+  A key that must stay secret is used only server-side, for example with server-side rendering, and never sent to the browser.
+
+- [ ] API key is not hardcoded into the MFE's code where that can be prevented; the MFE gets it at runtime.
+- [ ] API key is not logged, and not published beyond what the MFE needs to send it.
+- [ ] A rejected key can be replaced without a new build of the MFE, and the team has practised it.
 - [ ] API key is rotated regularly.
+- [ ] A key that must stay secret is used only server-side.
 
 === 4.3 Zero-Trust Principles
 - [ ] MFE assumes no trust in the network.
@@ -262,7 +282,7 @@ The following table captures key security risks, their impact, and mitigation st
 
 | Risk ID | Risk Description | Impact | Likelihood | Mitigation |
 |--------|-------------------|--------|------------|------------|
-| R-001 | API key leakage from MFE | Unauthorized access to AG endpoints | Medium | - Store API keys server-side only<br>- Rotate keys regularly<br>- Use separate keys per MFE |
+| R-001 | API key of an MFE abused or compromised | Calls to AG endpoints in the MFE's name; no user data without a session | Medium | - Treat the key as confidential, and don't hardcode it where that can be prevented<br>- Reject an abused key at the AG at once<br>- Replace a rejected key without a new build of the MFE<br>- Rotate keys regularly, and use separate keys per MFE<br>- Keep keys that must stay secret server-side only |
 | R-002 | Missing or weak mTLS between AG and MFA | Impersonation of AG, header spoofing | High | - Enforce mTLS<br>- Use strong certificate management<br>- Reject non-mTLS traffic at MFA |
 | R-003 | Session cookie theft | Account takeover | High | - Use `HttpOnly`, `Secure`, `SameSite` flags<br>- Short session lifetimes<br>- Monitor anomalous login patterns |
 | R-004 | Inner token leakage | Unauthorized internal access | High | - Never expose inner token to MFEs<br>- Restrict token scope<br>- Store tokens only in memory on server side |
@@ -315,7 +335,7 @@ All business-critical services (MFAs and MSs) are hosted in the *inner domain* (
 
 - Secrets are stored in a secure vault.
 - Certificates for mTLS are rotated regularly.
-- API keys are never stored in client-side code.
+- API keys are treated as confidential, even the public key of a browser-only MFE: it is delivered at runtime rather than hardcoded, can be rejected at the AG at once, and can be replaced without a new build (see <<api-key-guideline>>).
 - Tokens are stored only in memory on the server side and never logged.
 
 === Q7: How do you handle third-party identity providers and authorization services?

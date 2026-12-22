@@ -27,5 +27,6 @@ management:
 # gateway.mfa-uri, the address of the MFA, comes from the mtls profile.
 gateway:
   api-keys:
-    # The MFE's API key and its scope. The key is public: it is part of the JavaScript the browser gets.
+    # The MFE's API key and its scope. The key is public, because the browser gets it from the MFE's
+    # /config.json, but treated as confidential; the MFE loads it at runtime, so a new key needs no rebuild.
     security-example-mfe: WRITE

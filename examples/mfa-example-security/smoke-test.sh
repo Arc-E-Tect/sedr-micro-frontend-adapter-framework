@@ -12,8 +12,8 @@
 #      reaches its session check,
 #   4. a client inside the network that sends the gateway's headers itself, without
 #      the gateway's client certificate, does not get through,
-#   5. the MFE answers, and a user who signs in at the identity provider (Keycloak) gets
-#      a session and the page they asked for,
+#   5. the MFE answers, gives the browser its API key at runtime, uncached, and a user who
+#      signs in at the identity provider (Keycloak) gets a session and the page they asked for,
 #   6. a callback that belongs to no login is refused,
 #   7. the signed-in user can add a person, but only with the CSRF token,
 #   8. the MFA gets the inner token at the Authorization Service once for the whole session,
@@ -132,6 +132,11 @@ inside=$(docker run --rm --network "$network" curlimages/curl -sk -o /dev/null -
 check "a client inside the network without the gateway's certificate gets no answer from the MFA" 000 "$inside"
 
 check "the MFE answers" 200 "$(status_of "$MFE/")"
+# The API key comes from the runtime configuration, which no browser keeps, and is the one the gateway knows
+runtime_cache=$(curl -s -o /dev/null -D - "$MFE/config.json" | tr -d '\r' \
+  | awk -F': ' 'tolower($1) == "cache-control" { print $2 }' || true)
+runtime_key=$(curl -s "$MFE/config.json" | sed -n 's/.*"apiKey": *"\([^"]*\)".*/\1/p' || true)
+check "the MFE gives the browser its API key at runtime, uncached" "no-store $API_KEY" "$runtime_cache $runtime_key"
 
 check "a login through the MFE leads to the identity provider" "$IDP/realms/mfa" "$(curl -sL -c "$cookies" -b "$cookies" \
   -o /dev/null -w '%{url_effective}' "$MFE/auth/login?redirect_uri=/persons" | cut -d/ -f1-5 || true)"

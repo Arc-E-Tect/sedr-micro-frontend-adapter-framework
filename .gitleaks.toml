@@ -41,10 +41,10 @@ keywords = ["pass", "pwd", "secret", "token", "key", "credential"]
   paths = ['''(?i)\.(md|adoc)$''', '''(?i)(\.(ya?ml|properties|toml|ini|conf|cfg)$|(^|/)\.env(\.[\w.-]+)?$)''']
 
   [[rules.allowlists]]
-  description = "The security example's MFE identifies itself to the API gateway with this key; it ships in the browser's bundle, so it names the client and protects nothing"
-  # Both must match: only this value, only in these files
+  description = "The security example's MFE identifies itself to the API gateway with this key; the browser gets it from the MFE's runtime configuration, so it names the client and protects nothing"
+  # Both must match: only this value, only in this file
   condition = "AND"
-  paths = ['''(^|/)examples/mfa-example-security/mfe/src/environments/environment(\.[\w-]+)?\.ts$''']
+  paths = ['''(^|/)examples/mfa-example-security/mfe/public/config\.json$''']
   regexes = ['''^security-example-mfe$''']
 
 # Allow-list what is known not to be a secret in the rule it concerns, with the reason, as above:

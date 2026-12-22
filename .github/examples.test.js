@@ -224,3 +224,37 @@ test('every example API description names its license', () => {
 test('the contract-drift example\'s Publisher lints with the example\'s redocly.yaml', () => {
     assert.match(read('examples/mfa-example-contract-drift/apionly.yaml'), /^\s+lint: openapi\/redocly\.yaml\s*$/m);
 });
+
+// The security example's MFE loads its API key at runtime, so that a rejected key can be replaced
+// without a rebuild (#83)
+const SECURITY_MFE = 'examples/mfa-example-security/mfe';
+const GATEWAY_API_KEYS = (() => {
+    const text = read('examples/mfa-example-security/gateway/src/main/resources/application.yml');
+    const block = text.slice(text.search(/^\s+api-keys:\s*$/m)).split('\n').slice(1)
+        .filter((line) => !/^\s*#/.test(line));
+    const end = block.findIndex((line) => !/^\s{4,}\S/.test(line));
+    return block.slice(0, end).map((line) => line.trim().split(':')[0]);
+})();
+
+test('the guard knows the API keys of the security example\'s gateway', () => {
+    assert.ok(GATEWAY_API_KEYS.length > 0);
+});
+
+test('the security example\'s MFE compiles no API key into its bundle', () => {
+    const sources = filesBelow(`${SECURITY_MFE}/src`, /\.ts$/).filter((file) => !file.endsWith('.spec.ts'));
+    for (const file of sources) {
+        for (const key of GATEWAY_API_KEYS) {
+            assert.ok(!read(file).includes(key), `${file} holds the API key ${key}`);
+        }
+    }
+});
+
+test('the security example\'s MFE gets a key the gateway knows from its runtime configuration', () => {
+    const configuration = JSON.parse(read(`${SECURITY_MFE}/public/config.json`));
+    assert.ok(GATEWAY_API_KEYS.includes(configuration.apiKey), `the gateway knows ${configuration.apiKey}`);
+});
+
+test('the security example\'s MFE serves its runtime configuration past every cache', () => {
+    assert.match(read(`${SECURITY_MFE}/nginx.conf`),
+        /location = \/config\.json \{[^}]*add_header\s+Cache-Control\s+"no-store"/);
+});

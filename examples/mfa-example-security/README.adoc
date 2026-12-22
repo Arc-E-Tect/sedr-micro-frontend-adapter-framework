@@ -404,7 +404,7 @@ curl -i http://localhost:8081/v1/familyties/lastnames/Smit   # 401
 
 The trust chain has two links: the gateway checks the MFE, and the MFA checks the gateway.
 
-. The MFE's `apiKeyInterceptor` sends the API key from `environment.ts` in `X-API-Key` with every `HttpClient` request.
+. The MFE loads its API key at startup from `/config.json`, its runtime configuration, and its `apiKeyInterceptor` sends the key in `X-API-Key` with every `HttpClient` request.
 . The gateway looks the key up in `gateway.api-keys`.
   A missing or unknown key gets `403 Forbidden`.
   For a known key the gateway removes `X-API-Key` and sets `X-API-Key-Validated: true` and `X-API-Key-Scope` with the key's scope; whatever a caller sends in those headers is dropped.
@@ -416,9 +416,12 @@ The trust chain has two links: the gateway checks the MFE, and the MFA checks th
 
 The login endpoints (`/auth/**`) need no API key, because the browser reaches them through redirects, which can't carry one.
 
-NOTE: The API key is public: everybody can read it in the JavaScript the browser gets.
-It identifies the calling application, for example to limit or block it, and says nothing about the user.
-The session protects the data.
+NOTE: The API key is public: everybody can read it in what the browser gets.
+It identifies the calling application, for example to limit or block it, and says nothing about the user; the session protects the data.
+It is still treated as confidential, as the link:../../mfe-adapter/docs/appendix-security-checklist.adoc#api-key-guideline[security checklist] says.
+The key isn't compiled into the MFE: `mfe/public/config.json` holds it, which the dev server and the MFE's image serve, and nginx tells no browser to keep it (`Cache-Control: no-store`).
+When the gateway rejects a key, put the new key into `/config.json`, for example by mounting a file of your own at `/usr/share/nginx/html/config.json`; the MFE uses it at its next start, without a new build.
+Without `/config.json` the MFE still starts, sends no key, and gets `403` from the gateway.
 
 The `certs` container creates a CA and the certificates of the gateway, the MFA, the microservice and the Authorization Service when the example starts, and keeps them as long as they are valid.
 Each service gets a Docker volume with only its own private key, and `docker compose down -v` removes them.
@@ -523,10 +526,12 @@ mfa-example-security/
 │   ├── proxy.conf.json                  # dev-server proxy for local run (target: localhost:8080)
 │   ├── nginx.conf                       # serves the built MFE in Docker, and proxies to gateway:8080
 │   ├── Dockerfile                       # builds the MFE with npm ci, and serves it with nginx
+│   ├── public/config.json               # NEW: the runtime configuration, with the MFE's API key
 │   └── src/app/
 │       ├── auth.guard.ts                # NEW: session guard (CanActivateFn)
 │       ├── api-key.interceptor.ts       # NEW: sends the MFE's API key (HttpInterceptorFn)
-│       └── app.config.ts               # updated: registers interceptor, names the CSRF cookie
+│       ├── runtime-config.ts            # NEW: loads /config.json at startup
+│       └── app.config.ts               # updated: loads the runtime configuration, registers interceptor, names the CSRF cookie
 ├── keycloak/
 │   └── mfa-realm.json                  # NEW: the realm with the MFA's client and the demo users
 ├── wiremock/
