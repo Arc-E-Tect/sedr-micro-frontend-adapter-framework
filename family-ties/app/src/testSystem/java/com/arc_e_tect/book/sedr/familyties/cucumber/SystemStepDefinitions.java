@@ -21,7 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.HashMap;
@@ -42,7 +42,7 @@ public class SystemStepDefinitions {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    private RestTemplate restTemplate;
+    private RestClient restClient;
     private ResponseEntity<String> response;
     private String baseUrl;
     private boolean stubbedMode;
@@ -51,7 +51,7 @@ public class SystemStepDefinitions {
 
     @Before
     public void setup() {
-        restTemplate = httpsRestTemplate();
+        restClient = httpsRestClient();
         String override = resolveBaseUrlOverride();
         baseUrl = override != null ? normalizeBaseUrl(override) : "https://localhost:" + port + "/v1/familyties";
         stubbedMode = override != null;
@@ -110,7 +110,7 @@ public class SystemStepDefinitions {
         return trimmed + "/v1/familyties";
     }
 
-    private RestTemplate httpsRestTemplate() {
+    private RestClient httpsRestClient() {
         try {
             var sslContext = SSLContextBuilder.create()
                 .loadTrustMaterial(null, TrustAllStrategy.INSTANCE)
@@ -127,19 +127,39 @@ public class SystemStepDefinitions {
                 .build();
             HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory();
             requestFactory.setHttpClient(httpClient);
-            return new RestTemplate(requestFactory);
+            return RestClient.builder().requestFactory(requestFactory).build();
         } catch (Exception e) {
-            throw new IllegalStateException("Unable to create HTTPS RestTemplate", e);
+            throw new IllegalStateException("Unable to create the HTTPS RestClient", e);
         }
     }
 
-    // Helper method to handle HTTP errors that RestTemplate throws for non-2xx responses
+    // The requests of the scenarios; retrieve() throws an HttpStatusCodeException for a 4xx or 5xx answer,
+    // and a ResourceAccessException when no connection is made
+    private ResponseEntity<String> post(String url, HttpEntity<?> request) {
+        return exchange(url, HttpMethod.POST, request);
+    }
+
+    private ResponseEntity<String> get(String url) {
+        return exchange(url, HttpMethod.GET, null);
+    }
+
+    private ResponseEntity<String> exchange(String url, HttpMethod method, HttpEntity<?> request) {
+        RestClient.RequestBodySpec spec = restClient.method(method).uri(url);
+        if (request != null) {
+            spec.headers(headers -> headers.addAll(request.getHeaders()));
+            if (request.getBody() != null) {
+                spec.body(request.getBody());
+            }
+        }
+        return spec.retrieve().toEntity(String.class);
+    }
+
+    // Turns the HttpStatusCodeException that a 4xx or 5xx answer throws into that answer
     private <T> ResponseEntity<T> safeExecute(java.util.function.Supplier<ResponseEntity<T>> httpCall) {
         try {
             return httpCall.get();
         } catch (HttpStatusCodeException e) {
-            // RestTemplate throws exceptions for 4xx/5xx, but we want to capture the response
-            return ResponseEntity.status(e.getStatusCode())
+                        return ResponseEntity.status(e.getStatusCode())
                     .headers(e.getResponseHeaders())
                     .body((T) e.getResponseBodyAsString());
         }
@@ -246,13 +266,13 @@ public class SystemStepDefinitions {
         );
         
         HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
-        response = safeExecute(() -> restTemplate.postForEntity(baseUrl, request, String.class));
+        response = safeExecute(() -> post(baseUrl, request));
     }
 
     @When("I look up family members with lastname {string}")
     public void iRetrieveFamilyMembersByLastname(String lastName) {
         String url = baseUrl + "/lastnames/" + lastName;
-        response = safeExecute(() -> restTemplate.getForEntity(url, String.class));
+        response = safeExecute(() -> get(url));
     }
 
     @When("I look up family members with lastname {string} with page {int} and size {int}")
@@ -261,7 +281,7 @@ public class SystemStepDefinitions {
                 .queryParam("page", page)
                 .queryParam("size", size)
                 .toUriString();
-        response = safeExecute(() -> restTemplate.getForEntity(url, String.class));
+        response = safeExecute(() -> get(url));
     }
 
     @When("I remove the person with first name {string} and lastname {string}")
@@ -269,7 +289,7 @@ public class SystemStepDefinitions {
         String url = UriComponentsBuilder.fromUriString(baseUrl + "/lastnames/" + lastName)
                 .queryParam("firstname", firstName)
                 .toUriString();
-        response = safeExecute(() -> restTemplate.exchange(url, HttpMethod.DELETE, null, String.class));
+        response = safeExecute(() -> exchange(url, HttpMethod.DELETE, null));
     }
 
     @When("I attempt to register the person with first name {string} and lastname {string} over http")
@@ -283,7 +303,7 @@ public class SystemStepDefinitions {
         String httpBase = toHttpBaseUrl();
         try {
             lastException = null;
-            response = restTemplate.postForEntity(httpBase, request, String.class);
+            response = post(httpBase, request);
         } catch (ResourceAccessException | HttpStatusCodeException e) {
             // Capture both connection-level and HTTP error responses when hitting the non-TLS endpoint
             lastException = e;
@@ -296,7 +316,7 @@ public class SystemStepDefinitions {
         String httpBase = toHttpBaseUrl();
         try {
             lastException = null;
-            response = restTemplate.getForEntity(httpBase + "/lastnames/" + lastName, String.class);
+            response = get(httpBase + "/lastnames/" + lastName);
         } catch (ResourceAccessException | HttpStatusCodeException e) {
             lastException = e;
             response = null;
@@ -310,7 +330,7 @@ public class SystemStepDefinitions {
                 .toUriString();
         try {
             lastException = null;
-            response = restTemplate.exchange(url, HttpMethod.DELETE, null, String.class);
+            response = exchange(url, HttpMethod.DELETE, null);
         } catch (ResourceAccessException | HttpStatusCodeException e) {
             lastException = e;
             response = null;
@@ -428,7 +448,7 @@ public class SystemStepDefinitions {
         );
         
         HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
-        response = safeExecute(() -> restTemplate.postForEntity(baseUrl + "/relationships", request, String.class));
+        response = safeExecute(() -> post(baseUrl + "/relationships", request));
     }
 
             @When("I attempt to record a {string} relationship from {string} to {string} over http")
@@ -444,7 +464,7 @@ public class SystemStepDefinitions {
                 HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
                 try {
                     lastException = null;
-                    response = restTemplate.postForEntity(toHttpBaseUrl() + "/relationships", request, String.class);
+                    response = post(toHttpBaseUrl() + "/relationships", request);
                 } catch (ResourceAccessException | HttpStatusCodeException e) {
                     lastException = e;
                     response = null;
@@ -454,7 +474,7 @@ public class SystemStepDefinitions {
     @When("I look up {string} relationships for lastname {string}")
     public void iRetrieveRelationshipsByLastname(String relationshipType, String lastName) {
         String url = baseUrl + "/relationships/" + relationshipType + "/lastnames/" + lastName;
-        response = safeExecute(() -> restTemplate.getForEntity(url, String.class));
+        response = safeExecute(() -> get(url));
     }
 
     @When("I attempt to look up {string} relationships for lastname {string} over http")
@@ -462,7 +482,7 @@ public class SystemStepDefinitions {
         String url = toHttpBaseUrl() + "/relationships/" + relationshipType + "/lastnames/" + lastName;
         try {
             lastException = null;
-            response = restTemplate.getForEntity(url, String.class);
+            response = get(url);
         } catch (ResourceAccessException | HttpStatusCodeException e) {
             lastException = e;
             response = null;
@@ -538,13 +558,13 @@ public class SystemStepDefinitions {
             firstName, lastName
         );
         HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
-        response = safeExecute(() -> restTemplate.postForEntity(baseUrl, request, String.class));
+        response = safeExecute(() -> post(baseUrl, request));
     }
 
     @When("I attempt to look up family members with lastname {string}")
     public void iAttemptToLookupWithLastname(String lastName) {
         String url = baseUrl + "/lastnames/" + lastName;
-        response = safeExecute(() -> restTemplate.getForEntity(url, String.class));
+        response = safeExecute(() -> get(url));
     }
 
     @When("I attempt to record a relationship with type {string} from {string} to {string}")
@@ -558,7 +578,7 @@ public class SystemStepDefinitions {
         );
         
         HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
-        response = safeExecute(() -> restTemplate.postForEntity(baseUrl + "/relationships", request, String.class));
+        response = safeExecute(() -> post(baseUrl + "/relationships", request));
     }
 
     @Then("the request is rejected with bad request")
@@ -573,7 +593,7 @@ public class SystemStepDefinitions {
         String healthUrl = baseUrl.replaceFirst("/v1/familyties$", "") + "/actuator/health";
         HttpHeaders headers = new HttpHeaders();
         headers.setAccept(List.of(MediaType.APPLICATION_JSON));
-        response = safeExecute(() -> restTemplate.exchange(healthUrl, HttpMethod.GET, new HttpEntity<>(headers), String.class));
+        response = safeExecute(() -> exchange(healthUrl, HttpMethod.GET, new HttpEntity<>(headers)));
     }
 
     @Then("Family Ties reports its health as {string}")

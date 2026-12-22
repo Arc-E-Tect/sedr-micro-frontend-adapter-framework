@@ -93,6 +93,10 @@ The `.env` file and `keystore.p12` files are gitignored and will never be commit
 
 Test suites are defined via `testing { suites { ... } }` in [app/build.gradle](app/build.gradle).
 
+**Removal gate:** every source set compiles with `-Xlint:removal -Werror`, so an API that Spring or another library marks for removal fails the build instead of leaving a warning.
+The tests call the service with `RestClient`, not `RestTemplate`, which Spring Framework 7.1 marks for removal.
+A use that a library forces, such as the `RestTemplate` that Spring Security's `NimbusJwtDecoder` takes, gets `@SuppressWarnings("removal")` with a comment that says why.
+
 **Note**: The `testE2E` suite is **intentionally excluded** from the standard build to keep builds fast and infrastructure-independent. E2E tests require Docker Compose to be running.
 
 📖 **For detailed testing documentation:**

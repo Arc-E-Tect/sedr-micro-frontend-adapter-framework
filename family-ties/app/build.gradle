@@ -747,6 +747,9 @@ afterEvaluate {
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = "UTF-8"
 	options.compilerArgs += ["-parameters"]
+	// Removal gate (#59): an API marked for removal fails the compilation of every source set, instead of a warning
+	// that hides the next one. A use that a library forces gets @SuppressWarnings("removal"), with a comment that says why.
+	options.compilerArgs += ["-Xlint:removal", "-Werror"]
 }
 
 // QA task: runs a full verification pipeline in order
