@@ -80,3 +80,42 @@ test('nothing outside the change logs names the old coordinates or packages', ()
     assert.ok(files.includes('mfe-adapter/src/main/resources/META-INF/spring.factories'));
     assert.deepEqual(files.filter((file) => OLD.test(read(file))), []);
 });
+
+// Each example's MFA is named after its example (#100): its Gradle project and jar are <example>-mfa, the prefix of
+// the example's images, and its Dockerfiles copy that jar
+const EXAMPLE_MFAS = PROJECTS.filter(({ dir }) => /^examples\/[^/]+\/mfa$/.test(dir)).map(({ dir }) => {
+    const example = dir.split('/')[1];
+    return { dir, example, name: `${example.replace(/^mfa-example-/, '').replace(/-mfa$/, '')}-mfa` };
+});
+const projectNameOf = (dir) => (read(`${dir}/settings.gradle`).match(/^rootProject\.name\s*=\s*'([^']*)'/m) || [])[1];
+
+test('the guard sees every example\'s MFA, its images and its Dockerfiles', () => {
+    assert.equal(EXAMPLE_MFAS.length, 6);
+    for (const { dir, example } of EXAMPLE_MFAS) {
+        assert.ok(projectNameOf(dir), dir);
+        assert.ok(filesBelow(`examples/${example}`, /\/docker-compose[^/]*\.ya?ml$/).length > 0, example);
+        assert.ok(filesBelow(dir, /\/Dockerfile[^/.]*$/).length > 0, dir);
+    }
+});
+
+test('every example\'s MFA project is called <example>-mfa', () => {
+    const misnamed = EXAMPLE_MFAS.filter(({ dir, name }) => projectNameOf(dir) !== name)
+        .map(({ dir, name }) => `${dir}: ${projectNameOf(dir)}, not ${name}`);
+    assert.deepEqual(misnamed, []);
+});
+
+test('every example\'s MFA image carries the name of its project', () => {
+    const otherwise = EXAMPLE_MFAS.flatMap(({ example, name }) => filesBelow(`examples/${example}`, /\/docker-compose[^/]*\.ya?ml$/)
+        .flatMap((file) => [...read(file).matchAll(/^\s*image:\s*([^/\s]+)\/mfa:/gm)].map((image) => ({ file, prefix: image[1] })))
+        .filter(({ prefix }) => prefix !== name)
+        .map(({ file, prefix }) => `${file}: ${prefix}/mfa, not ${name}/mfa`));
+    assert.deepEqual(otherwise, []);
+});
+
+test('every example\'s Dockerfiles copy the jar of its own MFA project', () => {
+    const otherwise = EXAMPLE_MFAS.flatMap(({ dir, name }) => filesBelow(dir, /\/Dockerfile[^/.]*$/)
+        .flatMap((file) => [...read(file).matchAll(/build\/libs\/([\w.-]+?)-\*\.jar/g)].map((jar) => ({ file, jar: jar[1] })))
+        .filter(({ jar }) => jar !== name)
+        .map(({ file, jar }) => `${file}: ${jar}-*.jar, not ${name}-*.jar`));
+    assert.deepEqual(otherwise, []);
+});

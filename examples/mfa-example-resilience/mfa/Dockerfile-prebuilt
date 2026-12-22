@@ -1,5 +1,5 @@
 # Pre-built image for the Resilience MFA application
-# Requires: build/libs/mfa-example-resilience-*.jar must exist on the host before building.
+# Requires: build/libs/resilience-mfa-*.jar must exist on the host before building.
 # Build locally first: ./gradlew bootJar -x test --no-daemon
 # Then run: docker compose -f docker-compose.prebuilt.yml up --build
 FROM eclipse-temurin:25.0.5.1_2-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a AS runtime
@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 RUN groupadd -r resilience-mfa && useradd -r -g resilience-mfa resilience-mfa
 
 # Copy the pre-built jar from the host build output
-COPY build/libs/mfa-example-resilience-*.jar app.jar
+COPY build/libs/resilience-mfa-*.jar app.jar
 
 # Change ownership
 RUN chown -R resilience-mfa:resilience-mfa /app

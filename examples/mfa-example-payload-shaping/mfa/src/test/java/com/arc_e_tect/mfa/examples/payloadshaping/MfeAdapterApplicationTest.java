@@ -7,7 +7,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest
 @ActiveProfiles("payload-shaper")
-@DisplayName("MfeAdapterApplication – context loads with vanilla profile")
+@DisplayName("MfeAdapterApplication – context loads with the payload-shaper profile")
 class MfeAdapterApplicationTest {
 
     @Test
