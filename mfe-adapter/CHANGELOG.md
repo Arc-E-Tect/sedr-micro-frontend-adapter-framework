@@ -1,3 +1,9 @@
+## [0.5.5](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.5.4...mfe-adapter-v0.5.5) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** relay no token while token relay is off, also with a TokenRelay of the application's own ([#156](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/156)) ([4884a1f](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/4884a1f71266f658fea76e7f06e14d07960b3a55)), references [#156](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/156)
+
 ## [0.5.4](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.5.3...mfe-adapter-v0.5.4) (2026-12-22)
 
 ### 📝 Documentation
