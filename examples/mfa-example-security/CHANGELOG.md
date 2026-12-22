@@ -1,3 +1,9 @@
+## [0.2.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.2.0...mfa-example-security-v0.2.1) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **examples:** load the security example's API key at runtime, and treat API keys as confidential ([#150](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/150)) ([a1b216b](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/a1b216b3fd45f98c26f7cf4718be2ff6c4d29976)), closes [#83](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/83), references [#150](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/150)
+
 # [0.2.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.1.0...mfa-example-security-v0.2.0) (2026-12-22)
 
 ### 🐛 Bug Fixes
