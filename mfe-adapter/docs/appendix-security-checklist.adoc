@@ -200,35 +200,78 @@ This section maps the MFA security model to common compliance frameworks.
 
 === 6.1 ISO 27001:2022 Mapping
 
-| ISO 27001 Control | MFA Alignment |
-|-------------------|---------------|
-| A.5.15 Access Control | MFA enforces RBAC/ABAC via inner token. |
-| A.5.17 Authentication | MFA validates session cookies and user tokens. |
-| A.5.18 Authorization | MFA and MS enforce authorization at every hop. |
-| A.8.16 Monitoring Activities | AG, MFA, and MS provide full audit trails. |
-| A.8.20 Secure Coding | MFA and MS follow hexagonal architecture boundaries. |
-| A.8.28 Secure Network Architecture | Outer/inner domain separation + mTLS. |
+[cols="1,2",options="header"]
+|===
+|ISO 27001 Control
+|MFA Alignment
+
+|A.5.15 Access Control
+|MFA enforces RBAC/ABAC via inner token.
+
+|A.5.17 Authentication
+|MFA validates session cookies and user tokens.
+
+|A.5.18 Authorization
+|MFA and MS enforce authorization at every hop.
+
+|A.8.16 Monitoring Activities
+|AG, MFA, and MS provide full audit trails.
+
+|A.8.20 Secure Coding
+|MFA and MS follow hexagonal architecture boundaries.
+
+|A.8.28 Secure Network Architecture
+|Outer/inner domain separation + mTLS.
+|===
 
 === 6.2 SOC 2 (Security, Availability, Confidentiality)
 
-| SOC 2 Principle | MFA Alignment |
-|-----------------|---------------|
-| Logical Access Controls | API keys, tokens, mTLS, RBAC/ABAC. |
-| System Operations | MFA absorbs backend changes safely. |
-| Change Management | Independent versioning of MFE/MFA/MS. |
-| Risk Mitigation | Zero-trust boundaries reduce blast radius. |
-| Confidentiality | Inner domain isolation + token scoping. |
+[cols="1,2",options="header"]
+|===
+|SOC 2 Principle
+|MFA Alignment
+
+|Logical Access Controls
+|API keys, tokens, mTLS, RBAC/ABAC.
+
+|System Operations
+|MFA absorbs backend changes safely.
+
+|Change Management
+|Independent versioning of MFE/MFA/MS.
+
+|Risk Mitigation
+|Zero-trust boundaries reduce blast radius.
+
+|Confidentiality
+|Inner domain isolation + token scoping.
+|===
 
 === 6.3 NIST 800-207 Zero Trust Architecture
 
-| Zero Trust Tenet | MFA Alignment |
-|------------------|---------------|
-| All communication is authenticated | API keys, session cookies, tokens, mTLS. |
-| Access is authorized before every action | MFA validates scope + MS validates RBAC/ABAC. |
-| No implicit trust | Outer/inner domain separation. |
-| Continuous verification | Token validation at MFA and MS. |
-| Least privilege | Scoped API keys + RBAC/ABAC claims. |
-| Strong identity | MFA swaps session cookie for user/inner token. |
+[cols="1,2",options="header"]
+|===
+|Zero Trust Tenet
+|MFA Alignment
+
+|All communication is authenticated
+|API keys, session cookies, tokens, mTLS.
+
+|Access is authorized before every action
+|MFA validates scope + MS validates RBAC/ABAC.
+
+|No implicit trust
+|Outer/inner domain separation.
+
+|Continuous verification
+|Token validation at MFA and MS.
+
+|Least privilege
+|Scoped API keys + RBAC/ABAC claims.
+
+|Strong identity
+|MFA swaps session cookie for user/inner token.
+|===
 
 [[security-architecture-diagram]]
 == 7. Security Architecture Diagram
@@ -280,18 +323,96 @@ InnerDNS --> MS
 
 The following table captures key security risks, their impact, and mitigation strategies within the MFA-based architecture.
 
-| Risk ID | Risk Description | Impact | Likelihood | Mitigation |
-|--------|-------------------|--------|------------|------------|
-| R-001 | API key of an MFE abused or compromised | Calls to AG endpoints in the MFE's name; no user data without a session | Medium | - Treat the key as confidential, and don't hardcode it where that can be prevented<br>- Reject an abused key at the AG at once<br>- Replace a rejected key without a new build of the MFE<br>- Rotate keys regularly, and use separate keys per MFE<br>- Keep keys that must stay secret server-side only |
-| R-002 | Missing or weak mTLS between AG and MFA | Impersonation of AG, header spoofing | High | - Enforce mTLS<br>- Use strong certificate management<br>- Reject non-mTLS traffic at MFA |
-| R-003 | Session cookie theft | Account takeover | High | - Use `HttpOnly`, `Secure`, `SameSite` flags<br>- Short session lifetimes<br>- Monitor anomalous login patterns |
-| R-004 | Inner token leakage | Unauthorized internal access | High | - Never expose inner token to MFEs<br>- Restrict token scope<br>- Store tokens only in memory on server side |
-| R-005 | Misconfigured scopes on API keys | Over-privileged MFEs | Medium | - Enforce strict scope checks in AG<br>- Review scopes regularly<br>- Use least-privilege defaults |
-| R-006 | MFA bypass attempts | Direct access to MS | High | - Restrict MS to accept only mTLS from MFA<br>- Network segmentation<br>- Firewall rules |
-| R-007 | Incomplete RBAC/ABAC enforcement | Unauthorized data access | High | - Centralize authorization in AuthZ service<br>- Validate claims in MS<br>- Regular access reviews |
-| R-008 | Logging sensitive data | Data leakage via logs | Medium | - Mask sensitive fields<br>- Apply log retention policies<br>- Restrict log access |
-| R-009 | Weak observability | Undetected attacks | Medium | - Enable distributed tracing<br>- Correlate logs across AG/MFA/MS<br>- Set up alerting on anomalies |
-| R-010 | Configuration drift | Security gaps over time | Medium | - Use IaC (Infrastructure as Code)<br>- Regular security reviews<br>- Automated configuration checks |
+[cols="1,3,3,1,4a",options="header"]
+|===
+|Risk ID
+|Risk Description
+|Impact
+|Likelihood
+|Mitigation
+
+|R-001
+|API key of an MFE abused or compromised
+|Calls to AG endpoints in the MFE's name; no user data without a session
+|Medium
+|* Treat the key as confidential, and don't hardcode it where that can be prevented
+* Reject an abused key at the AG at once
+* Replace a rejected key without a new build of the MFE
+* Rotate keys regularly, and use separate keys per MFE
+* Keep keys that must stay secret server-side only
+
+|R-002
+|Missing or weak mTLS between AG and MFA
+|Impersonation of AG, header spoofing
+|High
+|* Enforce mTLS
+* Use strong certificate management
+* Reject non-mTLS traffic at MFA
+
+|R-003
+|Session cookie theft
+|Account takeover
+|High
+|* Use `HttpOnly`, `Secure`, `SameSite` flags
+* Short session lifetimes
+* Monitor anomalous login patterns
+
+|R-004
+|Inner token leakage
+|Unauthorized internal access
+|High
+|* Never expose inner token to MFEs
+* Restrict token scope
+* Store tokens only in memory on server side
+
+|R-005
+|Misconfigured scopes on API keys
+|Over-privileged MFEs
+|Medium
+|* Enforce strict scope checks in AG
+* Review scopes regularly
+* Use least-privilege defaults
+
+|R-006
+|MFA bypass attempts
+|Direct access to MS
+|High
+|* Restrict MS to accept only mTLS from MFA
+* Network segmentation
+* Firewall rules
+
+|R-007
+|Incomplete RBAC/ABAC enforcement
+|Unauthorized data access
+|High
+|* Centralize authorization in AuthZ service
+* Validate claims in MS
+* Regular access reviews
+
+|R-008
+|Logging sensitive data
+|Data leakage via logs
+|Medium
+|* Mask sensitive fields
+* Apply log retention policies
+* Restrict log access
+
+|R-009
+|Weak observability
+|Undetected attacks
+|Medium
+|* Enable distributed tracing
+* Correlate logs across AG/MFA/MS
+* Set up alerting on anomalies
+
+|R-010
+|Configuration drift
+|Security gaps over time
+|Medium
+|* Use IaC (Infrastructure as Code)
+* Regular security reviews
+* Automated configuration checks
+|===
 
 [[security-faq-auditors]]
 == 9. Security FAQ for Auditors
