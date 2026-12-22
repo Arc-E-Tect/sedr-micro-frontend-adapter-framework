@@ -1,3 +1,9 @@
+## [0.3.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-payload-shaping-v0.3.0...mfa-example-payload-shaping-v0.3.1) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **examples:** name every example's MFA project <example>-mfa, after its images ([#166](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/166)) ([987ede6](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/987ede6d6f6afad94c757963bfd9bca3e12150d0)), closes [#100](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/100), references [#166](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/166)
+
 # [0.3.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-payload-shaping-v0.2.0...mfa-example-payload-shaping-v0.3.0) (2026-12-22)
 
 ### 🐛 Bug Fixes
