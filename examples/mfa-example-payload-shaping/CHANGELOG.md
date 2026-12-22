@@ -1,3 +1,22 @@
+# [0.2.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-payload-shaping-v0.1.0...mfa-example-payload-shaping-v0.2.0) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **examples:** build the same stack every time, fail a broken build, and give every example its own names ([#143](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/143)) ([de1564f](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/de1564ff36d8bc682c00f4c2939147bb67146203)), closes [#33](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/33), references [#143](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/143)
+* expose only health, remove the H2 console, and let Flyway own Family Ties' schema ([#144](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/144)) ([97a8d16](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/97a8d166c651b4e676474c8cb937de6baf33187a)), closes [#34](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/34), references [#144](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/144)
+
+### 📝 Documentation
+
+* make the documentation describe this repository ([#145](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/145)) ([d703bcf](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/d703bcf0c5a9406be2d62e6ba8e91ea9e0589fb3)), closes [#35](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/35), references [#145](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/145)
+
+### BREAKING CHANGE
+
+* a Family Ties database whose tables an earlier version
+  created through Hibernate needs a one-time Flyway baseline
+  (SPRING_FLYWAY_BASELINE_ON_MIGRATE=true, SPRING_FLYWAY_BASELINE_VERSION=1).
+  The reference app and the examples no longer expose /actuator/info and
+  /actuator/metrics on the application port.
+
 # [0.1.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-payload-shaping-v0.0.1...mfa-example-payload-shaping-v0.1.0) (2026-12-21)
 
 ### ✅ Tests
