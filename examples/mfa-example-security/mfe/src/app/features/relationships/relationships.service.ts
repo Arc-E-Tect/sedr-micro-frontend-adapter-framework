@@ -1,4 +1,4 @@
-import { HttpXsrfTokenExtractor } from '@angular/common/http';
+import { HttpErrorResponse, HttpXsrfTokenExtractor } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 
 export interface PersonResponse {
@@ -28,6 +28,7 @@ export interface RelationshipResponse {
  * never reaches the MFA.
  *
  * HttpClient would also send the MFA's CSRF token with a write, so this service does that itself.
+ * Like HttpClient, it rejects a failed request with an HttpErrorResponse, so the component handles both alike.
  */
 @Injectable({ providedIn: 'root' })
 export class RelationshipsService {
@@ -45,24 +46,30 @@ export class RelationshipsService {
         ...(token ? { 'X-XSRF-TOKEN': token } : {})
       },
       body: JSON.stringify(rel)
-    }).then(response => {
-      if (!response.ok) {
-        return response.json().then(err => Promise.reject(err));
-      }
-      return response.json() as Promise<RelationshipResponse>;
-    });
+    }).then(response => answerOf<RelationshipResponse>(response));
   }
 
   findRelations(type: string, lastName: string): Promise<PersonResponse[]> {
     return fetch(
       `/v1/dutch/familyties/relationships/${encodeURIComponent(type)}/lastnames/${encodeURIComponent(lastName)}`,
       { headers: { 'Accept': 'application/json' } }
-    ).then(response => {
-      if (!response.ok) {
-        return response.json().then(err => Promise.reject(err));
-      }
-      return response.json() as Promise<PersonResponse[]>;
-    });
+    ).then(response => answerOf<PersonResponse[]>(response));
   }
 }
 
+/**
+ * The body of a successful answer, or a rejection with an HttpErrorResponse that holds the status and,
+ * if the answer has them, the problem details; an answer without a JSON body leaves the error null.
+ */
+async function answerOf<T>(response: Response): Promise<T> {
+  if (response.ok) {
+    return response.json() as Promise<T>;
+  }
+  const problem = await response.json().catch(() => null);
+  throw new HttpErrorResponse({
+    error: problem,
+    status: response.status,
+    statusText: response.statusText,
+    url: response.url || undefined
+  });
+}
