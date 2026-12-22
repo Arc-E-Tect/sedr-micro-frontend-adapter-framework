@@ -327,13 +327,15 @@ jobs:
           cache: npm
           cache-dependency-path: blue-needle/package-lock.json
 
-      # Real mode starts family-ties' own Docker Compose stack, which needs this secret.
-      - name: Generate the run's secret
+      # Real mode starts family-ties' own Docker Compose stack, which needs these secrets, one per purpose.
+      - name: Generate the run's secrets
         if: matrix.mode == 'real'
         run: |
-          value="$(openssl rand -hex 24)"
-          echo "::add-mask::${value}"
-          echo "SSL_KEYSTORE_PASSWORD=${value}" >> "$GITHUB_ENV"
+          for name in SSL_KEYSTORE_PASSWORD POSTGRES_PASSWORD; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::${value}"
+            echo "${name}=${value}" >> "$GITHUB_ENV"
+          done
 
       - name: Install
         run: npm ci --no-audit --no-fund

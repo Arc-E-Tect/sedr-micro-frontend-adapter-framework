@@ -239,7 +239,7 @@ Reasoning:
 === Security hygiene
 
 * No credentials are committed.
-* Real mode needs `SSL_KEYSTORE_PASSWORD` for the `family-ties` keystore and takes it from the environment only.
+* Real mode needs `SSL_KEYSTORE_PASSWORD` for the `family-ties` keystore and `POSTGRES_PASSWORD` for its database, and takes both from the environment only.
 
 === Separation of responsibilities
 

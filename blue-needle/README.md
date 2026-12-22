@@ -77,7 +77,8 @@ Real mode puts the reference MFA between Blue Needle and `family-ties`, as the p
 export SSL_KEYSTORE_PASSWORD='<your-local-secret>'
 (cd ../family-ties && ./setup-test-env.sh)
 
-# 2. Start family-ties and its database on http://localhost:8080
+# 2. Start family-ties and its database on http://localhost:8080, with a database password of its own
+export POSTGRES_PASSWORD='<another-local-secret>'
 docker compose -f ../family-ties/docker-compose.yml up -d --build app postgres
 
 # 3. Start the reference MFA on http://localhost:8091, without login or token exchange
@@ -114,6 +115,7 @@ npm run smoke:test
 
 # Real mode: start family-ties, the reference MFA and the dev server, run the suite, stop everything
 export SSL_KEYSTORE_PASSWORD='<your-local-secret>'
+export POSTGRES_PASSWORD='<another-local-secret>'
 npm run smoke:test:real
 ```
 
