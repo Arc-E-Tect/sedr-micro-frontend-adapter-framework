@@ -1,3 +1,9 @@
+## [0.5.4](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.5.3...mfe-adapter-v0.5.4) (2026-12-22)
+
+### 📝 Documentation
+
+* **mfe-adapter:** write the security checklist's tables as AsciiDoc tables ([#152](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/152)) ([7078720](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/70787204a0bbe65b65aeb86177c8f4723fb61979)), references [#152](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/152)
+
 ## [0.5.3](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.5.2...mfe-adapter-v0.5.3) (2026-12-22)
 
 ### 🐛 Bug Fixes
