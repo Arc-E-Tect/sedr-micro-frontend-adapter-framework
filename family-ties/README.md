@@ -157,8 +157,8 @@ The E2E environment includes:
 #### Environment Variables
 
 Tests require these variables:
-- From shell environment: `SSL_KEYSTORE_PASSWORD`
-- From `app/src/testE2E/resources/.env`: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `SERVER_PORT`
+- From shell environment: `SSL_KEYSTORE_PASSWORD` and `POSTGRES_PASSWORD`
+- From `app/src/testE2E/resources/.env`: `POSTGRES_DB`, `POSTGRES_USER`, `SERVER_PORT`
 
 Run `./setup-test-env.sh` to generate the `.env` file if it doesn't exist.
 
@@ -244,7 +244,7 @@ See [app/src/main/resources/openapi_familyties.yaml](app/src/main/resources/open
   - **PostgreSQL 19-alpine**: Smaller image size, full ARM64/Apple Silicon support
   - **WireMock 4.0.0-beta.44-1**: Standard image (Alpine variant not available for ARM64)
   - The application sets no Hibernate dialect: Hibernate detects it from the connection, so the same configuration runs on H2 and on PostgreSQL
-- `SSL_KEYSTORE_PASSWORD` is reused for keystore and Postgres; set it via environment or a local `.env` (keep `.env` out of version control)
+- `SSL_KEYSTORE_PASSWORD` protects the keystore and `POSTGRES_PASSWORD` the database, one secret for each; set both in your shell's environment, and the stack refuses to start without `POSTGRES_PASSWORD`
 - WireMock mounts stubs from `app/src/main/resources/wiremock` with response templating enabled; start it alone with `docker-compose up wiremock` to serve the mocked API contract on ports 8089 (HTTP) and 8443 (HTTPS)
 - Docker Compose plugin configuration ensures automatic container cleanup:
   - `stopContainers = true` - stops containers after tests complete

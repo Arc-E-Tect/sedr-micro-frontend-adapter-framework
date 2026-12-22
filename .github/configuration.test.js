@@ -60,3 +60,38 @@ test('Hibernate never changes Family Ties\' schema: the migrations make it', () 
         .map((setting) => `${file}: ${setting[1]}`));
     assert.deepEqual(changing, []);
 });
+
+// One secret per purpose (#115): Family Ties' database password is POSTGRES_PASSWORD, never the keystore's
+const FAMILY_TIES_STACKS = filesBelow('family-ties', /\/docker-compose[^/]*\.ya?ml$/);
+const DATABASE_PASSWORD = /^\s*(POSTGRES_PASSWORD|SPRING_DATASOURCE_PASSWORD):\s*(\S.*)$/gm;
+const databasePasswords = (file) => [...read(file).matchAll(DATABASE_PASSWORD)].map((setting) => ({ file, key: setting[1], value: setting[2].trim() }));
+
+test('the guard sees Family Ties\' stacks and their database passwords', () => {
+    for (const stack of ['family-ties/docker-compose.yml', 'family-ties/docker-compose.prebuilt.yml']) {
+        assert.ok(FAMILY_TIES_STACKS.includes(stack), stack);
+        assert.deepEqual(databasePasswords(stack).map((setting) => setting.key).sort(),
+            ['POSTGRES_PASSWORD', 'SPRING_DATASOURCE_PASSWORD'], stack);
+    }
+});
+
+test('no Family Ties stack uses the keystore password as the database password', () => {
+    const reused = FAMILY_TIES_STACKS.flatMap(databasePasswords)
+        .filter((setting) => /SSL_KEYSTORE_PASSWORD/.test(setting.value))
+        .map((setting) => `${setting.file}: ${setting.key}`);
+    assert.deepEqual(reused, []);
+});
+
+test('Family Ties\' stacks take the database password from POSTGRES_PASSWORD, and refuse to start without it', () => {
+    const otherwise = ['family-ties/docker-compose.yml', 'family-ties/docker-compose.prebuilt.yml']
+        .flatMap(databasePasswords)
+        .filter((setting) => !/^\$\{POSTGRES_PASSWORD:\?[^}]+\}$/.test(setting.value))
+        .map((setting) => `${setting.file}: ${setting.key}: ${setting.value}`);
+    assert.deepEqual(otherwise, []);
+});
+
+test('the Build workflow generates POSTGRES_PASSWORD for Blue Needle\'s real mode, which starts Family Ties\' stack', () => {
+    const workflow = read('.github/workflows/build.yml');
+    const smokeTests = workflow.slice(workflow.indexOf('\n  Blue-Needle-Smoke-Tests:'), workflow.indexOf('\n  Repository-Scripts:'));
+    assert.match(smokeTests, /name: Smoke tests blue-needle/);
+    assert.match(smokeTests, /POSTGRES_PASSWORD/);
+});
