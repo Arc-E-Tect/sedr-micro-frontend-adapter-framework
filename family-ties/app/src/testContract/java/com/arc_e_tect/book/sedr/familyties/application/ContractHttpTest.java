@@ -23,7 +23,7 @@ import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.HttpStatusCodeException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -52,13 +52,13 @@ class ContractHttpTest {
     private JdbcTemplate jdbcTemplate;
 
     private final JsonMapper jsonMapper = new JsonMapper();
-    private RestTemplate restTemplate;
+    private RestClient restClient;
     private String baseUrl;
     private boolean stubbedMode;
 
     @BeforeEach
     void setup() {
-        restTemplate = httpsRestTemplate();
+        restClient = httpsRestClient();
         String override = resolveBaseUrlOverride();
         baseUrl = override != null ? normalizeBaseUrl(override) : "http://localhost:" + port + "/v1/familyties";
         stubbedMode = override != null;
@@ -83,11 +83,10 @@ class ContractHttpTest {
             "lastName", lastName
         ));
 
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl,
             HttpMethod.POST,
-            new HttpEntity<>(payload, jsonHeaders()),
-            String.class
+            new HttpEntity<>(payload, jsonHeaders())
         ));
 
         assertThat(response.getStatusCode().value()).isEqualTo(201);
@@ -112,11 +111,10 @@ class ContractHttpTest {
             "lastName", "Conflict"
         ));
 
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl,
             HttpMethod.POST,
-            new HttpEntity<>(duplicatePayload, jsonHeaders()),
-            String.class
+            new HttpEntity<>(duplicatePayload, jsonHeaders())
         ));
 
         assertProblem(response, 409);
@@ -129,11 +127,10 @@ class ContractHttpTest {
             ensurePersonExists("Jane", "Smith");
         }
 
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl + "/lastnames/Smith",
             HttpMethod.GET,
-            new HttpEntity<>(jsonHeaders()),
-            String.class
+            new HttpEntity<>(jsonHeaders())
         ));
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
@@ -145,11 +142,10 @@ class ContractHttpTest {
 
     @Test
     void getPersonsByUnknownLastName_returns404() {
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl + "/lastnames/Unknown" + UUID.randomUUID(),
             HttpMethod.GET,
-            new HttpEntity<>(jsonHeaders()),
-            String.class
+            new HttpEntity<>(jsonHeaders())
         ));
 
         assertProblem(response, 404);
@@ -163,11 +159,10 @@ class ContractHttpTest {
             ensurePersonExists(firstName, lastName);
         }
 
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl + "/lastnames/" + lastName + "?firstname=" + firstName,
             HttpMethod.DELETE,
-            new HttpEntity<>(jsonHeaders()),
-            String.class
+            new HttpEntity<>(jsonHeaders())
         ));
 
         assertThat(response.getStatusCode().value()).isEqualTo(204);
@@ -177,11 +172,10 @@ class ContractHttpTest {
     void deletePerson_notFound_returns404() {
         String firstName = stubbedMode ? "Missing" : UUID.randomUUID().toString();
         String lastName = stubbedMode ? "Person" : UUID.randomUUID().toString();
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl + "/lastnames/" + lastName + "?firstname=" + firstName,
             HttpMethod.DELETE,
-            new HttpEntity<>(jsonHeaders()),
-            String.class
+            new HttpEntity<>(jsonHeaders())
         ));
 
         assertProblem(response, 404);
@@ -206,11 +200,10 @@ class ContractHttpTest {
             ensurePersonExists(toFirst, toLast);
         }
 
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl + "/relationships",
             HttpMethod.POST,
-            new HttpEntity<>(payload, jsonHeaders()),
-            String.class
+            new HttpEntity<>(payload, jsonHeaders())
         ));
 
         assertThat(response.getStatusCode().value()).isEqualTo(201);
@@ -237,19 +230,17 @@ class ContractHttpTest {
                 "toLastName", lastName,
                 "type", "spouse"
             ));
-            execute(() -> restTemplate.exchange(
+            execute(() -> exchange(
                 baseUrl + "/relationships",
                 HttpMethod.POST,
-                new HttpEntity<>(payload, jsonHeaders()),
-                String.class
+                new HttpEntity<>(payload, jsonHeaders())
             ));
         }
 
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl + "/relationships/spouse/lastnames/" + lastName,
             HttpMethod.GET,
-            new HttpEntity<>(jsonHeaders()),
-            String.class
+            new HttpEntity<>(jsonHeaders())
         ));
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
@@ -268,11 +259,10 @@ class ContractHttpTest {
             "firstName", firstName,
             "lastName", lastName
         ));
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl,
             HttpMethod.POST,
-            new HttpEntity<>(payload, jsonHeaders()),
-            String.class
+            new HttpEntity<>(payload, jsonHeaders())
         ));
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
     }
@@ -319,7 +309,7 @@ class ContractHttpTest {
         return trimmed + "/v1/familyties";
     }
 
-    private RestTemplate httpsRestTemplate() {
+    private RestClient httpsRestClient() {
         try {
             SSLContext sslContext = SSLContextBuilder.create()
                 .loadTrustMaterial(null, TrustAllStrategy.INSTANCE)
@@ -336,10 +326,31 @@ class ContractHttpTest {
                 .build();
             HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory();
             requestFactory.setHttpClient(httpClient);
-            return new RestTemplate(requestFactory);
+            return RestClient.builder().requestFactory(requestFactory).build();
         } catch (Exception e) {
-            throw new IllegalStateException("Unable to create HTTPS RestTemplate", e);
+            throw new IllegalStateException("Unable to create the HTTPS RestClient", e);
         }
+    }
+
+    // The requests of the scenarios; retrieve() throws an HttpStatusCodeException for a 4xx or 5xx answer,
+    // and a ResourceAccessException when no connection is made
+    private ResponseEntity<String> post(String url, HttpEntity<?> request) {
+        return exchange(url, HttpMethod.POST, request);
+    }
+
+    private ResponseEntity<String> get(String url) {
+        return exchange(url, HttpMethod.GET, null);
+    }
+
+    private ResponseEntity<String> exchange(String url, HttpMethod method, HttpEntity<?> request) {
+        RestClient.RequestBodySpec spec = restClient.method(method).uri(url);
+        if (request != null) {
+            spec.headers(headers -> headers.addAll(request.getHeaders()));
+            if (request.getBody() != null) {
+                spec.body(request.getBody());
+            }
+        }
+        return spec.retrieve().toEntity(String.class);
     }
 
     private ResponseEntity<String> execute(java.util.function.Supplier<ResponseEntity<String>> httpCall) {
@@ -380,11 +391,10 @@ class ContractHttpTest {
             "lastName", "Smith"
         ));
 
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl,
             HttpMethod.POST,
-            new HttpEntity<>(payload, jsonHeaders()),
-            String.class
+            new HttpEntity<>(payload, jsonHeaders())
         ));
 
         assertFieldError(assertProblem(response, 400), "#/firstName");
@@ -397,11 +407,10 @@ class ContractHttpTest {
             "lastName", "' OR '1'='1"
         ));
 
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl,
             HttpMethod.POST,
-            new HttpEntity<>(payload, jsonHeaders()),
-            String.class
+            new HttpEntity<>(payload, jsonHeaders())
         ));
 
         assertFieldError(assertProblem(response, 400), "#/lastName");
@@ -409,11 +418,10 @@ class ContractHttpTest {
 
     @Test
     void lookupByLastName_sqlInjection_returnsBadRequest() throws Exception {
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl + "/lastnames/" + "Smith' OR '1'='1",
             HttpMethod.GET,
-            new HttpEntity<>(jsonHeaders()),
-            String.class
+            new HttpEntity<>(jsonHeaders())
         ));
 
         assertProblem(response, 400);
@@ -429,11 +437,10 @@ class ContractHttpTest {
             "type", "parent'; DROP TABLE relationships; --"
         ));
 
-        ResponseEntity<String> response = execute(() -> restTemplate.exchange(
+        ResponseEntity<String> response = execute(() -> exchange(
             baseUrl + "/relationships",
             HttpMethod.POST,
-            new HttpEntity<>(payload, jsonHeaders()),
-            String.class
+            new HttpEntity<>(payload, jsonHeaders())
         ));
 
         assertFieldError(assertProblem(response, 400), "#/type");

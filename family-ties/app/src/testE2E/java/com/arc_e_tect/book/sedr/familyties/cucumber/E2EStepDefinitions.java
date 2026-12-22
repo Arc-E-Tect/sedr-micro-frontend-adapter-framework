@@ -20,7 +20,7 @@ import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import javax.sql.DataSource;
@@ -44,7 +44,7 @@ public class E2EStepDefinitions {
     @Autowired
     private DataSource dataSource;
 
-    private static RestTemplate restTemplate; // Shared across all scenarios
+    private static RestClient restClient; // Shared across all scenarios
     private ResponseEntity<String> response;
     private String baseUrl;
     private final Map<String, UUID> personIds = new HashMap<>();
@@ -59,9 +59,9 @@ public class E2EStepDefinitions {
 
     @Before
     public void setup() {
-        // Initialize RestTemplate once, reuse across scenarios
-        if (restTemplate == null) {
-            restTemplate = httpsRestTemplate();
+        // Initialize the RestClient once, reuse across scenarios
+        if (restClient == null) {
+            restClient = httpsRestClient();
         }
         baseUrl = appBaseUrl + "/v1/familyties";
         personIds.clear();
@@ -102,7 +102,7 @@ public class E2EStepDefinitions {
         return headers;
     }
 
-    private RestTemplate httpsRestTemplate() {
+    private RestClient httpsRestClient() {
         try {
             var sslContext = SSLContextBuilder.create()
                 .loadTrustMaterial(null, TrustAllStrategy.INSTANCE)
@@ -119,19 +119,39 @@ public class E2EStepDefinitions {
                 .build();
             HttpComponentsClientHttpRequestFactory requestFactory = new HttpComponentsClientHttpRequestFactory();
             requestFactory.setHttpClient(httpClient);
-            return new RestTemplate(requestFactory);
+            return RestClient.builder().requestFactory(requestFactory).build();
         } catch (Exception e) {
-            throw new IllegalStateException("Unable to create HTTPS RestTemplate", e);
+            throw new IllegalStateException("Unable to create the HTTPS RestClient", e);
         }
     }
 
-    // Helper method to handle HTTP errors that RestTemplate throws for non-2xx responses
+    // The requests of the scenarios; retrieve() throws an HttpStatusCodeException for a 4xx or 5xx answer,
+    // and a ResourceAccessException when no connection is made
+    private ResponseEntity<String> post(String url, HttpEntity<?> request) {
+        return exchange(url, HttpMethod.POST, request);
+    }
+
+    private ResponseEntity<String> get(String url) {
+        return exchange(url, HttpMethod.GET, null);
+    }
+
+    private ResponseEntity<String> exchange(String url, HttpMethod method, HttpEntity<?> request) {
+        RestClient.RequestBodySpec spec = restClient.method(method).uri(url);
+        if (request != null) {
+            spec.headers(headers -> headers.addAll(request.getHeaders()));
+            if (request.getBody() != null) {
+                spec.body(request.getBody());
+            }
+        }
+        return spec.retrieve().toEntity(String.class);
+    }
+
+    // Turns the HttpStatusCodeException that a 4xx or 5xx answer throws into that answer
     private <T> ResponseEntity<T> safeExecute(java.util.function.Supplier<ResponseEntity<T>> httpCall) {
         try {
             return httpCall.get();
         } catch (HttpStatusCodeException e) {
-            // RestTemplate throws exceptions for 4xx/5xx, but we want to capture the response
-            return ResponseEntity.status(e.getStatusCode())
+                        return ResponseEntity.status(e.getStatusCode())
                     .headers(e.getResponseHeaders())
                     .body((T) e.getResponseBodyAsString());
         }
@@ -262,7 +282,7 @@ public class E2EStepDefinitions {
         );
         
         HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
-        response = timedExecute(() -> safeExecute(() -> restTemplate.postForEntity(baseUrl, request, String.class)));
+        response = timedExecute(() -> safeExecute(() -> post(baseUrl, request)));
     }
 
     @When("I attempt to register the person with first name {string} and lastname {string} over http")
@@ -276,7 +296,7 @@ public class E2EStepDefinitions {
         String httpBase = toHttpBaseUrl();
         try {
             lastException = null;
-            response = restTemplate.postForEntity(httpBase, request, String.class);
+            response = post(httpBase, request);
         } catch (ResourceAccessException | HttpStatusCodeException e) {
             lastException = e;
             response = null;
@@ -288,7 +308,7 @@ public class E2EStepDefinitions {
         String httpBase = toHttpBaseUrl();
         try {
             lastException = null;
-            response = restTemplate.getForEntity(httpBase + "/lastnames/" + lastName, String.class);
+            response = get(httpBase + "/lastnames/" + lastName);
         } catch (ResourceAccessException | HttpStatusCodeException e) {
             lastException = e;
             response = null;
@@ -302,7 +322,7 @@ public class E2EStepDefinitions {
                 .toUriString();
         try {
             lastException = null;
-            response = restTemplate.exchange(url, HttpMethod.DELETE, null, String.class);
+            response = exchange(url, HttpMethod.DELETE, null);
         } catch (ResourceAccessException | HttpStatusCodeException e) {
             lastException = e;
             response = null;
@@ -312,7 +332,7 @@ public class E2EStepDefinitions {
     @When("I look up family members with lastname {string}")
     public void iRetrieveFamilyMembersByLastname(String lastName) {
         String url = baseUrl + "/lastnames/" + lastName;
-        response = timedExecute(() -> safeExecute(() -> restTemplate.getForEntity(url, String.class)));
+        response = timedExecute(() -> safeExecute(() -> get(url)));
     }
 
     @When("I look up family members with lastname {string} with page {int} and size {int}")
@@ -321,7 +341,7 @@ public class E2EStepDefinitions {
                 .queryParam("page", page)
                 .queryParam("size", size)
                 .toUriString();
-        response = timedExecute(() -> safeExecute(() -> restTemplate.getForEntity(url, String.class)));
+        response = timedExecute(() -> safeExecute(() -> get(url)));
     }
 
     @When("I remove the person with first name {string} and lastname {string}")
@@ -329,7 +349,7 @@ public class E2EStepDefinitions {
         String url = UriComponentsBuilder.fromUriString(baseUrl + "/lastnames/" + lastName)
                 .queryParam("firstname", firstName)
                 .toUriString();
-        response = timedExecute(() -> safeExecute(() -> restTemplate.exchange(url, HttpMethod.DELETE, null, String.class)));
+        response = timedExecute(() -> safeExecute(() -> exchange(url, HttpMethod.DELETE, null)));
     }
 
     @Then("the person with first name {string} and lastname {string} is now registered")
@@ -483,7 +503,7 @@ public class E2EStepDefinitions {
         );
         
         HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
-        response = timedExecute(() -> safeExecute(() -> restTemplate.postForEntity(baseUrl + "/relationships", request, String.class)));
+        response = timedExecute(() -> safeExecute(() -> post(baseUrl + "/relationships", request)));
     }
 
             @When("I attempt to record a {string} relationship from {string} to {string} over http")
@@ -499,7 +519,7 @@ public class E2EStepDefinitions {
                 HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
                 try {
                     lastException = null;
-                    response = restTemplate.postForEntity(toHttpBaseUrl() + "/relationships", request, String.class);
+                    response = post(toHttpBaseUrl() + "/relationships", request);
                 } catch (ResourceAccessException | HttpStatusCodeException e) {
                     lastException = e;
                     response = null;
@@ -509,7 +529,7 @@ public class E2EStepDefinitions {
     @When("I look up {string} relationships for lastname {string}")
     public void iRetrieveRelationshipsByLastname(String relationshipType, String lastName) {
         String url = baseUrl + "/relationships/" + relationshipType + "/lastnames/" + lastName;
-        response = timedExecute(() -> safeExecute(() -> restTemplate.getForEntity(url, String.class)));
+        response = timedExecute(() -> safeExecute(() -> get(url)));
     }
 
     @When("I attempt to look up {string} relationships for lastname {string} over http")
@@ -517,7 +537,7 @@ public class E2EStepDefinitions {
         String url = toHttpBaseUrl() + "/relationships/" + relationshipType + "/lastnames/" + lastName;
         try {
             lastException = null;
-            response = restTemplate.getForEntity(url, String.class);
+            response = get(url);
         } catch (ResourceAccessException | HttpStatusCodeException e) {
             lastException = e;
             response = null;
@@ -530,7 +550,7 @@ public class E2EStepDefinitions {
         lastResponseTimeMillis = 0L;
         String url = baseUrl + "/lastnames/" + lastName;
         for (int i = 0; i < requestCount; i++) {
-            response = timedExecute(() -> safeExecute(() -> restTemplate.getForEntity(url, String.class)));
+            response = timedExecute(() -> safeExecute(() -> get(url)));
         }
     }
 
@@ -633,13 +653,13 @@ public class E2EStepDefinitions {
             firstName, lastName
         );
         HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
-        response = timedExecute(() -> safeExecute(() -> restTemplate.postForEntity(baseUrl, request, String.class)));
+        response = timedExecute(() -> safeExecute(() -> post(baseUrl, request)));
     }
 
     @When("I attempt to look up family members with lastname {string}")
     public void iAttemptToLookupWithLastname(String lastName) {
         String url = baseUrl + "/lastnames/" + lastName;
-        response = timedExecute(() -> safeExecute(() -> restTemplate.getForEntity(url, String.class)));
+        response = timedExecute(() -> safeExecute(() -> get(url)));
     }
 
     @When("I attempt to record a relationship with type {string} from {string} to {string}")
@@ -653,7 +673,7 @@ public class E2EStepDefinitions {
         );
         
         HttpEntity<String> request = new HttpEntity<>(requestBody, jsonHeaders());
-        response = timedExecute(() -> safeExecute(() -> restTemplate.postForEntity(baseUrl + "/relationships", request, String.class)));
+        response = timedExecute(() -> safeExecute(() -> post(baseUrl + "/relationships", request)));
     }
 
     @Then("the request is rejected with bad request")

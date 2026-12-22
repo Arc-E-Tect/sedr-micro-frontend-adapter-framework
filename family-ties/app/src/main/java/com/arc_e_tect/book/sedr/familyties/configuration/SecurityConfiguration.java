@@ -29,6 +29,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.AuthenticationEntryPointFailureHandler;
+import org.springframework.web.client.RestOperations;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
@@ -113,10 +114,13 @@ public class SecurityConfiguration {
             String issuer = required("issuer-uri", jwt.getIssuerUri());
             List<String> audiences = required("audiences", jwt.getAudiences());
 
+            // A RestTemplate, which Spring Framework 7.1 marks for removal: Spring Security 7.2's decoder takes only
+            // RestOperations, so the removal gate lets this one use pass (#103 switches once it takes a RestClient)
+            @SuppressWarnings("removal")
+            RestOperations keys = new RestTemplate(httpClient);
             // The validator checks the type: at+jwt, which the decoder itself would refuse
             NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
-                    // A RestTemplate, which Spring Framework 7.1 marks for removal: the decoder takes nothing else
-                    .restOperations(new RestTemplate(httpClient))
+                    .restOperations(keys)
                     .validateType(false)
                     .build();
             decoder.setJwtValidator(JwtValidators.createAtJwtValidator()
