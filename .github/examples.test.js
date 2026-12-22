@@ -169,3 +169,58 @@ test('an example MFE builds the Angular project it is named after', () => {
     });
     assert.deepEqual(otherTargets, []);
 });
+
+// The examples' API descriptions are linted with a configuration that the Redocly CLI finds and that
+// checks what the recommended ruleset checks (#77)
+const OPENAPI_FOLDERS = EXAMPLES
+    .map((example) => `examples/${example}/openapi`)
+    .filter((folder) => fs.existsSync(path.join(root, folder)));
+const SPECS = (folder) => fs.readdirSync(path.join(root, folder))
+    .filter((file) => /\.ya?ml$/.test(file) && !/redocly/.test(file));
+
+test('the guard sees the API descriptions of every example', () => {
+    assert.equal(OPENAPI_FOLDERS.length, EXAMPLES.length, 'every example has an openapi folder');
+    for (const folder of OPENAPI_FOLDERS) {
+        assert.ok(SPECS(folder).length > 0, `${folder} holds API descriptions`);
+    }
+});
+
+test('every example lints its API descriptions with a redocly.yaml that the CLI finds', () => {
+    for (const folder of OPENAPI_FOLDERS) {
+        assert.ok(fs.existsSync(path.join(root, folder, 'redocly.yaml')), `${folder}/redocly.yaml exists`);
+        assert.ok(!fs.existsSync(path.join(root, folder, '.redocly.yaml')),
+            `${folder}/.redocly.yaml is gone: the CLI doesn't find it by itself`);
+    }
+});
+
+test('every example\'s Redocly configuration extends the recommended ruleset and names every description', () => {
+    for (const folder of OPENAPI_FOLDERS) {
+        assert.ok(fs.existsSync(path.join(root, folder, 'redocly.yaml')), `${folder}/redocly.yaml exists`);
+        const configuration = read(`${folder}/redocly.yaml`);
+        assert.match(configuration, /^extends:\s*\n\s+- recommended\s*$/m, `${folder}/redocly.yaml extends recommended`);
+        assert.doesNotMatch(configuration, /^theme:/m, `${folder}/redocly.yaml has no theme key, which the CLI doesn't expect`);
+        for (const spec of SPECS(folder)) {
+            assert.match(configuration, new RegExp(`^\\s+root: ${spec.replace('.', '\\.')}\\s*$`, 'm'),
+                `${folder}/redocly.yaml names ${spec} under apis`);
+        }
+    }
+});
+
+test('the security example checks that every operation is secured', () => {
+    const configuration = 'examples/mfa-example-security/openapi/redocly.yaml';
+    assert.ok(fs.existsSync(path.join(root, configuration)), `${configuration} exists`);
+    assert.doesNotMatch(read(configuration), /security-defined:\s*off/);
+});
+
+test('every example API description names its license', () => {
+    for (const folder of OPENAPI_FOLDERS) {
+        for (const spec of SPECS(folder)) {
+            assert.match(read(`${folder}/${spec}`), /^info:\s*\n(?:[ ]{2,}.*\n|\s*\n)*?[ ]{2}license:/m,
+                `${folder}/${spec} has info.license`);
+        }
+    }
+});
+
+test('the contract-drift example\'s Publisher lints with the example\'s redocly.yaml', () => {
+    assert.match(read('examples/mfa-example-contract-drift/apionly.yaml'), /^\s+lint: openapi\/redocly\.yaml\s*$/m);
+});

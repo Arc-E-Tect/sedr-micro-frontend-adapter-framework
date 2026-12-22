@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -132,10 +133,19 @@ class DriftTest {
         assertThat(failingBuild().getOutput())
                 .contains("Execution failed for task ':publishApiContract'")
                 .contains("mfa-api changed since the merge-base with main")
-                .contains("but its version is still 1.0.0");
+                .contains("but its version is still " + contractVersion());
     }
 
     // ---------------------------------------------------------------------------------------
+
+    /** The contract's version as the example has it, which a changed contract must raise. */
+    private static String contractVersion() throws IOException {
+        Properties bundle = new Properties();
+        try (var reader = Files.newBufferedReader(EXAMPLE.resolve("openapi/mfa-api.bundle.properties"))) {
+            bundle.load(reader);
+        }
+        return bundle.getProperty("version");
+    }
 
     private void change(String file, UnaryOperator<String> edit) throws IOException {
         Path path = copy.resolve(file);

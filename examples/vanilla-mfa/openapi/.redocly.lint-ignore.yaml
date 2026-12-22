@@ -1,0 +1,14 @@
+# What the recommended ruleset reports here on purpose, by location, so that a new case is still reported:
+# - the server is localhost, because the example runs on your machine;
+# - /actuator/health answers 200 or 503, never a 4xx.
+# Regenerate with: npx @redocly/cli lint --generate-ignore-file, in this folder, and keep these reasons.
+ms-api.yaml:
+  no-server-example.com:
+    - '#/servers/0/url'
+  operation-4xx-response:
+    - '#/paths/~1actuator~1health/get/responses'
+mfa-api.yaml:
+  no-server-example.com:
+    - '#/servers/0/url'
+  operation-4xx-response:
+    - '#/paths/~1actuator~1health/get/responses'

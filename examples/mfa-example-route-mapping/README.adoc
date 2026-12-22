@@ -140,6 +140,17 @@ npm ci
 npm test
 ----
 
+=== API descriptions (Redocly lint)
+
+[source,bash]
+----
+cd openapi
+npx @redocly/cli lint
+----
+
+`redocly.yaml` extends Redocly's `recommended` ruleset and names both descriptions.
+`.redocly.lint-ignore.yaml` lists, by location and with the reason, what the example reports on purpose, such as its localhost server.
+
 == Field-Name Mapping
 
 [cols="1,1", options="header"]

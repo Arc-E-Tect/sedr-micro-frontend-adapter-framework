@@ -10,7 +10,7 @@ sources:
 
 defaults:
   openapi:
-    lint: openapi/.redocly.yaml
+    lint: openapi/redocly.yaml
     outputName: openapi.yaml
 
 build:

@@ -1,0 +1,16 @@
+# Lint with: npx @redocly/cli lint, in this folder
+apis:
+  ms-api@v1:
+    root: ms-api.yaml
+  mfa-api@v1:
+    root: mfa-api.yaml
+
+extends:
+  - recommended
+
+rules:
+  # Like vanilla-mfa, this example has no authentication: security is shown in mfa-example-security
+  security-defined: off
+  no-unused-components: warn
+  operation-operationId: warn
+  operation-summary: warn

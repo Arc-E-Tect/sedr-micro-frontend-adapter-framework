@@ -14,6 +14,9 @@ info:
   contact:
     name: Arc-E-Tect
     url: https://arc-e-tect.com
+  license:
+    name: MIT
+    identifier: MIT
 
 servers:
   - url: http://localhost:8081

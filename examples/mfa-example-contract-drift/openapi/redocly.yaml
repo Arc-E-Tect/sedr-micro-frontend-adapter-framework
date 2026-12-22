@@ -1,3 +1,8 @@
+# Lint with: npx @redocly/cli lint, in this folder; the Publisher lints with it in the build (apionly.yaml)
+apis:
+  mfa-api@v1:
+    root: mfa-api.yaml
+
 extends:
   - recommended
 

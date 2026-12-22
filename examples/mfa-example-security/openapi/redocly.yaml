@@ -1,16 +1,12 @@
+# Lint with: npx @redocly/cli lint, in this folder
 apis:
   ms-api@v1:
     root: ms-api.yaml
   mfa-api@v1:
     root: mfa-api.yaml
 
-theme:
-  openapi:
-    generateCodeSamples:
-      languages:
-        - lang: curl
-        - lang: JavaScript
-        - lang: Java
+extends:
+  - recommended
 
 rules:
   no-unused-components: warn
