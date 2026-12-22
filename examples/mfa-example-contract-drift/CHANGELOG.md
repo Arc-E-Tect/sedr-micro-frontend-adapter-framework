@@ -1,3 +1,13 @@
+# [0.2.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-contract-drift-v0.1.2...mfa-example-contract-drift-v0.2.0) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* give the framework the coordinates com.arc-e-tect:mfe-adapter and packages of its own below com.arc_e_tect.mfa ([#162](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/162)) ([68b004e](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/68b004e9aaec41f0bcec252ed7e31acc3816beea)), closes [#37](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/37), references [#162](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/162) [#37](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/37)
+
+### BREAKING CHANGE
+
+* the framework's coordinates are com.arc-e-tect:mfe-adapter instead of com.arctect:mfe-adapter, and its package is com.arc_e_tect.mfa.framework instead of com.arc_e_tect.book.sedr.mfeadapter.
+
 ## [0.1.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-contract-drift-v0.1.1...mfa-example-contract-drift-v0.1.2) (2026-12-22)
 
 ### 🐛 Bug Fixes
