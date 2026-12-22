@@ -1,3 +1,9 @@
+## [0.1.3](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/family-ties-v0.1.2...family-ties-v0.1.3) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **family-ties:** give the database a password of its own, not the keystore's ([#157](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/157)) ([54b260b](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/54b260bab767454d343c908e266424a14591202a)), references [#157](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/157)
+
 ## [0.1.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/family-ties-v0.1.1...family-ties-v0.1.2) (2026-12-22)
 
 ### 📝 Documentation
