@@ -7,7 +7,7 @@ FROM eclipse-temurin:25.0.5.1_2-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d
 WORKDIR /workspace
 
 # Copy the Gradle wrapper and build files first (these change rarely)
-COPY mfe-adapter/settings.gradle mfe-adapter/build.gradle ./mfe-adapter/
+COPY mfe-adapter/settings.gradle mfe-adapter/build.gradle mfe-adapter/gradle.properties ./mfe-adapter/
 COPY mfe-adapter/reference-app/build.gradle ./mfe-adapter/reference-app/
 # gradle.properties holds the contract's version and apionly.lock the contract this MFA builds against.
 # The image only needs bootJar: the contract and the npm tools are used by check, in CI.

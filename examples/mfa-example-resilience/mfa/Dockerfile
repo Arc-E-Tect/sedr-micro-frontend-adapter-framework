@@ -7,7 +7,7 @@ FROM eclipse-temurin:25.0.5.1_2-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d
 WORKDIR /workspace
 
 # Copy the Gradle wrapper and build files first (these change rarely)
-COPY mfe-adapter/settings.gradle mfe-adapter/build.gradle ./mfe-adapter/
+COPY mfe-adapter/settings.gradle mfe-adapter/build.gradle mfe-adapter/gradle.properties ./mfe-adapter/
 COPY mfe-adapter/reference-app/build.gradle ./mfe-adapter/reference-app/
 COPY examples/mfa-example-resilience/mfa/gradlew examples/mfa-example-resilience/mfa/settings.gradle examples/mfa-example-resilience/mfa/build.gradle examples/mfa-example-resilience/mfa/gradle.properties ./examples/mfa-example-resilience/mfa/
 COPY examples/mfa-example-resilience/mfa/gradle/ ./examples/mfa-example-resilience/mfa/gradle/

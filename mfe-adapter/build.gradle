@@ -173,10 +173,9 @@ tasks.named('check') { dependsOn(tasks.named('pitest')) }
 // Coordinates gate (#37): the jar that applications depend on is com.arc-e-tect:mfe-adapter, at the version that the
 // release workflow writes into gradle.properties (0.0.0 in git), and holds only the framework's package
 // com.arc_e_tect.mfa.framework, the Java spelling of the group.
-def releasedVersion = new Properties().with { props ->
-    file('gradle.properties').withInputStream { props.load(it) }
-    props.getProperty('version')
-}
+// The version is read lazily, when the gate runs: a consumer that builds the framework from source without its
+// gradle.properties, as an image of an example may, still configures the build (#164).
+def releasedVersion = providers.gradleProperty('version').orElse('none in gradle.properties')
 tasks.register('verifyCoordinates') {
     group = 'verification'
     description = 'Checks the coordinates and the package of the framework\'s jar.'
@@ -186,16 +185,17 @@ tasks.register('verifyCoordinates') {
     inputs.property('coordinates', coordinates)
     inputs.property('releasedVersion', releasedVersion)
     doLast {
+        def released = releasedVersion.get()
         def problems = []
-        def expected = "com.arc-e-tect:mfe-adapter:${releasedVersion}"
+        def expected = "com.arc-e-tect:mfe-adapter:${released}"
         if (coordinates != expected) {
             problems << "the coordinates are ${coordinates}, not ${expected}"
         }
-        if (!(releasedVersion ==~ /\d+\.\d+\.\d+/)) {
-            problems << "the version ${releasedVersion} in gradle.properties is no semantic version"
+        if (!(released ==~ /\d+\.\d+\.\d+/)) {
+            problems << "the version ${released} in gradle.properties is no semantic version"
         }
         def jar = jarFile.get().asFile
-        if (jar.name != "mfe-adapter-${releasedVersion}.jar") {
+        if (jar.name != "mfe-adapter-${released}.jar") {
             problems << "the jar is named ${jar.name}"
         }
         def elsewhere = new java.util.zip.ZipFile(jar).withCloseable { zip ->
