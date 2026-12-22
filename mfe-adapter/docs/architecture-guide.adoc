@@ -489,7 +489,7 @@ The MFE Adapter requires:
 | Production-grade defaults: mTLS on, with one PEM SSL bundle from files that the platform provides; H2 in-memory, server port 8443, SSL on.
 
 | `local`
-| Developer machine: mTLS disabled, plain HTTP port 8080, H2 console enabled.
+| Developer machine: mTLS disabled, plain HTTP port 8080.
 
 | `test`
 | JUnit / Spring Test: random port, mTLS disabled, H2 in-memory.

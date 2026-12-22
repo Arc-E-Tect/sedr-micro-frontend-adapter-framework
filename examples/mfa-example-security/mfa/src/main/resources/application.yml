@@ -48,7 +48,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        # Only health, which the MFEs call through the MFA; anything more belongs on a management port of
+        # its own (management.server.port), never on this one (see the deployment guide)
+        include: health
   endpoint:
     health:
       show-details: when-authorized

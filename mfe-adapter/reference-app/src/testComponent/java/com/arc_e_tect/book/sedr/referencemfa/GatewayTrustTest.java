@@ -74,7 +74,11 @@ class GatewayTrustTest {
     }
 
     @Nested
-    @TestPropertySource(properties = "mfe-adapter.security.session.enabled=false")
+    @TestPropertySource(properties = {
+            "mfe-adapter.security.session.enabled=false",
+            // info is off by default; exposed here to prove that an opted-in info endpoint needs no gateway
+            "management.endpoints.web.exposure.include=health,info"
+    })
     @DisplayName("with sessions off")
     class SessionsOff {
 
@@ -147,7 +151,7 @@ class GatewayTrustTest {
         }
 
         @Test
-        @DisplayName("the info endpoint needs no gateway")
+        @DisplayName("the info endpoint, when exposed, needs no gateway")
         void info_needsNoGateway() throws Exception {
             mockMvc.perform(get("/actuator/info"))
                     .andExpect(status().isOk());

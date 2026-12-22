@@ -19,7 +19,8 @@ spring:
     password: ${H2_PASSWORD}
   jpa:
     hibernate:
-      ddl-auto: update
+      # The migrations in db/migration make the schema; Hibernate only checks the entities against it
+      ddl-auto: validate
     properties:
       hibernate:
         # No dialect: Hibernate detects it from the connection, H2 here and PostgreSQL in the containers
@@ -36,12 +37,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health
 
 server:
   port: 8080
-  error:
-    include-message: always
 
 familyties:
   pagination:

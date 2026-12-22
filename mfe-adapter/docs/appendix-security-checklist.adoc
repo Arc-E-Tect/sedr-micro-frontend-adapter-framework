@@ -158,6 +158,9 @@ The framework's security capabilities are off until switched on under `mfe-adapt
 - [ ] Distributed tracing is enabled (AG → MFA → MS).
 - [ ] Security events are correlated across layers.
 - [ ] Failed authentication attempts are monitored.
+- [ ] Only `/actuator/health` is reachable on the application port; other actuator endpoints sit on a separate management port that only the platform can reach.
+- [ ] Error responses carry no exception messages (`server.error.include-message` is not `always`).
+- [ ] No database console (such as the H2 console) is enabled.
 
 === 5.3 Secrets Management
 - [ ] All secrets stored in a secure vault.

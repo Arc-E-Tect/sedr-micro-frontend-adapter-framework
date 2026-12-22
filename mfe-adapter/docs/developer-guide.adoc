@@ -84,7 +84,6 @@ Run:
 ----
 
 The reference MFA starts on port 8080, without TLS and with the mutual TLS check off.
-The H2 console is available at http://localhost:8080/h2-console.
 
 == Project Structure
 
