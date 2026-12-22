@@ -94,7 +94,7 @@ Its jobs check the projects of the repository:
 | Test and build | `npm ci`, `npm test` and `npm run build` in each Angular app: `blue-needle` and each example's `mfe` | the same commands in that folder |
 | Stack tests family-ties | `testContract`, `testSystem`, `testSystemWiremock`, `testContractWiremock` and `testE2E` against Docker Compose stacks | `./setup-test-env.sh`, then the same Gradle tasks in `family-ties`; see [family-ties/SYSTEM_TESTING.md](family-ties/SYSTEM_TESTING.md) |
 | Smoke tests blue-needle | the smoke suite in stubs mode and in real mode | `npm run smoke:test` and `npm run smoke:test:real` in `blue-needle`; see [blue-needle/README.md](blue-needle/README.md) |
-| Test the repository's scripts | the tests of the Git hooks, the release scripts and the CI rules | `node --test .githooks/*.test.js release/*.test.js .github/*.test.js` |
+| Test the repository's scripts | the tests of the Git hooks, the release scripts and the CI rules, and a configuration of the framework's build without its `gradle.properties`, as the examples' images build it (it needs Java) | `node --test .githooks/*.test.js release/*.test.js .github/*.test.js` |
 | Scan for secrets | gitleaks over the pull request's commits, or over `main`'s whole history | `gitleaks git --redact .` |
 
 The repository's own tests, in `.github`, `.githooks` and `release`, and the framework's coordinates gate, guard rules such as the packages of every project and the jobs a change runs.
