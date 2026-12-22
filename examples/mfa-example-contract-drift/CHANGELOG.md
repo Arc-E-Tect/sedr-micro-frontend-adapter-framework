@@ -1,3 +1,9 @@
+## [0.1.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-contract-drift-v0.1.1...mfa-example-contract-drift-v0.1.2) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **examples:** lint the API descriptions with a Redocly configuration that works ([#148](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/148)) ([f6875b9](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/f6875b9d9c232bd88036ce1f612829b5f0622d6a)), closes [#77](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/77), references [#148](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/148)
+
 ## [0.1.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-contract-drift-v0.1.0...mfa-example-contract-drift-v0.1.1) (2026-12-22)
 
 ### 📝 Documentation
