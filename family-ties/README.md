@@ -27,7 +27,14 @@ export POSTGRES_DB=familyties
 export POSTGRES_USER=familyties
 export POSTGRES_PASSWORD="your-strong-password"
 export SSL_KEYSTORE_PASSWORD="your-ssl-password"
-# Then manually generate keystores (see ZERO_CREDENTIALS_POLICY.md)
+# Then generate the keystores of the system and E2E tests by hand
+for dir in app/src/testSystem/resources/ssl app/src/testE2E/resources/ssl; do
+  mkdir -p "$dir"
+  keytool -genkeypair -alias familyties -keyalg RSA -keysize 2048 \
+    -storetype PKCS12 -keystore "$dir/keystore.p12" \
+    -storepass "$SSL_KEYSTORE_PASSWORD" -keypass "$SSL_KEYSTORE_PASSWORD" -validity 3650 \
+    -dname "CN=localhost, OU=Test, O=FamilyTies, L=City, ST=State, C=US"
+done
 ```
 
 The setup script will:

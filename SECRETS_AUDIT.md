@@ -6,19 +6,18 @@ This document tracks the implementation and verification of the zero-credentials
 
 ### Configuration Files Audit
 
-| File | Location | Status | Notes |
-|------|----------|--------|-------|
-| application.yml | src/main/resources/ | ✅ N/A | Example template - no credentials to audit |
-| .env.example | Repository root | ✅ Template | Placeholder values only |
-| build.gradle | Repository root | ✅ Compliant | No hardcoded test credentials |
+| What | Status | Details |
+|------|--------|---------|
+| Application configuration (`application*.yml`) of every project | ✅ Compliant | Secrets are `${VAR}` references with no default but an empty one; gitleaks' `literal-credential-in-configuration` rule checks every change. Verified 2026-12-22 (#146). |
+| Docker Compose files | ✅ Compliant | Secrets come from the environment, as `${VAR}` or, in the security example, as `${VAR:?}`, which stops the stack when one is missing; keys are mounted files. Verified 2026-12-22 (#146). |
+| `.env` files | ✅ None committed | Gitignored; Family Ties' `setup-test-env.sh` writes one with settings that are not secret, and never a secret, as its committed `app/src/testE2E/resources/.env.example` shows. Verified 2026-12-22 (#146). |
+| Keystores and keys | ✅ None committed | Generated locally and in CI; the pre-commit hook blocks keystore files by extension. Verified 2026-12-22 (#146). |
+
+The secrets the repository uses, and where each is documented, are listed in [ZERO_CREDENTIALS_POLICY.md](ZERO_CREDENTIALS_POLICY.md#the-secrets-this-repository-uses).
 
 ### Test Files Audit
 
-| Category | Status | Details |
-|----------|--------|---------|
-| Java test code | ✅ N/A | New repository - no test credentials |
-| Test resources | ✅ N/A | New repository - no credentials |
-| Integration tests | ✅ N/A | New repository - no credentials |
+Test code and test resources are scanned like every other file: by gitleaks on every commit and in CI, with the findings of the history that are not secrets listed in `.gitleaksignore` (see Secret Scanning in CI).
 
 ### CI/CD Configuration Audit
 
@@ -43,7 +42,7 @@ This document tracks the implementation and verification of the zero-credentials
 | Secret detection enabled (gitleaks, `.gitleaks.toml`) | ✅ Active | 2026-12-18 (#24) |
 | Keystore file blocking | ✅ Active | 2026-12-18 (#24) |
 | Workflow validation (actionlint) | ✅ Active | Initial setup |
-| UTF-8 BOM detection | ✅ Active | Initial setup |
+| UTF-8 BOM detection in `package.json` and `package-lock.json` | ✅ Active | Initial setup |
 
 ## Test Results
 
@@ -57,30 +56,10 @@ node --test .githooks/*.test.js
 
 They check that keystores, secrets in configuration files and in code, and weak credentials written as they are, are refused; that placeholders, references, empty values and paths are accepted; and that a commit without gitleaks is refused.
 
-### Build Tests
+## Keeping This Audit Current
 
-```bash
-Test 1: Gradle build succeeds
-✅ PASS - ./gradlew build completes without error
-
-Test 2: Tests pass without credentials
-✅ PASS - Tests run using environment variable defaults
-```
-
-## Compliance Summary
-
-- **Total files scanned**: N/A (new repository)
-- **Credentials found**: 0
-- **Violations**: 0
-- **Compliance rate**: 100%
-
-## Next Steps
-
-1. ✅ Pre-commit hook installed and tested
-2. ✅ Policies documented (SECRETS_POLICY.md, ZERO_CREDENTIALS_POLICY.md)
-3. ✅ .env.example created
-4. ⏳ Real application code added (will be audited as added)
-5. ⏳ Regular audits (quarterly or as requested)
+Each row says when it was last verified, and in which issue.
+A change that adds a secret adds it to the table in [ZERO_CREDENTIALS_POLICY.md](ZERO_CREDENTIALS_POLICY.md#the-secrets-this-repository-uses), and documents it in the project's README.
 
 ## Related Documentation
 

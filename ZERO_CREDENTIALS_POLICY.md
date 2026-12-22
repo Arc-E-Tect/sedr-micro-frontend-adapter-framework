@@ -29,25 +29,19 @@ All configuration files use environment variable placeholders:
 
 ```yaml
 # ✅ CORRECT - Uses environment variables
-database:
-  password: ${DATABASE_PASSWORD}
+spring:
+  datasource:
+    password: ${POSTGRES_PASSWORD}
 
 # ❌ WRONG - Hardcoded test credentials (will be blocked by pre-commit hook)
-database:
-  password: testpassword
+spring:
+  datasource:
+    password: testpassword
 ```
 
-### Build Script (Gradle)
+### Build Scripts
 
-Test credentials are passed through from environment variables with **NO hardcoded defaults**:
-
-```gradle
-tasks.withType(Test).configureEach {
-    // Environment variables - must be set via .env file or shell environment
-    environment 'DATABASE_PASSWORD', System.getenv('DATABASE_PASSWORD')
-    environment 'API_KEY', System.getenv('API_KEY')
-}
-```
+Build scripts pass secrets on from the environment, with **NO hardcoded defaults**; a task that needs a secret fails when it is missing, as Family Ties' `validateSystemEnvironment` does.
 
 **Why NO defaults:**
 - Even test defaults in build files create security risks
@@ -92,39 +86,30 @@ Anything else that is known not to be a credential is allow-listed in `.gitleaks
 
 ## Development Workflow
 
+### The Secrets This Repository Uses
+
+| Secret | Used by | Documented in |
+|--------|---------|---------------|
+| `SSL_KEYSTORE_PASSWORD`, `POSTGRES_PASSWORD`, `H2_PASSWORD` | Family Ties' tests and its Docker Compose stack | [family-ties/README.md](family-ties/README.md) |
+| `MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET`, `MFE_ADAPTER_AUTHZ_CLIENT_SECRET`, `MFE_ADAPTER_TLS_PRIVATE_KEY` | The reference MFA, with login, token exchange or TLS on | [the deployment guide](mfe-adapter/docs/deployment-guide.adoc) |
+| `SECURITY_MFA_CLIENT_SECRET`, `SECURITY_MFA_AUTHZ_CLIENT_SECRET`, `SECURITY_MFA_USER_PASSWORD` | The security example's stack | [its README](examples/mfa-example-security/README.adoc) |
+| `SEMANTIC_RELEASE_TOKEN` | The release workflows, from the repository's GitHub secrets | [CONTRIBUTING.md](CONTRIBUTING.md#releases) |
+
 ### Running Tests/Applications Locally
 
-Tests require credentials from a `.env` file or environment variables:
+Export the secrets a project needs in your shell; every value may be freely chosen, because each stack creates its database, keystores and clients with the values you give:
 
 ```bash
-# Option 1: Use .env file (recommended)
-cp .env.example .env
-# Edit .env with your credentials
-./gradlew test
-
-# Option 2: Export environment variables directly
-export DATABASE_PASSWORD=your-password
-export API_KEY=your-api-key
-./gradlew test
-
-# Option 3: Pass via Gradle CLI
-./gradlew test \
-  -DDATABASE_PASSWORD=your-password \
-  -DAPI_KEY=your-api-key
+export POSTGRES_PASSWORD='<your-password>'
+./gradlew testE2E
 ```
+
+They are never written to a file, `.env` included.
 
 ### CI/CD Configuration
 
-CI/CD systems should inject credentials as environment variables:
-
-```yaml
-# GitHub Actions example
-- name: Run Tests
-  env:
-    DATABASE_PASSWORD: ${{ secrets.TEST_DB_PASSWORD }}
-    API_KEY: ${{ secrets.TEST_API_KEY }}
-  run: ./gradlew test
-```
+The build workflow generates the stack tests' passwords for each run, random and masked in the log, and passes them on in the environment only; it uses no repository secret.
+The release workflows read only `SEMANTIC_RELEASE_TOKEN` from the repository's secrets.
 
 ## Consequences of Violation
 
@@ -181,20 +166,21 @@ The only allowed credentials in the repository are:
 
 ### "How do I run tests without setting up environment variables?"
 
-Use the `.env` file approach: copy `.env.example` to `.env` and populate with your credentials.
+You don't: export the secrets the project needs, as its README describes.
+Family Ties' `./setup-test-env.sh` asks for them, or generates them, and tells you what to export.
 
 ### "What if I need different credentials for different scenarios?"
 
 Override via environment variables:
 ```bash
-DATABASE_PASSWORD=scenario1 ./gradlew test
+POSTGRES_PASSWORD='<another-password>' ./gradlew testE2E
 ```
 
 ### "Can I use any password values I want?"
 
 **YES! All passwords can be freely chosen.**
 
-Use whatever credentials work for your local development environment. They are stored in `.env` which is gitignored.
+Use whatever credentials work for your local development environment; keep them in your shell's environment.
 
 ---
 
