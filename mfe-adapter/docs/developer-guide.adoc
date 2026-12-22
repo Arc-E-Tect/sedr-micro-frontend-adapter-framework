@@ -1980,10 +1980,6 @@ The following table lists every supported property.
 | _(empty)_
 | Names of the frontend channels that `PathVersionExtractionStrategy` recognises after the version in the path.
 
-| `mfe-adapter.routing.strip-prefix`
-| `false`
-| Shorthand flag; set to `true` as an alternative to declaring `PrefixStrippingRoutingStrategy` explicitly.
-
 | `mfe-adapter.routing.path-mappings`
 | _(empty)_
 | Ordered map of source-prefix → target-prefix entries used by `PathMappingRoutingStrategy`.

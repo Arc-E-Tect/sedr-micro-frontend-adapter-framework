@@ -53,12 +53,10 @@ opt token exchange on, or the user token relayed
 end
 Ctrl -> Svc : handle(ProxiedRequest, userToken)\n(no user token with sessions off)
 
-opt token exchange on (token-exchange.enabled)
-    opt no inner token in the session, or it expires within a minute
-        Svc -> AuthzSvc : swapForInnerToken(userToken)\n[token exchange, RFC 8693]
-        AuthzSvc -> AuthzSvc : check the inner token:\nsignature, type, expiry
-        AuthzSvc --> Svc : InnerToken{claims}, kept in the session
-    end
+break token exchange or relay on, and the session holds no user token
+    Svc --> Ctrl : AuthenticationException
+    Ctrl --> AG : HTTP 401 (problem details)
+    AG --> MFE : 401
 end
 
 Svc -> SPI : validate(ProxiedRequest)
@@ -69,6 +67,15 @@ break validation fails
     AG --> MFE : 422
 end
 SPI --> Svc : ValidationResult.ok()
+note right of Svc : validated first: an invalid request\ncosts no call to the Authorization Service
+
+opt token exchange on (token-exchange.enabled)
+    opt no inner token in the session, or it expires within a minute
+        Svc -> AuthzSvc : swapForInnerToken(userToken)\n[token exchange, RFC 8693]
+        AuthzSvc -> AuthzSvc : check the inner token:\nsignature, type, expiry
+        AuthzSvc --> Svc : InnerToken{claims}, kept in the session
+    end
+end
 Svc -> SPI : transform(ProxiedRequest)
 SPI --> Svc : (possibly modified) ProxiedRequest
 Svc -> MS : forward the request\n[with token relay on: Authorization: Bearer <token>]

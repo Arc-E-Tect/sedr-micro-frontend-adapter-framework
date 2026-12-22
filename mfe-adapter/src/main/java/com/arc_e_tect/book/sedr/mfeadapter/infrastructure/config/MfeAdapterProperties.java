@@ -338,21 +338,12 @@ public class MfeAdapterProperties {
 
     public static class Routing {
         /**
-         * When {@code true}, the version prefix ({@code /v{n}/}) and optional
-         * channel segment are stripped from the path before forwarding.
-         * Used by {@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.PrefixStrippingRoutingStrategy}.
-         */
-        private boolean stripPrefix = false;
-
-        /**
          * Static path mappings: keys are incoming path prefixes, values are
          * the replacement prefixes to use when forwarding.
          * Used by {@link com.arc_e_tect.book.sedr.mfeadapter.domain.spi.PathMappingRoutingStrategy}.
          */
         private java.util.Map<String, String> pathMappings = new java.util.LinkedHashMap<>();
 
-        public boolean isStripPrefix() { return stripPrefix; }
-        public void setStripPrefix(boolean stripPrefix) { this.stripPrefix = stripPrefix; }
         public java.util.Map<String, String> getPathMappings() { return pathMappings; }
         public void setPathMappings(java.util.Map<String, String> pathMappings) { this.pathMappings = pathMappings; }
     }

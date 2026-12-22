@@ -204,7 +204,7 @@ The application layer orchestrates domain ports to implement use cases.
 It contains no domain model logic and no framework code.
 
 .Application services
-* `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: token for the MS → SPI validation → SPI request transformation → MS forwarding → SPI response transformation.
+* `MfeAdapterRequestApplicationService` — coordinates the full lifecycle of a proxied request: SPI validation → token for the MS → SPI request transformation → MS forwarding → SPI response transformation.
 * `LogoutApplicationService` — revokes the user token and its refresh token at logout; a revocation that fails is logged and doesn't stop the logout.
 
 ==== Infrastructure Layer
