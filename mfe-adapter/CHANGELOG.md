@@ -1,3 +1,9 @@
+## [0.5.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.5.1...mfe-adapter-v0.5.2) (2026-12-22)
+
+### 📝 Documentation
+
+* **mfe-adapter:** show the security steps of the request flows as opt-in, and a rejected gateway check as 403 ([#149](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/149)) ([071dc66](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/071dc66b9ccd162a06efb06b82ebfe558d3a5f8e)), closes [#80](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/80), references [#149](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/149)
+
 ## [0.5.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.5.0...mfe-adapter-v0.5.1) (2026-12-22)
 
 ### 📝 Documentation
