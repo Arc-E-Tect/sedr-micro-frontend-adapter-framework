@@ -103,7 +103,8 @@ Browser
 The API-Only Publisher's configuration: what it builds from `openapi/`, and where it publishes it.
 
 `openapi/`::
-The MFA's contract, `mfa-api.yaml`, with its version in `mfa-api.bundle.properties` and its lint rules in `.redocly.yaml`.
+The MFA's contract, `mfa-api.yaml`, with its version in `mfa-api.bundle.properties` and its lint rules in `redocly.yaml`.
+The build lints it with them; `npx @redocly/cli lint` in `openapi/` does the same by hand, and `.redocly.lint-ignore.yaml` lists, by location and with the reason, what the contract reports on purpose.
 Every error, of the MS and of the MFA, is RFC 9457 problem details, described once in `components/shared/ProblemDetail.yaml`.
 
 `mfa/`::

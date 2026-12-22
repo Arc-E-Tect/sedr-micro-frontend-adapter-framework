@@ -43,7 +43,7 @@ The framework itself is not in this folder: `mfa/settings.gradle` includes `../.
 The MFA holds only its application class, its configuration and its SPI implementations.
 
 `openapi/`::
-OpenAPI 3 specification files describing the MFA's and the MS's REST contracts.
+OpenAPI 3 specification files describing the MFA's and the MS's REST contracts, and their Redocly lint configuration.
 The MFA's contract shows the headers of a cached answer.
 Every error, of the MS and of the MFA, is RFC 9457 problem details, described once in `components/shared/ProblemDetail.yaml`.
 
@@ -145,6 +145,17 @@ cd mfe
 npm ci
 npm test
 ----
+
+=== API descriptions (Redocly lint)
+
+[source,bash]
+----
+cd openapi
+npx @redocly/cli lint
+----
+
+`redocly.yaml` extends Redocly's `recommended` ruleset and names both descriptions.
+`.redocly.lint-ignore.yaml` lists, by location and with the reason, what the example reports on purpose, such as its localhost server.
 
 == Trying It Out
 

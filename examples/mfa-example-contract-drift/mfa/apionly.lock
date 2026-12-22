@@ -4,6 +4,6 @@
 format 1
 
 target mfa-api
-version 1.0.0
+version 1.0.1
 channel file
-sha256 d28f838ddd3977dbac1da1ce1b4ac095ce9be135cd78c3d1e315bbfcf3bd6737 openapi.yaml
+sha256 8a43cfb73077b526e583c553bfbb1e1ed3473ce9da152fd7d7d8d6aa3f74180c openapi.yaml
