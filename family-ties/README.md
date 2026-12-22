@@ -157,7 +157,7 @@ Run `./setup-test-env.sh` to generate the `.env` file if it doesn't exist.
 
 ## Security expectations
 
-- HTTPS is mandatory; the Cucumber security suites ([family-ties/app/src/testSystem/resources/features/security_policy.feature](family-ties/app/src/testSystem/resources/features/security_policy.feature) and [family-ties/app/src/testE2E/resources/features/security_policy.feature](family-ties/app/src/testE2E/resources/features/security_policy.feature)) assert that HTTP requests to person and relationship endpoints are rejected.
+- HTTPS is mandatory; the Cucumber security suites ([family-ties/app/src/testSystem/resources/features/security_policy.feature](app/src/testSystem/resources/features/security_policy.feature) and [family-ties/app/src/testE2E/resources/features/security_policy.feature](app/src/testE2E/resources/features/security_policy.feature)) assert that HTTP requests to person and relationship endpoints are rejected.
 
 ### The check of the inner token
 

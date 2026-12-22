@@ -20,7 +20,7 @@ Before working with this template, ensure the following tools are installed:
 
 * JDK 25 or later (`java -version` should report `25.x.x`).
 * Gradle 9.9.4 — the Gradle wrapper included in the project handles this automatically.
-* Docker (for running the OIDC Provider and the target microservice locally).
+* Docker, only to run the examples' Docker Compose stacks.
 * Access to a Maven-compatible artifact repository hosting Spring Boot 4 artifacts.
 
 == Getting Started
@@ -51,16 +51,6 @@ The MFA needs nothing more than a `@SpringBootApplication` class and its `applic
 Its application class must not sit in the framework's package (`com.arc_e_tect.book.sedr.mfeadapter`): the framework's beans come from its auto-configuration, not from component scanning.
 The reference MFA in `reference-app` is the smallest example.
 
-=== Generate the Gradle Wrapper Binary
-
-The wrapper JAR is not committed to source control.
-Run the following command once to generate it:
-
-[source,bash]
-----
-gradle wrapper --gradle-version 9.9.4
-----
-
 === Run the Tests
 
 [source,bash]
@@ -75,7 +65,7 @@ The reference MFA's tests use the `test` Spring profile, which activates an in-m
 === Start the Reference MFA Locally
 
 The reference MFA in `reference-app` runs the framework with nothing added.
-It starts without an OIDC Provider; only logging in needs one (see <<deployment-guide.adoc#oidc-provider,Deployment Guide — OIDC Provider>>).
+It starts without an OIDC Provider; only logging in needs one (see <<deployment-guide.adoc#local-development,Deployment Guide — Local Development>>).
 Run:
 
 [source,bash]
@@ -1416,7 +1406,7 @@ Implement `RequestValidator` to check that a request matches the contract betwee
 If the validator returns a failure result, the MFE Adapter returns HTTP 422 to the MFE without forwarding the request to the MS.
 
 A validator checks the shape of a request, not its meaning.
-Business rules, such as whether a referenced entity exists, belong to the MS: the MFE Adapter applies no domain logic (whitepaper, section 5.4).
+Business rules, such as whether a referenced entity exists, belong to the MS: the MFE Adapter applies no domain logic (https://zenodo.org/records/19827976[whitepaper], section 5.4).
 
 [source,java]
 ----

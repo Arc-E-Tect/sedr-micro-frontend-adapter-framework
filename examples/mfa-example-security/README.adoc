@@ -555,5 +555,4 @@ Under `spring.profiles.active=security-mfa`:
 == Further Reading
 
 * link:../../mfe-adapter/docs/micro-frontend-adapter.adoc[MFE Adapter Architecture Guide] — the canonical reference for the MFA framework.
-* link:../../mfe-adapter/docs/examples/mfa-example-security.md[Implementation Instructions] — the original specification for this example, including design decisions and implementation notes; it predates the API gateway and Keycloak.
 * link:../mfa-example-route-mapping/README.adoc[Route-Mapping MFA Example] — the immediate predecessor from which this example is derived.

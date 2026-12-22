@@ -213,5 +213,4 @@ npm test
 
 == References
 
-* link:../../mfe-adapter/docs/examples/mfa-example-contract-drift.md[Implementation Instructions]
 * link:../../mfe-adapter/docs/developer-guide.adoc[Developer guide], sections Exposing Operations and Forwarding From Controllers of Your Own
