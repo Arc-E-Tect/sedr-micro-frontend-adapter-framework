@@ -1,3 +1,17 @@
+# [0.5.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.4.0...mfe-adapter-v0.5.0) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* expose only health, remove the H2 console, and let Flyway own Family Ties' schema ([#144](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/144)) ([97a8d16](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/97a8d166c651b4e676474c8cb937de6baf33187a)), closes [#34](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/34), references [#144](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/144)
+
+### BREAKING CHANGE
+
+* a Family Ties database whose tables an earlier version
+  created through Hibernate needs a one-time Flyway baseline
+  (SPRING_FLYWAY_BASELINE_ON_MIGRATE=true, SPRING_FLYWAY_BASELINE_VERSION=1).
+  The reference app and the examples no longer expose /actuator/info and
+  /actuator/metrics on the application port.
+
 # [0.4.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.3.0...mfe-adapter-v0.4.0) (2026-12-21)
 
 ### ✨ New and updated features
