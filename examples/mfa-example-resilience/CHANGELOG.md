@@ -1,3 +1,31 @@
+# [0.2.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-resilience-v0.1.0...mfa-example-resilience-v0.2.0) (2026-12-22)
+
+### ✅ Tests
+
+* forbid dto packages in the framework and the example MFAs ([#136](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/136)) ([19d585e](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/19d585e456cd9ca7c7495d422fa9fb76f39f98b9)), closes [#58](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/58), references [#136](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/136) [#76](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/76) [#58](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/58) [#27](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/27)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** build the examples' images from source again, without the framework's gradle.properties ([#165](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/165)) ([c17a8f8](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/c17a8f8fda3a84ccffd9bef94b85cb36f5ca3532)), closes [#164](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/164), references [#165](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/165) [#162](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/162)
+* **examples:** build the same stack every time, fail a broken build, and give every example its own names ([#143](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/143)) ([de1564f](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/de1564ff36d8bc682c00f4c2939147bb67146203)), closes [#33](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/33), references [#143](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/143)
+* expose only health, remove the H2 console, and let Flyway own Family Ties' schema ([#144](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/144)) ([97a8d16](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/97a8d166c651b4e676474c8cb937de6baf33187a)), closes [#34](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/34), references [#144](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/144)
+* give the framework the coordinates com.arc-e-tect:mfe-adapter and packages of its own below com.arc_e_tect.mfa ([#162](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/162)) ([68b004e](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/68b004e9aaec41f0bcec252ed7e31acc3816beea)), closes [#37](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/37), references [#162](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/162) [#37](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/37)
+* **examples:** lint the API descriptions with a Redocly configuration that works ([#148](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/148)) ([f6875b9](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/f6875b9d9c232bd88036ce1f612829b5f0622d6a)), closes [#77](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/77), references [#148](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/148)
+* **examples:** name every example's MFA project <example>-mfa, after its images ([#166](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/166)) ([987ede6](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/987ede6d6f6afad94c757963bfd9bca3e12150d0)), closes [#100](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/100), references [#166](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/166)
+
+### 👷 CI/CD
+
+* run only the jobs that a pull request's changes need ([#138](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/138)) ([5a54a87](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/5a54a87aa77c6863317d3836d6c96c2f0a7e05fd)), closes [#137](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/137), references [#138](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/138)
+
+### BREAKING CHANGE
+
+* a Family Ties database whose tables an earlier version
+  created through Hibernate needs a one-time Flyway baseline
+  (SPRING_FLYWAY_BASELINE_ON_MIGRATE=true, SPRING_FLYWAY_BASELINE_VERSION=1).
+  The reference app and the examples no longer expose /actuator/info and
+  /actuator/metrics on the application port.
+* the framework's coordinates are com.arc-e-tect:mfe-adapter instead of com.arctect:mfe-adapter, and its package is com.arc_e_tect.mfa.framework instead of com.arc_e_tect.book.sedr.mfeadapter.
+
 # [0.1.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-resilience-v0.0.1...mfa-example-resilience-v0.1.0) (2026-12-21)
 
 ### ♻️ Refactorings
