@@ -430,6 +430,7 @@ The Relationships tab (`RelationshipsService`) deliberately uses the native `fet
 As a result, the gateway receives requests to `/v1/dutch/familyties/relationships/…` without an API key and answers `403 Forbidden`; they never reach the MFA.
 The service does send the CSRF token, so the API key is the only thing missing.
 Opening the Relaties tab fires this probe automatically so the forbidden response is visible without any manual form submission.
+The tab shows the reason in the gateway's problem details: `A valid API key is required`.
 
 === 7. Mutual TLS Behind the MFA
 
