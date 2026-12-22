@@ -29,3 +29,7 @@ e00d084062225677e06a87b394255c663558784e:examples/mfa-example-payload-shaping/mf
 3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/wiremock/authz/mappings/token-swap.json:literal-credential-in-code:18
 3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/wiremock/idp/mappings/token-endpoint.json:jwt:19
 3a663902cc4177fc08d4f02d813b862d26cfdafd:examples/mfa-example-security/wiremock/idp/mappings/token-endpoint.json:literal-credential-in-code:19
+
+# The security example's API key, which identifies its MFE to the API gateway and protects nothing.
+# Removed by #83, which moved it to the MFE's runtime configuration, public/config.json, where .gitleaks.toml allows it.
+d5e7c88481680ba3dc4407af6d2d7c7bd16b613b:examples/mfa-example-security/mfe/src/environments/environment.ts:literal-credential-in-code:6
