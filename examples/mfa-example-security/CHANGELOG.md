@@ -1,3 +1,9 @@
+# [0.3.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.2.2...mfa-example-security-v0.3.0) (2026-12-22)
+
+### ✨ New and updated features
+
+* **examples:** log out at Keycloak too in the security example, and let Keycloak log users out at the MFA ([#160](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/160)) ([204d53b](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/204d53b4c0489a8f767c1e8bebd56c4e9ba037d3)), references [#160](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/160)
+
 ## [0.2.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.2.1...mfa-example-security-v0.2.2) (2026-12-22)
 
 ### 🐛 Bug Fixes
