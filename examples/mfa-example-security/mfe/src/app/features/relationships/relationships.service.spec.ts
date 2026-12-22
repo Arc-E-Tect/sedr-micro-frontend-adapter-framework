@@ -7,14 +7,17 @@ describe('RelationshipsService', () => {
 
   async function headersOfAddRelationship(cookies: string): Promise<Headers> {
     vi.spyOn(document, 'cookie', 'get').mockReturnValue(cookies);
-    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 201 }));
+    // A new answer per call: the app also fetches its runtime configuration, /config.json, at startup
+    const fetch = vi.spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(new Response('{}', { status: 201 })));
     TestBed.configureTestingModule({ providers: appConfig.providers });
 
     await TestBed.inject(RelationshipsService).addRelationship({
       vanVoornaam: 'Jan', vanAchternaam: 'Smit', naarVoornaam: 'Piet', naarAchternaam: 'Smit', soort: 'parent'
     });
 
-    return new Headers(fetch.mock.calls[0][1]?.headers);
+    const addRelationship = fetch.mock.calls.find(([url]) => url !== '/config.json');
+    return new Headers(addRelationship?.[1]?.headers);
   }
 
   it('sends the CSRF token with a new relationship, but no API key', async () => {

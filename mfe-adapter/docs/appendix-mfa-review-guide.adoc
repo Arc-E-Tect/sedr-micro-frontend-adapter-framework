@@ -121,7 +121,8 @@ The review process is divided into five domains:
 
 === 5.2 Security Red Flags
 - [ ] Missing mTLS between AG ↔ MFA or MFA ↔ MS.
-- [ ] API keys visible in client-side code.
+- [ ] API key hardcoded into the MFE's code where it could be delivered at runtime, or a key that must stay secret sent to the browser.
+- [ ] No way to replace a rejected API key without a new build of the MFE.
 - [ ] Inner token exposed to the MFE.
 - [ ] MFA trusting headers without mTLS.
 - [ ] MS accepting requests from anything other than MFA.
