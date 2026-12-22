@@ -637,7 +637,7 @@ The user token is refreshed when it expires; see <<_token_refresh>>.
 
 |`token-relay.enabled`
 |The inner token, or with `token-relay.token=user` the user token itself, sent to the microservice as a Bearer token (`BearerTokenRelay`, RFC 6750); see <<_token_relay>>.
-Without it the microservice receives no token.
+Without it the microservice receives no token, also when the MFA has a `TokenRelay` of its own.
 |`token-exchange`; with `token-relay.token=user` only `session`
 |`TokenRelay`
 

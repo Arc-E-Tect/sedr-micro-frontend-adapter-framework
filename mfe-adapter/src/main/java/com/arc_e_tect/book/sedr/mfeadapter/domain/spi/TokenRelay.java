@@ -16,6 +16,7 @@ import com.arc_e_tect.book.sedr.mfeadapter.domain.model.RelayedToken;
  * <p>The default, {@link BearerTokenRelay}, is active with
  * {@code mfe-adapter.security.token-relay.enabled=true}; a bean of this type
  * that the application defines replaces it.
+ * The switch decides for that bean too: while it is off, the framework calls no relay.
  */
 @FunctionalInterface
 public interface TokenRelay {

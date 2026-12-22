@@ -29,7 +29,8 @@ import java.util.Optional;
  * </ul>
  * The application does not start when that isn't so.
  *
- * <p>A {@link TokenRelay} bean of the application replaces the {@link BearerTokenRelay}.
+ * <p>A {@link TokenRelay} bean of the application replaces the {@link BearerTokenRelay}; it too is used
+ * only while token relay is on.
  */
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "mfe-adapter.security.token-relay", name = "enabled", havingValue = "true")

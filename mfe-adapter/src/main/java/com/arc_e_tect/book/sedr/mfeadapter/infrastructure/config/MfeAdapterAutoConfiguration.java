@@ -110,6 +110,10 @@ public class MfeAdapterAutoConfiguration {
         return session == null ? exchange::swapForInnerToken : userToken -> session.of(userToken, exchange);
     }
 
+    /**
+     * The client of the microservice; it gives the token to a {@link TokenRelay} only with
+     * {@code mfe-adapter.security.token-relay.enabled=true}, also when the application has a relay of its own.
+     */
     @Bean
     @ConditionalOnMissingBean
     public MicroserviceClientPort microserviceClientPort(
@@ -120,7 +124,9 @@ public class MfeAdapterAutoConfiguration {
             HeaderPolicy headerPolicy) {
         return new MicroserviceRestClientAdapter(microserviceWebClient, mfeAdapterProperties,
                 Optional.ofNullable(routingStrategy.getIfAvailable()),
-                Optional.ofNullable(tokenRelay.getIfAvailable()),
+                mfeAdapterProperties.getSecurity().getTokenRelay().isEnabled()
+                        ? Optional.ofNullable(tokenRelay.getIfAvailable())
+                        : Optional.empty(),
                 headerPolicy);
     }
 
