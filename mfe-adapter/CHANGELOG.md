@@ -1,3 +1,13 @@
+# [0.6.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.5.5...mfe-adapter-v0.6.0) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** validate a request before the token exchange, and remove the unused routing.strip-prefix ([#161](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/161)) ([854f2b1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/854f2b1df010bd25fdeeb308a9e28c9836fdad64)), closes [#36](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/36), references [#161](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/161)
+
+### BREAKING CHANGE
+
+* **mfe-adapter:** mfe-adapter.routing.strip-prefix no longer exists; remove it from the configuration.
+
 ## [0.5.5](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.5.4...mfe-adapter-v0.5.5) (2026-12-22)
 
 ### 🐛 Bug Fixes
