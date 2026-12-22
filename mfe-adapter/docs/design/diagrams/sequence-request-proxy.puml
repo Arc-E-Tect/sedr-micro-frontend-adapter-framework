@@ -8,61 +8,75 @@ title Customised Request Proxy Flow — MFA Template (With SPI Implementations)
 actor "End User" as User
 participant "Angular MFE" as MFE
 participant "API Gateway\n(AG)" as AG
-participant "MfaProxyController" as Ctrl
 participant "GatewayTrustFilter" as Filter
 participant "Spring Security\nand Spring Session" as Session
-participant "MfaRequestApplicationService" as Svc
-participant "SecServiceAdapter\n(SecService)" as SecSvc
+participant "MfeAdapterProxyController" as Ctrl
+participant "MfeAdapterRequestApplicationService" as Svc
+participant "AuthorizationServiceAdapter\n(Authorization Service)" as AuthzSvc
 participant "SPI (Validator /\nTransformer)" as SPI
 participant "MicroserviceRestClientAdapter\n(MS)" as MS
 participant "Identity Provider\n(IdP)" as IdP
+
+note over Filter, MS
+    Each security step runs only when its capability is switched on
+    under mfe-adapter.security; every capability is off by default.
+end note
 
 User -> MFE : user action (e.g., load customer list)
 MFE -> AG : GET /api/customers\nCookie: __Host-MFESESSION=<id>
 AG -> AG : validate API key
 AG -> Filter : GET /api/customers\n[mTLS, X-API-Key-Validated: true,\nX-API-Key-Scope: READ]\nCookie: __Host-MFESESSION=<id>
-Filter -> Filter : check the AG's client certificate,\nthe validated header and the scope
-alt not trusted
-    Filter --> AG : HTTP 403 Forbidden
-    AG --> MFE : 403
-else trusted
-    Filter -> Session : pass through
-    Session -> Session : look up the session\nthat the cookie names
-    alt no session, or it has ended
-        Session --> AG : HTTP 401 Unauthorized
-        AG --> MFE : 401 → redirect to login
-    else session valid
-        Session -> Ctrl : pass through
-        opt the user token has expired, or will within a minute
-            Ctrl -> IdP : POST {token_endpoint}\n[grant_type=refresh_token]
-            IdP --> Ctrl : new user token, kept in the session\n(refused and expired: end the session, 401)
-        end
-        Ctrl -> Svc : handle(ProxiedRequest, userToken)
 
-        opt no inner token in the session, or it expires within a minute
-            Svc -> SecSvc : swapForInnerToken(userToken)\n[token exchange, RFC 8693]
-            SecSvc -> SecSvc : check the inner token:\nsignature, type, expiry
-            SecSvc --> Svc : InnerToken{claims}, kept in the session
-        end
-        Svc -> SPI : validate(ProxiedRequest)
-        alt validation fails
-            SPI --> Svc : ValidationResult.failure(errors)
-            Svc --> Ctrl : ValidationException
-            Ctrl --> AG : HTTP 422 Unprocessable Entity
-            AG --> MFE : 422
-        else validation passes
-            SPI --> Svc : ValidationResult.ok()
-            Svc -> SPI : transform(ProxiedRequest)
-            SPI --> Svc : (possibly modified) ProxiedRequest
-            Svc -> MS : forward(request, innerToken)\n[Authorization: Bearer <innerToken>]
-            MS --> Svc : ProxiedResponse{status, body}
-            Svc -> SPI : transform(ProxiedResponse, ProxiedRequest)
-            SPI --> Svc : (possibly modified) ProxiedResponse
-            Svc --> Ctrl : ProxiedResponse
-            Ctrl --> AG : HTTP response
-            AG --> MFE : HTTP response
-            MFE --> User : updated UI
-        end
+opt gateway trust on (gateway-trust.enabled)
+    Filter -> Filter : check the AG's client certificate,\nthe validated header and the scope
+    break not trusted
+        Filter --> AG : HTTP 403 Forbidden\n(problem details)
+        AG --> MFE : 403
     end
 end
+Filter -> Session : pass through
+
+opt sessions on (session.enabled)
+    Session -> Session : look up the session\nthat the cookie names
+    break no session, or it has ended
+        Session --> AG : HTTP 401 Unauthorized\n(problem details)
+        AG --> MFE : 401 → the MFE sends the user to log in
+    end
+end
+Session -> Ctrl : pass through
+
+opt token exchange on, or the user token relayed
+    opt the user token has expired, or will within a minute
+        Ctrl -> IdP : POST {token_endpoint}\n[grant_type=refresh_token]
+        IdP --> Ctrl : new user token, kept in the session\n(refused and expired: end the session, 401)
+    end
+end
+Ctrl -> Svc : handle(ProxiedRequest, userToken)\n(no user token with sessions off)
+
+opt token exchange on (token-exchange.enabled)
+    opt no inner token in the session, or it expires within a minute
+        Svc -> AuthzSvc : swapForInnerToken(userToken)\n[token exchange, RFC 8693]
+        AuthzSvc -> AuthzSvc : check the inner token:\nsignature, type, expiry
+        AuthzSvc --> Svc : InnerToken{claims}, kept in the session
+    end
+end
+
+Svc -> SPI : validate(ProxiedRequest)
+break validation fails
+    SPI --> Svc : ValidationResult.failure(errors)
+    Svc --> Ctrl : ValidationException
+    Ctrl --> AG : HTTP 422 Unprocessable Entity\n(problem details)
+    AG --> MFE : 422
+end
+SPI --> Svc : ValidationResult.ok()
+Svc -> SPI : transform(ProxiedRequest)
+SPI --> Svc : (possibly modified) ProxiedRequest
+Svc -> MS : forward the request\n[with token relay on: Authorization: Bearer <token>]
+MS --> Svc : ProxiedResponse{status, body}
+Svc -> SPI : transform(ProxiedResponse, ProxiedRequest)
+SPI --> Svc : (possibly modified) ProxiedResponse
+Svc --> Ctrl : ProxiedResponse
+Ctrl --> AG : HTTP response
+AG --> MFE : HTTP response
+MFE --> User : updated UI
 @enduml

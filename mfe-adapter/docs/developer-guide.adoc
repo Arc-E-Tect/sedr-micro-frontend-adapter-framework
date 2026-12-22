@@ -138,9 +138,9 @@ mfe-adapter/
 
 == Simple Forwarding (No Customisation Required)
 
-The most common MFE Adapter use case is pure forwarding: the MFE Adapter verifies that the request comes from the API gateway, which validated the API key, exchanges the session cookie for a user token, exchanges the user token for an inner service token, and forwards the request to the microservice unchanged.
+The most common MFE Adapter use case is pure forwarding: the MFE Adapter forwards the request to the microservice unchanged.
+With the security capabilities that the MFA switches on, it first verifies that the request comes from the API gateway, which validated the API key, finds the user's token in the session that the cookie names, and exchanges that token for an inner token; each of these steps is off by default (see <<_security_capabilities>>).
 No custom code is required for this scenario.
-The template handles all three steps automatically.
 
 TIP: *No coding required.* +
 To use the MFE Adapter in simple-forwarding mode you only need to supply the correct configuration values.

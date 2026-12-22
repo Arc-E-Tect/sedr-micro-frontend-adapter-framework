@@ -8,7 +8,7 @@ title MFA Template — C4 Container
 Person(user, "End User")
 System_Ext(ag, "API Gateway")
 System_Ext(idp, "Identity Provider (IdP)")
-System_Ext(secservice, "SecService")
+System_Ext(authzService, "Authorization Service")
 System_Ext(ms, "Microservice")
 
 System_Boundary(mfaSystem, "MFA Service") {
@@ -19,7 +19,7 @@ System_Boundary(mfaSystem, "MFA Service") {
 Rel(ag, mfaApp, "REST (mTLS)", "HTTPS")
 Rel(mfaApp, ms, "REST (mTLS + inner-token)", "HTTPS")
 Rel(mfaApp, idp, "OAuth2 OIDC", "HTTPS")
-Rel(mfaApp, secservice, "Token exchange", "HTTPS mTLS")
+Rel(mfaApp, authzService, "Token exchange", "HTTPS mTLS")
 Rel(mfaApp, h2, "Spring Session", "JDBC")
 Rel(user, ag, "HTTPS", "via MFE")
 @enduml

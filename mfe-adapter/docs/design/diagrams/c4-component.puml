@@ -8,14 +8,14 @@ title MFA Template — C4 Component (MFA Spring Boot App)
 System_Ext(ag, "API Gateway")
 System_Ext(ms, "Microservice")
 System_Ext(idp, "Identity Provider (IdP)")
-System_Ext(secservice, "SecService")
+System_Ext(authzService, "Authorization Service")
 ContainerDb(h2, "H2 In-Memory DB")
 
 Container_Boundary(mfaApp, "MFA Spring Boot App") {
 
     ' ── Infrastructure – Inbound ────────────────────────────────────────
     Component(filter, "GatewayTrustFilter", "Spring Filter", "With gateway trust on: rejects requests the GatewayTrustVerifier does not trust, by default those without the gateway's client certificate, the X-API-Key-Validated header and a known scope.")
-    Component(proxyCtrl, "MfaProxyController", "Spring MVC Controller", "Receives all proxied API calls from the AG.")
+    Component(proxyCtrl, "MfeAdapterProxyController", "Spring MVC Controller", "Receives all proxied API calls from the AG.")
     Component(oidcLogin, "OidcLogin", "Spring Security OAuth 2.0 client", "With login on: handles /auth/login and /auth/callback, validates the ID token and checks the page after the login.")
     Component(oidcLogout, "OidcLogout", "Spring Security logout", "With login on: handles POST /auth/logout, and, when on, the provider's logout tokens and the redirect to its end_session_endpoint.")
     Component(sessionCtrl, "SessionController", "Spring MVC Controller", "With sessions on: GET /auth/session tells the MFE whether the user has a valid session.")
@@ -26,7 +26,7 @@ Container_Boundary(mfaApp, "MFA Spring Boot App") {
     Component(innerToken, "SessionInnerToken", "Spring Bean", "With token exchange on: keeps the inner token in the session until shortly before it expires.")
 
     ' ── Application ─────────────────────────────────────────────────────
-    Component(handleSvc, "MfaRequestApplicationService", "Spring Service",  "Orchestrates: token for the MS → SPI validation → transform → forward.")
+    Component(handleSvc, "MfeAdapterRequestApplicationService", "Spring Service",  "Orchestrates: token for the MS → SPI validation → transform → forward.")
     Component(logoutSvc, "LogoutApplicationService", "Spring Service", "Revokes the user token and its refresh token at logout.")
 
     ' ── Domain SPI ──────────────────────────────────────────────────────
@@ -34,7 +34,7 @@ Container_Boundary(mfaApp, "MFA Spring Boot App") {
 
     ' ── Infrastructure – Outbound ────────────────────────────────────────
     Component(msAdapter, "MicroserviceRestClientAdapter", "WebClient Adapter", "Forwards proxied requests to the MS with mTLS and the inner token, or the user token itself, as Bearer.")
-    Component(secServiceAdapter, "SecServiceAdapter", "WebClient Adapter", "Exchanges the user token for an inner token at SecService (RFC 8693) and checks it.")
+    Component(authzServiceAdapter, "AuthorizationServiceAdapter", "WebClient Adapter", "With token exchange on: exchanges the user token for an inner token at the Authorization Service (RFC 8693) and checks it.")
     Component(refreshAdapter, "OidcTokenRefreshAdapter", "Spring Security OAuth 2.0 client", "Gets a new user token with the refresh token.")
     Component(revocationAdapter, "OidcTokenRevocationAdapter", "WebClient Adapter", "Revokes tokens at the Identity Provider (IdP).")
 }
@@ -63,12 +63,12 @@ Rel(handleSvc, spi, "validates & transforms")
 Rel(handleSvc, msAdapter, "forward(request, token)")
 Rel(handleSvc, innerToken, "of(userToken)")
 Rel(innerToken, session, "reads and replaces the inner token")
-Rel(innerToken, secServiceAdapter, "swapForInnerToken(userToken)")
+Rel(innerToken, authzServiceAdapter, "swapForInnerToken(userToken)")
 Rel(logoutSvc, revocationAdapter, "revoke(userToken)")
 
 ' Outbound → external
 Rel(msAdapter, ms, "REST mTLS", "HTTPS")
-Rel(secServiceAdapter, secservice, "token exchange", "HTTPS mTLS")
+Rel(authzServiceAdapter, authzService, "token exchange", "HTTPS mTLS")
 Rel(oidcLogin, idp, "OpenID Connect", "HTTPS")
 Rel(refreshAdapter, idp, "token refresh", "HTTPS")
 Rel(revocationAdapter, idp, "token revocation", "HTTPS")
