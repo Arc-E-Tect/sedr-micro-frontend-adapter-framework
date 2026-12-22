@@ -66,27 +66,29 @@ public class MfeAdapterRequestApplicationService implements HandleRequestUseCase
     public ProxiedResponse handle(ProxiedRequest request, UserToken userToken) {
         log.debug("Handling proxied request: {} {}", request.getMethod(), request.getPath());
 
-        // 1. Get the token for the microservice — conditional on config
+        // 1. A token for the microservice needs the user's token; checked here, without a remote call
+        if (microserviceToken != null && userToken == null) {
+            throw new AuthenticationException("The session holds no user token");
+        }
+
+        // 2. Run validators, before the token exchange, so an invalid request costs no call to the Authorization Service
+        validate(request);
+
+        // 3. Get the token for the microservice — conditional on config
         RelayedToken token = null;
         if (microserviceToken != null) {
-            if (userToken == null) {
-                throw new AuthenticationException("The session holds no user token");
-            }
             token = microserviceToken.apply(userToken);
         } else {
             log.debug("No token for the microservice – token exchange and the relay of the user token are off");
         }
 
-        // 2. Run validators
-        validate(request);
-
-        // 3. Apply request transformers
+        // 4. Apply request transformers
         ProxiedRequest transformedRequest = applyRequestTransformers(request);
 
-        // 4. Forward to microservice
+        // 5. Forward to microservice
         ProxiedResponse msResponse = microserviceClient.forward(transformedRequest, token);
 
-        // 5. Apply response transformers
+        // 6. Apply response transformers
         return applyResponseTransformers(msResponse, request);
     }
 

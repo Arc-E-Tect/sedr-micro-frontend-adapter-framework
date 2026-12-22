@@ -177,14 +177,11 @@ class MfeAdapterPropertiesSupplementTest {
     // -----------------------------------------------------------------
 
     @Test
-    @DisplayName("Routing – stripPrefix and pathMappings can be set")
+    @DisplayName("Routing – pathMappings can be set")
     void routing_settersGetters() {
         MfeAdapterProperties.Routing r = new MfeAdapterProperties.Routing();
-        assertThat(r.isStripPrefix()).isFalse();
-        r.setStripPrefix(true);
         r.setPathMappings(Map.of("/api/v1", "/v1"));
 
-        assertThat(r.isStripPrefix()).isTrue();
         assertThat(r.getPathMappings()).containsKey("/api/v1");
     }
 

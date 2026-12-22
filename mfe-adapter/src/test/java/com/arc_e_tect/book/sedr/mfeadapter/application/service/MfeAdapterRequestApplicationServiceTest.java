@@ -85,7 +85,7 @@ class MfeAdapterRequestApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("validator rejects request → ValidationException thrown before forwarding")
+    @DisplayName("validator rejects request → ValidationException, before the token exchange and the forwarding")
     void handle_validatorRejectsRequest_throwsValidationException() {
         RequestValidator rejectingValidator = request -> ValidationResult.failure("Country code XY not found");
 
@@ -93,13 +93,30 @@ class MfeAdapterRequestApplicationServiceTest {
                 innerTokenService::swapForInnerToken, microserviceClient,
                 List.of(rejectingValidator), List.of(), List.of());
 
-        when(innerTokenService.swapForInnerToken(USER_TOKEN)).thenReturn(INNER_TOKEN);
-
         assertThatThrownBy(() -> service.handle(buildRequest(), USER_TOKEN))
                 .isInstanceOf(ValidationException.class)
                 .hasMessageContaining("Country code XY not found");
 
+        // An invalid request costs no call to the Authorization Service
+        verify(innerTokenService, never()).swapForInnerToken(any());
         verify(microserviceClient, never()).forward(any(), any());
+    }
+
+    @Test
+    @DisplayName("no user token and an invalid request → AuthenticationException: the validators don't see a request without one")
+    void handle_invalidRequestWithoutUserToken_throwsAuthenticationException() {
+        RequestValidator validator = org.mockito.Mockito.mock(RequestValidator.class);
+
+        service = new MfeAdapterRequestApplicationService(
+                innerTokenService::swapForInnerToken, microserviceClient,
+                List.of(validator), List.of(), List.of());
+
+        assertThatThrownBy(() -> service.handle(buildRequest(), null))
+                .isInstanceOf(AuthenticationException.class)
+                .hasMessage("The session holds no user token");
+
+        org.mockito.Mockito.verifyNoInteractions(validator);
+        verify(innerTokenService, never()).swapForInnerToken(any());
     }
 
     @Test
