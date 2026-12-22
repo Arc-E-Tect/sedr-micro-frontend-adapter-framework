@@ -1,3 +1,15 @@
+# [0.2.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/vanilla-mfa-v0.1.0...vanilla-mfa-v0.2.0) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** build the examples' images from source again, without the framework's gradle.properties ([#165](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/165)) ([c17a8f8](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/c17a8f8fda3a84ccffd9bef94b85cb36f5ca3532)), closes [#164](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/164), references [#165](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/165) [#162](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/162)
+* give the framework the coordinates com.arc-e-tect:mfe-adapter and packages of its own below com.arc_e_tect.mfa ([#162](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/162)) ([68b004e](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/68b004e9aaec41f0bcec252ed7e31acc3816beea)), closes [#37](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/37), references [#162](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/162) [#37](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/37)
+* **examples:** lint the API descriptions with a Redocly configuration that works ([#148](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/148)) ([f6875b9](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/f6875b9d9c232bd88036ce1f612829b5f0622d6a)), closes [#77](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/77), references [#148](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/148)
+
+### BREAKING CHANGE
+
+* the framework's coordinates are com.arc-e-tect:mfe-adapter instead of com.arctect:mfe-adapter, and its package is com.arc_e_tect.mfa.framework instead of com.arc_e_tect.book.sedr.mfeadapter.
+
 # [0.1.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/vanilla-mfa-v0.0.2...vanilla-mfa-v0.1.0) (2026-12-22)
 
 ### 🐛 Bug Fixes
