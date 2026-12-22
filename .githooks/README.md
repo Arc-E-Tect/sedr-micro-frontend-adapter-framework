@@ -25,9 +25,8 @@ Validates changes before they are committed:
    - The repository's own two rules: a credential written as it is, such as `client-secret: local-secret`, in configuration files and as a string literal in code
    - Allowed: empty values (`password: ""`), references (`${PASSWORD}`), placeholders (`<your-password>`), `file:` and `classpath:` paths, and comments
    - See [ZERO_CREDENTIALS_POLICY.md](../ZERO_CREDENTIALS_POLICY.md) for details
-3. **UTF-8 BOM Detection**: Prevents files with UTF-8 BOM markers from being committed
+3. **UTF-8 BOM Detection**: Blocks a `package.json` or `package-lock.json` that starts with a UTF-8 BOM, which npm can't read
 4. **Workflow Validation**: Runs `actionlint` on modified GitHub Actions workflows
-5. **Package Lock Consistency**: Ensures package-lock.json matches package.json
 
 ### pre-push
 

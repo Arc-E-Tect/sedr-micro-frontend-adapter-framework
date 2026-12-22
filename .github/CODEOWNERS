@@ -1,13 +1,13 @@
-# CODEOWNERS file for SoftwareEngineeringDoneRight-Examples
+# CODEOWNERS file for sedr-micro-frontend-adapter-framework
 
 # Default code owners for the repository
-* @Arc-E-Tect/sedr-examples
+* @Arc-E-Tect
 
-# GitHub Actions workflows - require CI maintainers approval
-.github/workflows/ @Arc-E-Tect/sedr-examples
+# GitHub Actions workflows
+.github/workflows/ @Arc-E-Tect
 
-# Security policies and hooks - require security team approval
-SECRETS_POLICY.md @Arc-E-Tect/sedr-examples
-ZERO_CREDENTIALS_POLICY.md @Arc-E-Tect/sedr-examples
-SECURITY.md @Arc-E-Tect/sedr-examples
-.githooks/ @Arc-E-Tect/sedr-examples
+# Security policies and hooks
+SECRETS_POLICY.md @Arc-E-Tect
+ZERO_CREDENTIALS_POLICY.md @Arc-E-Tect
+SECURITY.md @Arc-E-Tect
+.githooks/ @Arc-E-Tect

@@ -13,35 +13,19 @@ The examples use the reference MFA in `mfe-adapter/reference-app`; an MFA of you
 It covers local development, containerisation, and Kubernetes deployment.
 All sensitive values (passwords, secrets) must be supplied via environment variables or a secrets manager — never hard-coded in configuration files.
 
-[[local-docker-compose]]
-== Local Development with Docker Compose
+[[local-development]]
+== Local Development
 
-A `docker-compose.yml` is provided at the repository root.
-It starts the <<oidc-provider,OIDC Provider>>.
-The MFE Adapter itself runs locally outside Docker using the `local` Spring profile.
-
-Start the dependency stack:
-
-[source,bash]
-----
-# From the repository root
-docker compose up -d
-----
-
-Wait for the stub to become healthy (the health check polls `/actuator/health`):
-
-[source,bash]
-----
-docker compose ps
-----
-
-Then start the reference MFA (see <<developer-guide.adoc#,Developer Guide>>):
+The reference MFA runs outside Docker with the `local` Spring profile: plain HTTP on port 8080, with the mutual TLS check off, and the microservice expected at `http://localhost:8082`.
 
 [source,bash]
 ----
 cd mfe-adapter
 ./gradlew :reference-app:bootRun --args='--spring.profiles.active=local'
 ----
+
+Its security capabilities are off by default, so it starts without an identity provider.
+To try login, sessions and the token exchange on your machine, run the link:../../examples/mfa-example-security/README.adoc[security example]: its Docker Compose stack starts Keycloak as the OIDC Provider, WireMock as the Authorization Service, and the microservice.
 
 == Environment Variables
 
@@ -55,7 +39,7 @@ The following table lists all required and optional variables.
 | `MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI`
 | Yes
 | OIDC issuer URI: the issuer that the provider's ID tokens name, at which it also has its discovery document.
-  For local development with the OIDC Provider: `http://localhost:8090`.
+  For local development with the security example's Keycloak: see its README.
   For production: `https://idp.example.com`.
 
 | `MFE_ADAPTER_OIDC_PROVIDER_REDIRECT_URI`
@@ -71,7 +55,6 @@ The following table lists all required and optional variables.
 | `MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET`
 | Yes
 | OAuth2 client secret.
-  For local development: `mfe-adapter-secret` (matches the Compose default).
   Retrieve from your OIDC Provider's client credentials in production.
 
 | `MFE_ADAPTER_AUTHZ_TOKEN_URI`
@@ -179,114 +162,6 @@ mfe-adapter:
 ----
 
 See the link:developer-guide.adoc#_mutual_tls[Developer Guide — Mutual TLS] for the bundle per service, and for what the check requires.
-
-[[oidc-provider]]
-== OIDC Provider (Local / Test Environments)
-
-The repository includes a lightweight Spring Boot service (`oidc-provider/`) that
-replaces a full identity provider for local development and integration testing.
-It implements exactly the OIDC endpoints consumed by the MFE Adapter:
-
-[cols="1,2"]
-|===
-| Endpoint | Purpose
-
-| `GET /.well-known/openid-configuration`
-| OIDC discovery document — fetched by the MFE Adapter at the first login.
-
-| `GET /protocol/openid-connect/auth`
-| Authorization endpoint — renders a minimal login form.
-
-| `POST /protocol/openid-connect/auth`
-| Login form submission — validates credentials, issues an authorization code, and
-  redirects the browser to the MFE Adapter callback URL.
-
-| `POST /protocol/openid-connect/token`
-| Token endpoint — exchanges the authorization code for a signed RS256 JWT.
-
-| `POST /protocol/openid-connect/revoke`
-| Revocation endpoint — acknowledges logout per RFC 7009.
-
-| `GET /protocol/openid-connect/certs`
-| JWKS endpoint — exposes the RSA-2048 public key for JWT verification.
-|===
-
-The complete OpenAPI 3.2 contract for both development services is at `api/openapi.yaml`.
-
-=== Configuration
-
-Clients and users are configured through environment variables (or `application.yml`).
-The `docker-compose.yml` at the repository root pre-configures the defaults shown below.
-
-[cols="2,1,2"]
-|===
-| Environment Variable | Default | Description
-
-| `OIDC_PROVIDER_ISSUER_URI`
-| `http://localhost:8090`
-| Base URL used as the OIDC issuer and in all discovery document URLs.
-  Must match `MFE_ADAPTER_OIDC_PROVIDER_ISSUER_URI` in the MFE Adapter configuration.
-
-| `OIDC_PROVIDER_TOKEN_EXPIRY_SECONDS`
-| `300`
-| Lifetime of issued access tokens in seconds.
-
-| `OIDC_PROVIDER_CLIENT_ID`
-| `mfe-adapter-client`
-| OAuth2 client ID.
-  Must match `MFE_ADAPTER_OIDC_PROVIDER_CLIENT_ID`.
-
-| `OIDC_PROVIDER_CLIENT_SECRET`
-| `mfe-adapter-secret`
-| OAuth2 client secret.
-  Must match `MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET`.
-
-| `OIDC_PROVIDER_REDIRECT_URI`
-| `http://localhost:8080/auth/callback`
-| Allowed redirect URI for the client.
-  Must match the MFE Adapter's `redirect-uri` Spring Security registration.
-
-| `OIDC_PROVIDER_USER_USERNAME`
-| `test-user`
-| Username for the built-in test account.
-
-| `OIDC_PROVIDER_USER_PASSWORD`
-| `test-password`
-| Password for the built-in test account.
-
-| `OIDC_PROVIDER_USER_SUB`
-| `11111111-…-111111111111`
-| Value placed in the JWT `sub` claim for the test user.
-|===
-
-[WARNING]
-====
-The OIDC Provider is intended for local development and automated integration tests only.
-It stores credentials in plaintext, issues ephemeral RSA keys, and provides no PKCE,
-session management, or production hardening.
-Do not deploy it to production or any shared environment.
-====
-
-=== MFE Adapter Environment Variables for Local Development
-
-When the MFE Adapter runs against the OIDC Provider started via Docker Compose, set:
-
-[source,yaml]
-----
-# In mfe-adapter/reference-app/src/main/resources/application-local.yml
-spring:
-  security:
-    oauth2:
-      client:
-        registration:
-          oidc:
-            client-id: mfe-adapter-client
-            client-secret: mfe-adapter-secret
-            redirect-uri: http://localhost:8080/auth/callback
-        provider:
-          oidc:
-            issuer-uri: http://localhost:8090
-----
 
 == OIDC Provider Configuration (Production)
 

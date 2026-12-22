@@ -4,7 +4,7 @@ E2E tests run the application in a Docker container with PostgreSQL using TLS, e
 
 **Architecture**: The entire application stack (containerized app + PostgreSQL) is deployed via Docker Compose. This simulates production deployment.
 
-For comprehensive E2E test documentation, see [E2E_TESTING.md](../../E2E_TESTING.md).
+For comprehensive E2E test documentation, see [E2E_TESTING.md](../../../E2E_TESTING.md).
 
 ## Quick Start
 
@@ -44,4 +44,4 @@ The `testE2E` task automatically:
 | Infrastructure | Managed by Testcontainers | Managed by Docker Compose |
 | Purpose | Integration testing | Production deployment simulation |
 
-See [SYSTEM_TESTING.md](../../SYSTEM_TESTING.md) for system test documentation.
+See [SYSTEM_TESTING.md](../../../SYSTEM_TESTING.md) for system test documentation.

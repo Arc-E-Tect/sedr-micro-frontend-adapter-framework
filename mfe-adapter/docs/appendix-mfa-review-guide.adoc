@@ -149,4 +149,4 @@ A correct MFA implementation should demonstrate:
 - No signs of BFF-like aggregation or orchestration
 - Clear, auditable security and operational controls
 
-This guide provides a structured framework for evaluating whether an implementation adheres to the MFA pattern as defined in the whitepaper.
+This guide provides a structured framework for evaluating whether an implementation adheres to the MFA pattern as defined in the https://zenodo.org/records/19827976[whitepaper].

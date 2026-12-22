@@ -89,6 +89,6 @@ server:
 - **No WireMock by default**: System tests run against the embedded application
 
 📖 **For comprehensive documentation**, see:
-- [SYSTEM_TESTING.md](../../SYSTEM_TESTING.md) - Complete system testing guide
-- [E2E_TESTING.md](../../E2E_TESTING.md) - End-to-end testing with Docker Compose
+- [SYSTEM_TESTING.md](../../../SYSTEM_TESTING.md) - Complete system testing guide
+- [E2E_TESTING.md](../../../E2E_TESTING.md) - End-to-end testing with Docker Compose
 

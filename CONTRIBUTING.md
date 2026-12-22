@@ -1,4 +1,4 @@
-# Contributing to SoftwareEngineeringDoneRight-Examples
+# Contributing to the Micro-Frontend Adapter framework
 
 Thank you for your interest in contributing! This document provides guidelines to help ensure a smooth contribution process.
 
@@ -17,9 +17,9 @@ Found a bug or security issue?
 ### Pull Request Process
 
 1. **Fork** the repository
-2. **Create a branch** for your changes:
+2. **Create a branch** for your changes, named after its commit type (see [Branch Naming](#branch-naming)):
    ```bash
-   git checkout -b feature/your-feature-name
+   git checkout -b fix/short-description
    ```
 
 3. **Make your changes** following the code standards below
@@ -144,22 +144,19 @@ See [the developer guide](mfe-adapter/docs/developer-guide.adoc#test-levels) for
 
 ## Development Setup
 
-1. **Prerequisites**: Java 25+, Gradle 9.9.4+
-2. **Clone**: `git clone https://github.com/Arc-E-Tect/SoftwareEngineeringDoneRight-Examples.git`
-3. **Setup environment**:
-   ```bash
-   cp .env.example .env
-   # Edit .env with your local values
-   ```
-4. **Build**: `gradle build`
+1. **Prerequisites**: JDK 25+, Node.js and npm for the Angular apps and the repository's scripts, and Docker for the stack tests and the examples' Docker Compose stacks.
+   Each Gradle build brings its own Gradle wrapper, so Gradle needn't be installed.
+2. **Clone**: `git clone https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework.git`
+3. **Environment**: secrets come from your shell's environment only; each project's README names the variables it needs, such as Family Ties' `SSL_KEYSTORE_PASSWORD` and `POSTGRES_PASSWORD`.
+4. **Build**: run `./gradlew build` in the Gradle build you work on, such as `mfe-adapter` or `family-ties`; the repository has no build at its root.
 
 ## Branch Naming
 
-Use descriptive branch names:
-- `feature/add-new-feature` - New feature
-- `fix/fix-specific-bug` - Bug fix
+Name a branch `<type>/<short-description>`, with the Conventional Commit type of its change as the prefix, the same type as the pull request's title:
+- `feat/oidc-logout` - New feature
+- `fix/configuration-hygiene` - Bug fix
 - `docs/update-readme` - Documentation updates
-- `chore/upgrade-dependency` - Maintenance
+- `refactor/`, `test/`, `ci/`, `build/` and `chore/` - the other commit types
 
 ## Getting Help
 

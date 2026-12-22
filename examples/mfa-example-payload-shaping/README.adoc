@@ -212,5 +212,3 @@ The framework is not in this folder: `mfa/settings.gradle` includes `../../../mf
 
 * link:docs/derivation-guide.adoc[Derivation Guide] — explains every change
   made relative to the vanilla-mfa example and the design decisions behind them.
-* link:../../mfe-adapter/docs/examples/mfa-example-payload-shaping.md[Implementation Instructions]
-  — the original specification for this example, including clarifications.

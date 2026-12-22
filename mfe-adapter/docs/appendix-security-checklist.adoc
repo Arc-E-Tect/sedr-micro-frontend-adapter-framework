@@ -3,7 +3,7 @@
 :toclevels: 3
 :toc:
 
-This appendix accompanies the *Micro-Frontend Adapter (MFA) Pattern Whitepaper* and provides a structured set of security controls, verification points, and architectural expectations for teams implementing MFEs, MFAs, API Gateways, and MSs within a Zero-Trust-inspired architecture.
+This appendix accompanies the https://zenodo.org/records/19827976[*Micro-Frontend Adapter (MFA) Pattern Whitepaper*] and provides a structured set of security controls, verification points, and architectural expectations for teams implementing MFEs, MFAs, API Gateways, and MSs within a Zero-Trust-inspired architecture.
 
 It is intended for:
 
