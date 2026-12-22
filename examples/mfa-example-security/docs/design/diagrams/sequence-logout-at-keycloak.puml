@@ -1,0 +1,75 @@
+@startuml sequence-logout-at-keycloak
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam backgroundColor white
+
+title The User Logs Out at Keycloak — Security Example (Back-Channel Logout)
+
+actor "User" as User
+participant "Browser" as Browser
+participant "Keycloak\n(realm mfa; localhost:8082 for the browser,\nkeycloak:8082 in the network)" as KC
+participant "MFA\n(mfa:8443)" as MFA
+database "Session store\n(Spring Session, H2)" as Store
+participant "API Gateway\n(gateway:8080)" as AG
+
+note over Browser, Store
+  The user is logged in at the MFA and at Keycloak,
+  for example in Keycloak's account console as well.
+end note
+
+== The logout at Keycloak ==
+
+User -> Browser : logs out at Keycloak
+Browser -> KC : GET /realms/mfa/protocol/openid-connect/logout\nCookie: KEYCLOAK_IDENTITY, KEYCLOAK_SESSION
+KC --> Browser : the confirmation page, a form with session_code
+Browser -> KC : POST /realms/mfa/protocol/openid-connect/logout/logout-confirm\nsession_code, confirmLogout
+KC -> KC : end the user's session at Keycloak (sid)
+KC --> Browser : "You are logged out"\nSet-Cookie: KEYCLOAK_IDENTITY=; Max-Age=0
+
+== Keycloak tells the MFA, east-west: straight, not through the gateway ==
+
+KC -> MFA : TLS handshake to https://mfa:8443\nKeycloak's client certificate (CN=keycloak, from the example's CA)\n[~--spi-connections-http-client~--default~--client-keystore]
+MFA -> MFA : server.ssl.client-auth: need —\nis the certificate from the example's CA?
+KC -> KC : is the MFA's certificate from the example's CA?\n[~--truststore-paths]
+
+alt a certificate isn't from the example's CA, or the MFA is unreachable\n(for example in the local run without Docker Compose)
+  MFA --> KC : no connection
+  note over KC, Store #FFDDDD
+    Keycloak logs "Logout for client 'security-mfa-client' failed" (KC-SERVICES0057).
+    The session at the MFA stays until the user token expires, at most five minutes later:
+    Keycloak then refuses to refresh it, and the MFA ends the session.
+  end note
+else the connection stands
+  KC -> MFA : POST /logout/connect/back-channel/oidc\nContent-Type: application/x-www-form-urlencoded\nlogout_token={signed JWT: iss, aud, iat, jti, sub, sid,\nevents: back-channel logout}
+  note right of MFA : neither gateway headers nor a CSRF token:\nthe signed logout token proves where the request\ncomes from; the MFA doesn't trust CN=keycloak as the gateway
+  opt the MFA doesn't know Keycloak's keys yet
+    MFA -> KC : GET {jwks_uri} [through keycloak-forward]
+    KC --> MFA : Keycloak's keys
+  end
+  MFA -> MFA : validate the signature, issuer, audience,\nissue time, event, and that there is no nonce
+
+  alt the token is not valid
+    MFA --> KC : 400 {"error": "invalid_request"}
+    note right of MFA #FFDDDD : no session ends
+  else the token is valid
+    MFA -> Store : the sessions of sub
+    Store --> MFA : sessions, each with the sid of its login
+    MFA -> Store : delete those of the token's sid
+    MFA --> KC : 200
+  end
+end
+
+== The MFE's next request ==
+
+Browser -> AG : GET /v1/dutch/familyties/… (through the MFE's nginx)\nX-API-Key, Cookie: ~__Host-mfa-session
+AG -> MFA : the request, with X-API-Key-Validated and X-API-Key-Scope\n[mutual TLS, the gateway's client certificate]
+alt the back-channel logout ended the session
+  MFA --> Browser : 401 problem details
+  Browser -> Browser : the apiKeyInterceptor sends the browser to /auth/login
+  Browser -> KC : the login, as in the login flow
+  KC -> User : the login form: Keycloak asks for the password
+else the back-channel logout failed
+  MFA --> Browser : the answer, as for a logged-in user
+  note right of MFA #FFDDDD : the user still works at the MFA, although logged out\nat Keycloak, until the user token expires (at most five minutes);\nthen Keycloak refuses to refresh it, and the MFA answers 401
+end
+@enduml

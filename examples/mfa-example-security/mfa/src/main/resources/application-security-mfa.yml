@@ -14,6 +14,8 @@
 #   4. API-key validation by the API gateway, which tells the MFA the result in headers
 #      (X-API-Key-Validated, X-API-Key-Scope); the MFA believes them only from the gateway's
 #      TLS client certificate
+#   5. Logout at Keycloak too (RP-Initiated Logout), and Keycloak's logout of users at the MFA
+#      (Back-Channel Logout)
 #
 # Differences from route-mapping profile, in mfe-adapter.security:
 #   - login and session on (Spring Security's OAuth 2.0 client, the logout and the session store)
@@ -87,6 +89,17 @@ mfe-adapter:
   login:
     # The MFE's pages a login may return to, next to the default page /
     allowed-redirect-uris: [/persons/**, /relationships/**, /system/**]
+    # The logout ends the session at Keycloak too (OpenID Connect RP-Initiated Logout 1.0): the MFA sends the
+    # browser to Keycloak's end_session_endpoint, which sends it back to this page of the MFE; Keycloak's realm
+    # registers the page as the client's post-logout redirect URI
+    provider-logout:
+      enabled: true
+      post-logout-redirect-uri: http://localhost:4200/logged-out
+    # Keycloak ends the user's sessions at the MFA when the user logs out there (OpenID Connect Back-Channel
+    # Logout 1.0): it posts a logout token to /logout/connect/back-channel/oidc, which the realm registers as
+    # the client's back-channel logout URL; in Docker Compose straight to the MFA, over mutual TLS
+    back-channel-logout:
+      enabled: true
 
   microservice:
     base-url: http://ms:8081

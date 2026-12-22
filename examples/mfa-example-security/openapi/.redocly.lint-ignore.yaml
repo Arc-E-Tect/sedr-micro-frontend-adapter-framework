@@ -2,7 +2,7 @@
 # - the server is localhost, because the example runs on your machine;
 # - /actuator/health answers 200 or 503, never a 4xx.
 # - /auth/csrf answers every visitor, without a session, so it has no 4xx either;
-# - /auth/login and /auth/callback only redirect, so they have no 2xx.
+# - /auth/login, /auth/callback and /auth/logout only redirect, so they have no 2xx.
 # Regenerate with: npx @redocly/cli lint --generate-ignore-file, in this folder, and keep these reasons.
 ms-api.yaml:
   no-server-example.com:
@@ -15,6 +15,7 @@ mfa-api.yaml:
   operation-2xx-response:
     - '#/paths/~1auth~1login/get/responses'
     - '#/paths/~1auth~1callback/get/responses'
+    - '#/paths/~1auth~1logout/post/responses'
   operation-4xx-response:
     - '#/paths/~1auth~1csrf/get/responses'
     - '#/paths/~1actuator~1health/get/responses'

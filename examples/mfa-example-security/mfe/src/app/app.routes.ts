@@ -14,6 +14,11 @@ export const routes: Routes = [
     loadChildren: () => import('./features/relationships/relationships.routes').then(m => m.routes)
   },
   {
+    // After the logout at the identity provider; open to everybody, because there is no session
+    path: 'logged-out',
+    loadComponent: () => import('./features/logged-out/logged-out.component').then(m => m.LoggedOutComponent)
+  },
+  {
     path: 'system',
     loadChildren: () => import('./features/system/system.routes').then(m => m.routes)
   }

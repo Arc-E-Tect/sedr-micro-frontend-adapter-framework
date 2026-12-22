@@ -15,7 +15,11 @@
       "redirectUris": ["http://localhost:4200/auth/callback"],
       "webOrigins": [],
       "attributes": {
-        "pkce.code.challenge.method": "S256"
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/logged-out",
+        "backchannel.logout.url": "https://mfa:8443/logout/connect/back-channel/oidc",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
       }
     }
   ],

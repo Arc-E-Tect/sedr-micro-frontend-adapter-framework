@@ -15,7 +15,8 @@ info:
       Without them, or with a scope that doesn't allow the HTTP method, the answer is `403`.
     * **Session**: every proxied request carries the `__Host-mfa-session` cookie of a valid MFA session.
       Without it the MFA answers `401`, and so it does when the user's token has expired and the OIDC provider doesn't refresh it; the session has then ended.
-      The MFE gets a session by sending the browser to `GET /auth/login`, which starts the authorization-code flow of OpenID Connect at the OIDC provider; `GET /auth/callback` creates the session and sets the cookie, and `POST /auth/logout` ends it.
+      The MFE gets a session by sending the browser to `GET /auth/login`, which starts the authorization-code flow of OpenID Connect at the OIDC provider; `GET /auth/callback` creates the session and sets the cookie, and `POST /auth/logout` ends it, at the OIDC provider too.
+      The OIDC provider can end it as well, with `POST /logout/connect/back-channel/{registrationId}`.
       The cookie is `HttpOnly`, so the MFE asks `GET /auth/session` whether the user has a session.
 
     Every write, `POST /auth/logout` included, also needs the CSRF token, which proves that the request comes from the MFE and not from another site.
@@ -27,7 +28,7 @@ info:
     The microservice checks the inner token and the user's roles in it: `READER` allows every `GET`, and `EDITOR` allows everything.
     Without the right role the answer is the microservice's `403`, which the MFA passes on.
 
-    The `/auth` endpoints and `/actuator/health` need no gateway headers, and only `GET /auth/session` among them needs a session.
+    The `/auth` endpoints, `/actuator/health` and the OIDC provider's back-channel logout need no gateway headers, and only `GET /auth/session` among them needs a session.
     The example's gateway asks for an API key on `/actuator/health` too.
     Every error is RFC 9457 problem details (`application/problem+json`).
   license:
@@ -575,25 +576,54 @@ paths:
     post:
       tags: [auth]
       operationId: logout
-      summary: End the MFA session
+      summary: End the MFA session, and the session at the OIDC provider
       description: |
         Revokes the session's tokens at the OIDC provider, deletes the session, and expires the `__Host-mfa-session` cookie.
         The session also ends when the OIDC provider can't revoke the tokens.
-        Without a session there is nothing to end, and the answer is the same.
-        The user stays logged in at the OIDC provider: this MFA doesn't switch on the logout there (OpenID Connect RP-Initiated Logout 1.0).
+        Then the MFA sends the browser to the OIDC provider's `end_session_endpoint` (OpenID Connect RP-Initiated Logout 1.0), with the login's ID token as `id_token_hint` and the MFE's page after the logout, `http://localhost:4200/logged-out`, as `post_logout_redirect_uri`.
+        The OIDC provider ends its session and sends the browser to that page.
+        Without a session the browser goes straight to the page.
+
+        Only a navigation of the browser follows the redirect with the OIDC provider's cookies, so the MFE logs out with a form: it gets the masked CSRF token from `GET /auth/csrf` and sends it in the form field `_csrf`.
+        A request with the token in the header `X-XSRF-TOKEN` gets the same answer, but a `fetch` follows it in the background, where it ends nothing at the OIDC provider.
       security: []
       parameters:
-        - $ref: '#/components/parameters/CsrfToken'
+        - name: X-XSRF-TOKEN
+          in: header
+          required: false
+          description: |
+            The value of the cookie `__Host-XSRF-TOKEN`, when the request isn't a form.
+            Either this header or the form field `_csrf` carries the CSRF token.
+          schema:
+            type: string
         - name: __Host-mfa-session
           in: cookie
           required: false
           description: The session to end
           schema:
             type: string
+      requestBody:
+        required: false
+        description: The logout form, with the masked CSRF token from `GET /auth/csrf`
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf]
+              properties:
+                _csrf:
+                  type: string
+                  description: The masked CSRF token, new for every request; the cookie's own value is refused
       responses:
-        '204':
-          description: Session ended, or there was none
+        '302':
+          description: Session ended, or there was none; on to the OIDC provider's logout, or without a session straight to the MFE's page after the logout
           headers:
+            Location:
+              description: The OIDC provider's `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`, or without a session the page itself
+              schema:
+                type: string
+                format: uri
+                example: http://localhost:8082/realms/mfa/protocol/openid-connect/logout?id_token_hint=the-login-id-token&post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A4200%2Flogged-out
             Set-Cookie:
               description: The `__Host-mfa-session` cookie, expired; absent without a session
               schema:
@@ -611,6 +641,56 @@ paths:
             application/problem+json:
               schema:
                 $ref: './components/shared/ProblemDetail.yaml'
+
+  /logout/connect/back-channel/{registrationId}:
+    servers:
+      - url: https://mfa:8443
+        description: Straight to the MFA, over mutual TLS with the OIDC provider's client certificate; not through the gateway
+    post:
+      tags: [auth]
+      operationId: backChannelLogout
+      summary: End the user's sessions at the OIDC provider's request
+      description: |
+        The OIDC provider calls this endpoint, not the MFE, when the user logs out at the provider (OpenID Connect Back-Channel Logout 1.0).
+        The signed logout token proves where the request comes from, so it needs neither the gateway headers nor a CSRF token.
+        The MFA validates the token, and ends the sessions of its user (`sub`): with a session at the provider (`sid`) only those of the logins in that session.
+        The next request of the MFE with such a session gets `401`.
+      security: []
+      parameters:
+        - name: registrationId
+          in: path
+          required: true
+          description: The login's client registration at the OIDC provider
+          schema:
+            type: string
+            example: oidc
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [logout_token]
+              properties:
+                logout_token:
+                  type: string
+                  description: The OIDC provider's signed logout token, a JWT
+      responses:
+        '200':
+          description: The sessions of the token's user have ended
+        '400':
+          description: The logout token isn't valid; no session ends
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+                    example: invalid_request
+                  error_description:
+                    type: string
 
   /auth/csrf:
     get:
