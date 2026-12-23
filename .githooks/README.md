@@ -38,14 +38,11 @@ Validates changes before they are pushed to remote:
    - Skips check for: main, master, maintenance, section/chapter branches, worktree branches
    - Requires GitHub CLI (`gh`) to be installed and authenticated
 
-2. **Semantic Release Validation**: Validates release.config.js changes
-   - Runs `semantic-release --dry-run` when release configs are modified
-   - Only validates changes being pushed to main branch
-   - Requires GITHUB_TOKEN environment variable
+The hook doesn't validate release configurations: `release/release-setup.test.js` checks every project's `release.config.js` on every pull request, and each project's release workflow runs semantic-release itself.
 
 ## Tests
 
-The pre-commit hook has tests that run it in a scratch Git repository:
+Both hooks have tests that run them in a scratch Git repository:
 
 ```bash
 node --test .githooks/*.test.js
@@ -84,9 +81,6 @@ Only bypass hooks if you understand the implications and have a valid reason.
   - Install: `brew install gh` (macOS)
   - Authenticate: `gh auth login`
 
-- **npm/npx**: Required for semantic-release validation
-  - Should already be available for Node.js projects
-
 ## Troubleshooting
 
 ### "gitleaks is not installed"
@@ -110,15 +104,6 @@ Install GitHub CLI:
 brew install gh
 gh auth login
 ```
-
-### "GITHUB_TOKEN not set"
-
-For semantic-release validation, set your GitHub token:
-```bash
-export GITHUB_TOKEN=your_token
-```
-
-Add to `~/.zshrc` for persistence.
 
 ### Secret Detection False Positives
 

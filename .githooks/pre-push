@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 #
-# Pre-push hook to:
-# 1. Check if pushing to a merged/closed PR branch
-# 2. Validate semantic-release configuration
-#
-# This prevents pushing broken release configs or commits to already-merged PRs
+# Pre-push hook: checks that the branch's pull request is not merged or closed, so that no commits
+# are pushed to a branch whose pull request is done.
+# Release configurations are checked by release/release-setup.test.js on every pull request (#118).
 #
 
 set -e
@@ -18,7 +16,7 @@ NC='\033[0m' # No Color
 echo "🔍 Running pre-push checks..."
 
 #============================================================================
-# CHECK 1: Verify PR status for current branch
+# Verify the PR status of the current branch
 #============================================================================
 
 CURRENT_BRANCH=$(git branch --show-current)
@@ -58,56 +56,6 @@ else
     fi
   fi
 fi
-
-#============================================================================
-# CHECK 2: Validate semantic-release configuration
-#============================================================================
-
-# Check if we're pushing to main
-while read local_ref local_sha remote_ref remote_sha
-do
-    if [[ "$remote_ref" == "refs/heads/main" ]]; then
-        # Get list of changed files
-        if [ "$local_sha" = "0000000000000000000000000000000000000000" ]; then
-            continue
-        fi
-
-        changed_files=$(git diff --name-only "$remote_sha" "$local_sha" 2>/dev/null)
-
-        # Check if any release.config.js was modified
-        if echo "$changed_files" | grep -q "release.config.js"; then
-            echo -e "${YELLOW}🔍 Detected changes to release.config.js${NC}"
-            echo -e "${YELLOW}🧪 Running semantic-release dry-run validation...${NC}"
-            echo ""
-
-            # Check for GITHUB_TOKEN
-            if [ -z "$GITHUB_TOKEN" ]; then
-                echo -e "${RED}❌ GITHUB_TOKEN not set${NC}"
-                echo -e "${YELLOW}💡 Set it with: export GITHUB_TOKEN=your_token${NC}"
-                exit 1
-            fi
-
-            for config_file in $(echo "$changed_files" | grep "release.config.js"); do
-                echo -e "${YELLOW}Validating $config_file...${NC}"
-
-                if npx semantic-release --dry-run --no-ci > /tmp/semantic-release-check.log 2>&1; then
-                    echo -e "${GREEN}✅ $config_file configuration is valid!${NC}"
-                    echo ""
-                else
-                    echo -e "${RED}❌ $config_file validation failed!${NC}"
-                    echo ""
-                    echo -e "${YELLOW}Output:${NC}"
-                    tail -50 /tmp/semantic-release-check.log
-                    echo ""
-                    echo -e "${RED}Push aborted. Fix the configuration and try again.${NC}"
-                    exit 1
-                fi
-            done
-
-            echo -e "${GREEN}✅ All semantic-release configurations are valid!${NC}"
-        fi
-    fi
-done
 
 echo ""
 echo "✅ All pre-push checks passed"
