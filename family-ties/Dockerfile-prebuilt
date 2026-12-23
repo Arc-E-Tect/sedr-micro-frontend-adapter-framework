@@ -1,7 +1,8 @@
 # Pre-built image for Family Ties application
-# Requires: app/build/libs/familyTies-*.jar must exist on the host before building.
-# Build locally first: ./gradlew :app:bootJar -x test --no-daemon
+# Requires: app/build/docker/familyTies.jar, which ./gradlew :app:bootJar leaves on the host.
+# Build locally first: ./gradlew :app:bootJar --no-daemon
 # Then run: docker compose -f docker-compose.prebuilt.yml up --build
+# CI's end-to-end and smoke tests build Family Ties' image from this file (#135).
 FROM eclipse-temurin:25.0.5.1_2-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a AS runtime
 WORKDIR /app
 
@@ -11,8 +12,8 @@ RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 # Create a non-root user
 RUN groupadd -r familyties && useradd -r -g familyties familyties
 
-# Copy the pre-built jar from the host build output
-COPY app/build/libs/familyTies-*.jar app.jar
+# Copy the pre-built boot jar from its fixed name: the build fails when it is missing
+COPY app/build/docker/familyTies.jar app.jar
 
 # Change ownership
 RUN chown -R familyties:familyties /app

@@ -120,6 +120,7 @@ The testE2E task automatically manages the Docker Compose lifecycle:
 
 This single command automatically:
 - Validates E2E environment consistency (`validateE2EEnvironment`)
+- Builds the boot jar, and the app's image from it with `Dockerfile-prebuilt`, so that the image build downloads nothing
 - Starts the Docker Compose stack (postgres + containerized app)
 - Loads non-secret environment variables from `app/src/testE2E/resources/.env`
 - Uses `SSL_KEYSTORE_PASSWORD` from your shell environment
@@ -254,10 +255,12 @@ See [app/src/main/resources/openapi_familyties.yaml](app/src/main/resources/open
   - `stopContainers = true` - stops containers after tests complete
   - `removeContainers = true` - removes stopped containers
   - Individual test tasks (e.g., `testContractWiremock`, `testSystemWiremock`) automatically clean up their containers
-- `docker-compose.prebuilt.yml` is provided for **offline or firewalled environments** where Docker cannot run Gradle during the build. Pre-build the jar locally first, then Docker skips the Gradle step entirely:
+- `docker-compose.prebuilt.yml` is provided for **offline or firewalled environments** where Docker cannot run Gradle during the build. Pre-build the jar locally first, then Docker skips the Gradle step entirely.
+  `Dockerfile-prebuilt` copies `app/build/docker/familyTies.jar`, the copy of the boot jar under a fixed name that `bootJar` leaves, so neither the plain jar nor a jar of an earlier version can take its place.
+  The end-to-end tests and Blue Needle's real smoke test build Family Ties' image this way, in CI too:
   ```bash
   # 1. Build the jar locally (requires JDK 25)
-  ./gradlew :app:bootJar -x test --no-daemon
+  ./gradlew :app:bootJar --no-daemon
 
   # 2. Start the stack using the pre-built jar
   docker compose -f docker-compose.prebuilt.yml up --build
