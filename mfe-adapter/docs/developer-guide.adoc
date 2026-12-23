@@ -245,7 +245,12 @@ mfe-adapter:
 The first operation that matches a request's method and path applies, so list a narrow operation before a broad one.
 The check is in the proxy controller, after the security filter chain: the framework's own endpoints (`/auth/**` with login on, and the actuator) and the MFA's own controllers are not affected.
 
-The MFA doesn't start with an operation without methods, with a path that isn't a path pattern or doesn't start with `/`, or with scopes while gateway trust is off; the message names the property, such as `mfe-adapter.exposed-operations.operations[0].path`.
+With login on, `/auth` and every path below it are reserved for the framework's own endpoints, which need neither a session nor gateway trust.
+A request there that none of those endpoints answers, such as `GET /auth/unknown` or `POST /auth/session`, gets `404` and never reaches the microservice, whatever the operations and pass-through say, also when a broad pattern such as `/**` matches it.
+The namespace ends at its segment: `/authorization` and `/v1/auth` are ordinary paths.
+With login off, `/auth` is an ordinary path too.
+
+The MFA doesn't start with an operation without methods, with a path that isn't a path pattern or doesn't start with `/`, with a path in `/auth` while login is on, or with scopes while gateway trust is off; the message names the property, such as `mfe-adapter.exposed-operations.operations[0].path`.
 Without operations it starts and logs a warning, because it then forwards nothing.
 
 For development against a microservice whose operations are still changing, `mfe-adapter.exposed-operations.pass-through=true` forwards every request, listed or not, and logs a warning at startup.
@@ -258,7 +263,7 @@ To decide differently which operations the MFA forwards, declare a bean of type 
 Before, the MFA forwarded every request it received.
 Now it forwards nothing without `mfe-adapter.exposed-operations`: list the operations of the MFA's OpenAPI description.
 
-An MFA that constructs `MfeAdapterProxyController` itself passes the `MfeAdapterProxy` that forwards and the `ExposedOperations`, such as `ExposedOperations.of(properties.getExposedOperations(), gatewayTrustEnabled)`.
+An MFA that constructs `MfeAdapterProxyController` itself passes the `MfeAdapterProxy` that forwards and the `ExposedOperations`, such as `ExposedOperations.of(properties.getExposedOperations(), gatewayTrustEnabled, loginEnabled)`.
 
 [[_own_forwarding_controllers]]
 === Forwarding From Controllers of Your Own

@@ -825,6 +825,34 @@ class MfeAdapterAutoConfigurationTest {
     }
 
     @Nested
+    @DisplayName("with the catch-all proxy, reserves /auth for the MFA's own endpoints")
+    class AuthNamespace {
+
+        private static final String[] AUTH_OPERATION = {
+                "mfe-adapter.exposed-operations.operations[0].methods=GET",
+                "mfe-adapter.exposed-operations.operations[0].path=/auth/**"};
+
+        @Test
+        @DisplayName("refuses to start, with the login on, with an exposed operation in /auth")
+        void loginOn() {
+            contextRunner.withPropertyValues(SESSION, LOGIN).withPropertyValues(CLIENT)
+                    .withPropertyValues(AUTH_OPERATION)
+                    .run(context -> {
+                        assertThat(context).hasFailed();
+                        assertThat(context.getStartupFailure()).rootCause()
+                                .hasMessageContaining("mfe-adapter.exposed-operations.operations[0].path");
+                    });
+        }
+
+        @Test
+        @DisplayName("starts, with the login off, with an exposed operation in /auth")
+        void loginOff() {
+            contextRunner.withPropertyValues(AUTH_OPERATION)
+                    .run(context -> assertThat(context).hasNotFailed());
+        }
+    }
+
+    @Nested
     @DisplayName("the circuit breaker around the microservice")
     class CircuitBreaker {
 

@@ -105,7 +105,7 @@ class MfeAdapterExceptionHandlerTest {
     void operationNotExposed_is404Problem() throws Exception {
         MockMvc closed = MockMvcBuilders
                 .standaloneSetup(new MfeAdapterProxyController(new MfeAdapterProxy(handleRequestUseCase, Optional.empty(), new HeaderPolicy(new MfeAdapterProperties())),
-                        ExposedOperations.of(new MfeAdapterProperties.ExposedOperations(), false)))
+                        ExposedOperations.of(new MfeAdapterProperties.ExposedOperations(), false, false)))
                 .setControllerAdvice(new MfeAdapterExceptionHandler())
                 .build();
 
@@ -295,6 +295,6 @@ class MfeAdapterExceptionHandlerTest {
     private static ExposedOperations everything() {
         MfeAdapterProperties.ExposedOperations operations = new MfeAdapterProperties.ExposedOperations();
         operations.setPassThrough(true);
-        return ExposedOperations.of(operations, false);
+        return ExposedOperations.of(operations, false, false);
     }
 }
