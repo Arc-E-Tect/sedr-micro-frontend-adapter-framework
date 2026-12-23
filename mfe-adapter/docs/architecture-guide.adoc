@@ -123,9 +123,10 @@ The MFE Adapter service boundary contains two containers:
 
 * *MFE Adapter Spring Boot App* — the main Java 25 process.
   It handles session management, OAuth2 / OIDC flows, inner-token exchange, SPI-based request customisation, and MS proxying.
-* *H2 In-Memory DB* — the embedded relational database used in development and as the default in production.
+* *H2 In-Memory DB* — the embedded relational database for development, tests and demonstrations, and the reference app's default.
   Spring Session keeps the active sessions in it.
-  In production environments with multiple replicas, H2 must be replaced by a shared store that Spring Session supports, such as Redis or a managed relational database; see the link:deployment-guide.adoc[Deployment Guide].
+  It is not for production, even with one replica: a restart loses every session, so every user has to log in again, and with several replicas each would have sessions of its own.
+  Production uses a shared store that Spring Session supports, such as a managed relational database or Redis; see the link:deployment-guide.adoc#_production_session_store[Deployment Guide — Production Session Store].
 
 All inbound traffic arrives from the AG over mutual TLS (mTLS).
 All outbound calls to the MS and the Authorization Service also use mTLS, with the MFE Adapter's certificate from a Spring Boot SSL bundle.
@@ -492,7 +493,8 @@ The MFE Adapter requires:
 | Profile | Purpose
 
 | (default)
-| Production-grade defaults: mTLS on, with one PEM SSL bundle from files that the platform provides; H2 in-memory, server port 8443, SSL on.
+| The settings for a deployment: mTLS on, with one PEM SSL bundle from files that the platform provides; server port 8443, SSL on.
+  Sessions are in H2 in-memory until `spring.datasource.*` names a shared store, which production needs; see the link:deployment-guide.adoc#_production_session_store[Deployment Guide — Production Session Store].
 
 | `local`
 | Developer machine: mTLS disabled, plain HTTP port 8080.
