@@ -2,6 +2,7 @@ package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.filter;
 
 import com.arc_e_tect.mfa.framework.domain.model.ApiKeyScope;
 import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.ProblemDetailWriter;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.RequestPaths;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -57,7 +58,7 @@ public class GatewayTrustFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
+        String path = RequestPaths.pathWithinApplication(request);
         return path.startsWith("/actuator/health")
                 || path.startsWith("/actuator/info")
                 || (loginEnabled && path.startsWith("/auth/"));

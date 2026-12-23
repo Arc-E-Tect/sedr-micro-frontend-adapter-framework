@@ -88,8 +88,7 @@ public final class ExposedOperations {
      *                                {@code 403} when the API key's scope isn't one the operation needs
      */
     public void check(HttpServletRequest request) {
-        PathContainer path = PathContainer.parsePath(
-                request.getRequestURI().substring(request.getContextPath().length()));
+        PathContainer path = PathContainer.parsePath(RequestPaths.pathWithinApplication(request));
         if (loginEnabled && AUTH_NAMESPACE.matches(path)) {
             throw error(HttpStatus.NOT_FOUND, "The MFA does not offer this operation");
         }

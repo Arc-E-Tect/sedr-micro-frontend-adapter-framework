@@ -1,6 +1,7 @@
 package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.strategy;
 
 import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.RequestPaths;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
@@ -14,8 +15,8 @@ import jakarta.servlet.http.HttpServletRequest;
  *     version-header: X-API-Version   # header carrying the version
  * }</pre>
  *
- * <p>When the header is present, the original request path is forwarded
- * unchanged — only the version is extracted.  Enable via a bean declaration:
+ * <p>When the header is present, the request's path within the application
+ * is forwarded unchanged — only the version is extracted.  Enable via a bean declaration:
  * <pre>{@code
  * @Bean
  * public VersionExtractionStrategy versionExtractionStrategy(MfeAdapterProperties props) {
@@ -38,7 +39,7 @@ public class HeaderVersionExtractionStrategy implements VersionExtractionStrateg
         if (version == null || version.isBlank()) {
             return null;
         }
-        // Path is forwarded as-is; only the version is extracted from the header
-        return new VersionedPath(version.trim(), request.getRequestURI());
+        // The path within the application is forwarded as-is; only the version is extracted from the header
+        return new VersionedPath(version.trim(), RequestPaths.pathWithinApplication(request));
     }
 }

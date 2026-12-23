@@ -1,6 +1,7 @@
 package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.strategy;
 
 import com.arc_e_tect.mfa.framework.infrastructure.config.MfeAdapterProperties;
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.RequestPaths;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.Objects;
@@ -49,7 +50,7 @@ public class PathVersionExtractionStrategy implements VersionExtractionStrategy 
 
     @Override
     public VersionedPath extract(HttpServletRequest request) {
-        Matcher path = VERSIONED_PATH.matcher(request.getRequestURI());
+        Matcher path = VERSIONED_PATH.matcher(RequestPaths.pathWithinApplication(request));
         if (!path.matches()) {
             return null;
         }

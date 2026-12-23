@@ -71,6 +71,17 @@ class ForwardingTest {
     }
 
     @Test
+    @DisplayName("under a servlet context path, the path within the application goes to the microservice, with its query string")
+    void contextPath() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/mfa" + PATH)
+                        .contextPath("/mfa")
+                        .queryParam("page", "1"))
+                .andExpect(status().isOk());
+
+        microservice.verify(getRequestedFor(urlEqualTo(PATH + "?page=1")));
+    }
+
+    @Test
     @DisplayName("the path goes to the microservice's base URL, without a doubled slash")
     void path() throws Exception {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(PATH))

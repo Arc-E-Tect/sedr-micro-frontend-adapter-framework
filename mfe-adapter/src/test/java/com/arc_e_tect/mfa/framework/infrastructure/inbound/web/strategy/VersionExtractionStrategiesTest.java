@@ -61,6 +61,17 @@ class VersionExtractionStrategiesTest {
         assertThat(vp).isNull();
     }
 
+    @Test
+    @DisplayName("Header strategy – under a servlet context path → returns the path within the application")
+    void header_contextPath_returnsPathWithinApplication() {
+        HeaderVersionExtractionStrategy strategy = new HeaderVersionExtractionStrategy(new MfeAdapterProperties());
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/mfa/v1/items");
+        req.setContextPath("/mfa");
+        req.addHeader("X-API-Version", "1");
+
+        assertThat(strategy.extract(req)).isEqualTo(new VersionedPath("1", "/v1/items", null));
+    }
+
     // -----------------------------------------------------------------
     // PathVersionExtractionStrategy
     // -----------------------------------------------------------------
@@ -119,6 +130,21 @@ class VersionExtractionStrategiesTest {
     @DisplayName("Path strategy – a path without a version → returns null")
     void path_nonVersionedPath_returnsNull(String path) {
         assertThat(extractFromPath(path, "web")).isNull();
+    }
+
+    @ParameterizedTest(name = "{0} → version {1}, channel {2}, path {3}")
+    @CsvSource({
+            "/mfa/v1/items,      1, ,     /items",
+            "/mfa/v2/web/items,  2, web,  /items"})
+    @DisplayName("Path strategy – under a servlet context path → reads the version from the path within the application")
+    void path_contextPath_readsPathWithinApplication(String path, String version, String channel, String strippedPath) {
+        MfeAdapterProperties props = new MfeAdapterProperties();
+        props.getVersioning().setChannels(List.of("web"));
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", path);
+        req.setContextPath("/mfa");
+
+        assertThat(new PathVersionExtractionStrategy(props).extract(req))
+                .isEqualTo(new VersionedPath(version, strippedPath, channel));
     }
 
     private static VersionedPath extractFromPath(String path, String... channels) {
