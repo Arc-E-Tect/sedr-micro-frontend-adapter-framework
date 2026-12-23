@@ -1,3 +1,18 @@
+# [0.9.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.8.0...mfe-adapter-v0.9.0) (2026-12-23)
+
+### ✅ Tests
+
+* **reference-app:** guard the back-channel logout with gateway trust on ([#177](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/177)) ([5a691ab](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/5a691ab956d09b27ff69b4d811936137c6a44cf6)), closes [#176](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/176), references [#177](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/177)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** reserve /auth for the MFA's own endpoints with login on ([#178](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/178)) ([#179](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/179)) ([e0cb0f7](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/e0cb0f785655fef7fb289428dee1fdcd611b8ee5)), closes [#178](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/178), references [#178](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/178) [#179](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/179)
+
+### BREAKING CHANGE
+
+* **mfe-adapter:** ExposedOperations.of takes whether the login is on as a
+  third argument.
+
 # [0.8.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.7.2...mfe-adapter-v0.8.0) (2026-12-23)
 
 ### 🐛 Bug Fixes
