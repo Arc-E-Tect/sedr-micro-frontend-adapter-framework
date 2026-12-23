@@ -417,7 +417,7 @@ The MFA exchanges the user token for an inner token with OAuth 2.0 Token Exchang
 The inner token is a signed JWT with the user's roles in its claims.
 
 * The MFA has a client registration of its own for the exchange, in `application-security-mfa.yml`, with the secret in `SECURITY_MFA_AUTHZ_CLIENT_SECRET`.
-* It checks the inner token with the Authorization Service's public key, from `GET /authz/oauth2/jwks`; a token that fails gives `502`.
+* It checks the inner token's signature with the Authorization Service's public key, from `GET /authz/oauth2/jwks`, its expiry, its type (`at+jwt`, an access token, RFC 9068), its issuer (`mfe-adapter.authorization-service.issuer`) and its audience (`family-ties`); a token that fails gives `502`, and doesn't reach the microservice, which checks it again itself.
 * It keeps the inner token in the session until one minute before it expires, after five minutes, so most requests need no exchange.
 * With token relay on, the inner token goes to the microservice as a Bearer token in the `Authorization` header.
 

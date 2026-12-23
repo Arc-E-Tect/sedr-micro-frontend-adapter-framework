@@ -220,13 +220,27 @@ public class MfeAdapterProperties {
 
     public static class AuthorizationService {
         /**
-         * The service that the inner token is for (RFC 8693, {@code audience}), when the
-         * Authorization Service wants to know.
+         * The issuer that the inner token must name in its {@code iss}. Required with token exchange;
+         * only compared, never used to discover anything.
+         */
+        private String issuer;
+        /**
+         * The service that the inner token is for: sent in the exchange (RFC 8693, {@code audience}),
+         * and required in the inner token's {@code aud}. Required with token exchange.
          */
         private String audience;
+        /**
+         * The types ({@code typ}) that the inner token may have: by default only that of an access
+         * token (RFC 9068). A token without a type never passes.
+         */
+        private List<String> tokenTypes = new ArrayList<>(List.of("at+jwt"));
 
+        public String getIssuer() { return issuer; }
+        public void setIssuer(String issuer) { this.issuer = issuer; }
         public String getAudience() { return audience; }
         public void setAudience(String audience) { this.audience = audience; }
+        public List<String> getTokenTypes() { return tokenTypes; }
+        public void setTokenTypes(List<String> tokenTypes) { this.tokenTypes = tokenTypes; }
     }
 
     public static class Microservice {

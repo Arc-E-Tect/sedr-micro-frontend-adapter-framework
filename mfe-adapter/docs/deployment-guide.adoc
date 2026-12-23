@@ -67,6 +67,16 @@ The following table lists all required and optional variables.
 | Address of the Authorization Service's public keys, with which the MFA checks the inner token.
   Example: `https://authz.internal.example.com/oauth2/jwks`.
 
+| `MFE_ADAPTER_AUTHZ_ISSUER`
+| Yes
+| Issuer of the Authorization Service, which the inner token must name in its `iss`; only compared, never used to look anything up.
+  Example: `https://authz.internal.example.com`.
+
+| `MFE_ADAPTER_AUTHZ_AUDIENCE`
+| Yes
+| The microservice that the inner token is for: asked for in the exchange, and required in the token's `aud`.
+  Example: `customer-ms`.
+
 | `MFE_ADAPTER_AUTHZ_CLIENT_ID`
 | Yes
 | OAuth2 client ID of the MFA at the Authorization Service.
@@ -260,6 +270,8 @@ docker run -p 8443:8443 \
   -e MFE_ADAPTER_OIDC_PROVIDER_CLIENT_SECRET=<secret> \
   -e MFE_ADAPTER_AUTHZ_TOKEN_URI=https://authz.internal.example.com/oauth2/token \
   -e MFE_ADAPTER_AUTHZ_JWK_SET_URI=https://authz.internal.example.com/oauth2/jwks \
+  -e MFE_ADAPTER_AUTHZ_ISSUER=https://authz.internal.example.com \
+  -e MFE_ADAPTER_AUTHZ_AUDIENCE=customer-ms \
   -e MFE_ADAPTER_AUTHZ_CLIENT_ID=my-mfe-adapter \
   -e MFE_ADAPTER_AUTHZ_CLIENT_SECRET=<secret> \
   -e MFE_ADAPTER_MS_BASE_URL=https://customer-ms.internal.example.com \
@@ -325,6 +337,10 @@ spec:
               value: "https://authz.internal.example.com/oauth2/token"
             - name: MFE_ADAPTER_AUTHZ_JWK_SET_URI
               value: "https://authz.internal.example.com/oauth2/jwks"
+            - name: MFE_ADAPTER_AUTHZ_ISSUER
+              value: "https://authz.internal.example.com"
+            - name: MFE_ADAPTER_AUTHZ_AUDIENCE
+              value: "customer-ms"
             - name: MFE_ADAPTER_AUTHZ_CLIENT_ID
               value: "my-mfe-adapter"
             - name: MFE_ADAPTER_MS_BASE_URL

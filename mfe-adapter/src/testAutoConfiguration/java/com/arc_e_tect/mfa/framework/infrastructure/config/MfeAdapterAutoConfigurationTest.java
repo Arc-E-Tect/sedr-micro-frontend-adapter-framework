@@ -134,7 +134,9 @@ class MfeAdapterAutoConfigurationTest {
             EXCHANGE_REGISTRATION + "authorization-grant-type=urn:ietf:params:oauth:grant-type:token-exchange",
             EXCHANGE_REGISTRATION + "client-id=an-mfa",
             EXCHANGE_PROVIDER + "token-uri=https://authz.example.com/token",
-            EXCHANGE_PROVIDER + "jwk-set-uri=https://authz.example.com/keys"};
+            EXCHANGE_PROVIDER + "jwk-set-uri=https://authz.example.com/keys",
+            "mfe-adapter.authorization-service.issuer=https://authz.example.com",
+            "mfe-adapter.authorization-service.audience=microservice"};
     private static final String TOKEN_EXCHANGE = "mfe-adapter.security.token-exchange.enabled=true";
     private static final String TOKEN_RELAY = "mfe-adapter.security.token-relay.enabled=true";
     private static final String USER_TOKEN_RELAYED = "mfe-adapter.security.token-relay.token=user";
