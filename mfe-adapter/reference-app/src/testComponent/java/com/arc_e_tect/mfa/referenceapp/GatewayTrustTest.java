@@ -242,7 +242,7 @@ class GatewayTrustTest {
     }
 
     // Only the subject matters to the verifier; the TLS handshake has already checked the certificate
-    private static X509Certificate certificate(String subject) {
+    static X509Certificate certificate(String subject) {
         X509Certificate certificate = mock(X509Certificate.class);
         when(certificate.getSubjectX500Principal()).thenReturn(new X500Principal(subject));
         return certificate;
