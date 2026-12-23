@@ -167,6 +167,10 @@ runtime_cache=$(curl -s -o /dev/null -D - "$MFE/config.json" | tr -d '\r' \
 runtime_key=$(curl -s "$MFE/config.json" | sed -n 's/.*"apiKey": *"\([^"]*\)".*/\1/p' || true)
 check "the MFE gives the browser its API key at runtime, uncached" "no-store $API_KEY" "$runtime_cache $runtime_key"
 
+# The MFA answers 302 through the gateway too, as the API description says (#159)
+login=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$MFE/auth/login?redirect_uri=/persons" || true)
+check "the login sends the browser on to the identity provider's sign-in page" \
+  "302 $IDP/realms/mfa/protocol/openid-connect/auth" "${login%%\?*}"
 check "a login through the MFE leads to the identity provider" "$IDP/realms/mfa" "$(curl -sL -c "$cookies" -b "$cookies" \
   -o /dev/null -w '%{url_effective}' "$MFE/auth/login?redirect_uri=/persons" | cut -d/ -f1-5 || true)"
 check "signing in there ends on the page that the login asked for" "200 $MFE/persons" "$(sign_in "$EDITOR" "$cookies")"
@@ -216,10 +220,9 @@ check "a logout without the CSRF token is refused" "403 A valid CSRF token is re
   -X POST -b "$cookies" "$MFE/auth/logout")"
 logout=$(curl -s -c "$cookies" -b "$cookies" -o /dev/null -w '%{http_code} %{redirect_url}' \
   --data-urlencode "_csrf=$(form_token_in "$cookies")" "$MFE/auth/logout" || true)
-# The MFA answers 302; the gateway passes it on as 303, which a browser follows the same way
-logout_redirect=${logout%%\?*}
+# The MFA answers 302 through the gateway too, as the API description says (#159)
 check "the logout form sends the browser on to the identity provider's logout" \
-  "redirect $IDP/realms/mfa/protocol/openid-connect/logout" "${logout_redirect/#30[23] /redirect }"
+  "302 $IDP/realms/mfa/protocol/openid-connect/logout" "${logout%%\?*}"
 check "the identity provider sends the browser back to the MFE's page after the logout" "200 $MFE/logged-out" \
   "$(curl -sL -c "$cookies" -b "$cookies" -o /dev/null -w '%{http_code} %{url_effective}' "${logout#* }" || true)"
 check "after the logout there is no session, even with the old cookie" 401 "$(status_of -b "$cookies" "$MFE/auth/session")"

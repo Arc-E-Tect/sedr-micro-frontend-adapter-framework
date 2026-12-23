@@ -24,8 +24,11 @@ import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -169,6 +172,34 @@ class GatewayTest {
             mfa.verify(getRequestedFor(urlEqualTo("/auth/login"))
                     .withHeader("X-API-Key-Validated", absent())
                     .withHeader("X-API-Key-Scope", absent()));
+        }
+
+        @Test
+        @DisplayName("passes the MFA's 302 to the login on with its status and address, as the API description says")
+        void passesLoginRedirectOn() throws Exception {
+            mfa.stubFor(get(urlPathEqualTo("/auth/login")).willReturn(aResponse()
+                    .withStatus(302)
+                    .withHeader("Location", "https://idp.example/authorize")));
+
+            HttpResponse<String> response = send(request("/auth/login?redirect_uri=/persons"));
+
+            assertThat(response.statusCode()).isEqualTo(302);
+            assertThat(response.headers().firstValue("Location")).hasValue("https://idp.example/authorize");
+        }
+
+        @Test
+        @DisplayName("passes the MFA's 302 after a logout form on with its status and address, as the API description says")
+        void passesLogoutRedirectOn() throws Exception {
+            mfa.stubFor(post(urlEqualTo("/auth/logout")).willReturn(aResponse()
+                    .withStatus(302)
+                    .withHeader("Location", "/")));
+
+            HttpResponse<String> response = send(request("/auth/logout")
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString("_csrf=token")));
+
+            assertThat(response.statusCode()).isEqualTo(302);
+            assertThat(response.headers().firstValue("Location")).hasValue("/");
         }
     }
 

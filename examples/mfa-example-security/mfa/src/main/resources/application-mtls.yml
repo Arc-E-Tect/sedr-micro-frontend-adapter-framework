@@ -14,6 +14,11 @@ server:
   # The gateway passes on the address the browser uses in X-Forwarded headers, for the login's
   # callback URL. Safe here, because only the gateway and Keycloak can connect, and Keycloak sends no such headers.
   forward-headers-strategy: framework
+  tomcat:
+    servlet:
+      # With forwarded headers, Spring Boot's default (true) makes every redirect a 303 See Other; the MFA answers
+      # 302 through the gateway too, as its API description says (#159). The addresses stay absolute.
+      use-relative-redirects: false
 
 spring:
   security:

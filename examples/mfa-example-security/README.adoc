@@ -359,7 +359,7 @@ A logout in the MFE takes the browser through the MFA to Keycloak and back to th
 . The button `Afmelden` asks the MFA for the masked CSRF token, `GET /auth/csrf`, through the MFE's nginx and the gateway, whose route `/auth/**` needs no API key.
 . It submits a form, `POST /auth/logout` with `_csrf`; a navigation of the browser, because only a navigation follows the redirect with Keycloak's cookies.
 . The MFA checks the token, revokes the user's tokens at Keycloak (RFC 7009), deletes the session, expires the cookies, and answers `302` to Keycloak's `end_session_endpoint`, with the login's ID token and the page after the logout.
-  The gateway passes the redirect on as `303` (#159); the browser follows both alike.
+  The gateway and the MFE's nginx pass it on unchanged: behind the gateway the MFA switches off Spring Boot's relative redirects, which would make it a `303` (#159).
 . Keycloak checks that the page is registered for the client, ends its session, clears its cookies, and sends the browser to `http://localhost:4200/logged-out`.
 . The MFE shows that page without asking the MFA anything; its link `Opnieuw aanmelden` starts a new login, which asks for the password.
 
