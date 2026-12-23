@@ -1,3 +1,13 @@
+# [0.5.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.4.1...mfa-example-security-v0.5.0) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** check the inner token's issuer, audience and type ([#175](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/175)) ([17f42f6](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/17f42f6c0a37edefcbbd525e6e0a74a3ffc6242c)), closes [#174](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/174), references [#175](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/175)
+
+### BREAKING CHANGE
+
+* **mfe-adapter:** with token exchange on, the MFA needs mfe-adapter.authorization-service.issuer and mfe-adapter.authorization-service.audience, and accepts only inner tokens of the type at+jwt unless mfe-adapter.authorization-service.token-types names others.
+
 ## [0.4.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.4.0...mfa-example-security-v0.4.1) (2026-12-23)
 
 ### 🐛 Bug Fixes
