@@ -198,8 +198,9 @@ The following steps are generic; refer to your chosen provider's documentation f
 Give the access token a short lifetime, minutes such as 5 to 15, and have the provider hand out a refresh token.
 The access token is a bearer token, and a short lifetime limits how long a stolen one can be used.
 
-The MFA sends the access token, the user token, to another service only when token exchange is on (`mfe-adapter.security.token-exchange.enabled`), or when token relay sends the user token itself to the microservice (`mfe-adapter.security.token-relay.token=user`).
-Only then do the token's expiry and its refresh token govern the MFA's session:
+For a proxied request, the MFA sends the access token, the user token, to another service only when token exchange is on (`mfe-adapter.security.token-exchange.enabled`), or when token relay sends the user token itself to the microservice (`mfe-adapter.security.token-relay.token=user`).
+The logout sends it to the provider in any case, to revoke it.
+Only with token exchange or user-token relay on do the token's expiry and its refresh token govern the MFA's session:
 
 * the MFA refreshes the token with the refresh token from one minute before it expires, when a request needs it, so a user who is blocked at the provider is soon out of the MFA too;
 * when an expired token can't be refreshed, because the provider refuses the refresh token or never gave one, the session ends and the user logs in again; see link:developer-guide.adoc#_token_refresh[Developer Guide — Token Refresh].
