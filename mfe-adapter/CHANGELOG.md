@@ -1,3 +1,9 @@
+## [0.9.4](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.9.3...mfe-adapter-v0.9.4) (2026-12-23)
+
+### 📝 Documentation
+
+* **mfe-adapter:** keep H2 out of the production session-store advice ([#186](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/186)) ([#187](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/187)) ([c624075](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/c624075f149d8edc1cd7741fedaf18d3c77a1dc9)), closes [#186](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/186), references [#186](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/186) [#187](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/187)
+
 ## [0.9.3](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.9.2...mfe-adapter-v0.9.3) (2026-12-23)
 
 ### 📝 Documentation
