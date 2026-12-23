@@ -34,6 +34,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.x509;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -305,6 +306,57 @@ class LogoutTest {
                     .andExpect(status().isBadRequest());
 
             mockMvc.perform(get(PATH).cookie(session)).andExpect(status().isOk());
+        }
+    }
+
+    // The provider calls the MFA directly, not through the API gateway: it has a client certificate of its own,
+    // which isn't a gateway's, and sends none of the gateway's headers. The back-channel logout works only because
+    // Spring Security answers it before the gateway-trust filter (#176).
+    @Nested
+    @TestPropertySource(properties = {
+            "mfe-adapter.login.back-channel-logout.enabled=true",
+            "mfe-adapter.security.gateway-trust.enabled=true",
+            "mfe-adapter.api-gateway.trusted-subjects=api-gateway"})
+    @DisplayName("with Back-Channel Logout and gateway trust")
+    class BackChannelLogoutWithGatewayTrust {
+
+        @Test
+        @DisplayName("the provider's logout token, with its own certificate and without the gateway's headers, ends the session it names")
+        void endsTheSessionWithoutTheGateway() throws Exception {
+            Cookie session = login();
+
+            mockMvc.perform(fromProvider(identityProvider.logoutToken(claims -> claims))).andExpect(status().isOk());
+
+            mockMvc.perform(GatewayTrustTest.fromGateway(get(PATH).cookie(session), "CN=api-gateway", "READ"))
+                    .andExpect(status().isUnauthorized());
+            assertThat(storedSessions()).isZero();
+        }
+
+        @Test
+        @DisplayName("a logout token signed by another key is still refused with 400, and the session stays")
+        void invalidLogoutToken() throws Exception {
+            Cookie session = login();
+
+            mockMvc.perform(fromProvider(identityProvider.logoutTokenSignedByAnother())).andExpect(status().isBadRequest());
+
+            mockMvc.perform(GatewayTrustTest.fromGateway(get(PATH).cookie(session), "CN=api-gateway", "READ"))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("an ordinary request without the gateway's proof still gets 403, also with the provider's certificate")
+        void ordinaryRequestWithoutTheGateway() throws Exception {
+            Cookie session = login();
+
+            mockMvc.perform(get(PATH).cookie(session)).andExpect(status().isForbidden());
+            mockMvc.perform(get(PATH).cookie(session).with(x509(GatewayTrustTest.certificate("CN=keycloak"))))
+                    .andExpect(status().isForbidden());
+        }
+
+        private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder fromProvider(String logoutToken) {
+            return post(BACK_CHANNEL).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .param("logout_token", logoutToken)
+                    .with(x509(GatewayTrustTest.certificate("CN=keycloak")));
         }
     }
 
