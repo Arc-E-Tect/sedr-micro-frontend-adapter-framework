@@ -1,3 +1,9 @@
+## [0.9.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.9.1...mfe-adapter-v0.9.2) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** keep headers that Connection names from crossing the MFA ([#182](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/182)) ([#183](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/183)) ([3b8f8d4](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/3b8f8d42ae93cdd017775c7ffab1e87da1654032)), closes [#182](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/182), references [#182](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/182) [#183](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/183)
+
 ## [0.9.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.9.0...mfe-adapter-v0.9.1) (2026-12-23)
 
 ### 🐛 Bug Fixes
