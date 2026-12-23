@@ -147,11 +147,14 @@ See [the developer guide](mfe-adapter/docs/developer-guide.adoc#test-levels) for
 
 ## Development Setup
 
-1. **Prerequisites**: JDK 25+, Node.js and npm for the Angular apps and the repository's scripts, and Docker for the stack tests and the examples' Docker Compose stacks.
+1. **Prerequisites**: JDK 25+, Node.js 26 with npm for the Angular apps and the repository's scripts, and Docker for the stack tests and the examples' Docker Compose stacks.
    Each Gradle build brings its own Gradle wrapper, so Gradle needn't be installed.
+   The Git hooks need [gitleaks](https://github.com/gitleaks/gitleaks) for every commit, [actionlint](https://github.com/rhysd/actionlint) for a commit that changes a workflow, and the [GitHub CLI](https://cli.github.com/) (`gh`) for the pre-push hook's check of the branch's pull request; on macOS: `brew install gitleaks actionlint gh`.
 2. **Clone**: `git clone https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework.git`
-3. **Environment**: secrets come from your shell's environment only; each project's README names the variables it needs, such as Family Ties' `SSL_KEYSTORE_PASSWORD` and `POSTGRES_PASSWORD`.
-4. **Build**: run `./gradlew build` in the Gradle build you work on, such as `mfe-adapter` or `family-ties`; the repository has no build at its root.
+3. **Hooks**: `git config core.hooksPath .githooks` in the clone; see [Git Hooks](#git-hooks).
+4. **Environment**: secrets come from your shell's environment only; each project's README names the variables it needs, such as Family Ties' `SSL_KEYSTORE_PASSWORD` and `POSTGRES_PASSWORD`.
+5. **Build**: run `./gradlew build` in the Gradle build you work on, such as `mfe-adapter` or `family-ties`; the repository has no build at its root.
+   See [Testing](#testing) for what CI runs and how to run it locally.
 
 ## Branch Naming
 
