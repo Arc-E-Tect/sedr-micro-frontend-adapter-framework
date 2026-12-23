@@ -1,3 +1,9 @@
+## [0.9.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.9.0...mfe-adapter-v0.9.1) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** use the path within the application under a servlet context path ([#180](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/180)) ([#181](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/181)) ([bf94f92](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/bf94f9219a9fe529925f9fc72e1822ff4e980fd6)), closes [#180](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/180), references [#180](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/180) [#181](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/181)
+
 # [0.9.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.8.0...mfe-adapter-v0.9.0) (2026-12-23)
 
 ### ✅ Tests
