@@ -15,12 +15,14 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.source.InvalidConfigurationPropertyValueException;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.session.SessionRepository;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -56,8 +58,27 @@ public class TokenExchangeAutoConfiguration {
         if (mfeAdapterProperties.getSecurity().getMtls().isEnabled()) {
             requireMutualTls(oAuth2ClientProperties, exchange, httpClients);
         }
+        MfeAdapterProperties.AuthorizationService expected = mfeAdapterProperties.getAuthorizationService();
         return new AuthorizationServiceAdapter(authorizationServiceWebClient, exchange,
-                mfeAdapterProperties.getAuthorizationService().getAudience());
+                required("issuer", expected.getIssuer(), "the token exchange needs the issuer that the inner token must name"),
+                required("audience", expected.getAudience(), "the token exchange needs the service that the inner token is for"),
+                tokenTypes(expected.getTokenTypes()));
+    }
+
+    // Without them, a token of another issuer, or for another service, would pass (#174)
+    private static String required(String property, String value, String reason) {
+        if (value == null || value.isBlank()) {
+            throw new InvalidConfigurationPropertyValueException("mfe-adapter.authorization-service." + property, value, reason);
+        }
+        return value;
+    }
+
+    private static List<String> tokenTypes(List<String> tokenTypes) {
+        if (tokenTypes.isEmpty() || tokenTypes.stream().anyMatch(String::isBlank)) {
+            throw new InvalidConfigurationPropertyValueException("mfe-adapter.authorization-service.token-types",
+                    tokenTypes, "the token exchange needs at least one type that the inner token may have, none blank");
+        }
+        return tokenTypes;
     }
 
     // Both addresses of the Authorization Service, under the provider's own properties

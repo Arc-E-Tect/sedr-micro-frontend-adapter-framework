@@ -40,6 +40,10 @@ final class StubAuthorizationService {
 
     static final String CLIENT_ID = "reference-mfa-exchange";
     static final String CLIENT_SECRET = "test-secret";
+    /** The issuer that the MFA expects in the inner token, and the stub's tokens name. */
+    static final String ISSUER = "https://authz.example.com";
+    /** The service that the MFA asks the inner token for, and the stub's tokens are for. */
+    static final String AUDIENCE = "family-ties";
 
     private static final String REGISTRATION = "spring.security.oauth2.client.registration.authorization-service.";
     private static final String PROVIDER = "spring.security.oauth2.client.provider.authorization-service.";
@@ -60,6 +64,8 @@ final class StubAuthorizationService {
         registry.add(REGISTRATION + "client-secret", () -> CLIENT_SECRET);
         registry.add(PROVIDER + "token-uri", () -> server.baseUrl() + TOKEN);
         registry.add(PROVIDER + "jwk-set-uri", () -> server.baseUrl() + KEYS);
+        registry.add("mfe-adapter.authorization-service.issuer", () -> ISSUER);
+        registry.add("mfe-adapter.authorization-service.audience", () -> AUDIENCE);
     }
 
     void stop() {
@@ -88,16 +94,19 @@ final class StubAuthorizationService {
                 expiresIn == null ? "" : "\"expires_in\":" + expiresIn + ","));
     }
 
-    /** The claims of an inner token for {@code jdoe}, who has two roles. */
+    /** The claims of an inner token for {@code jdoe}, who has two roles, from the issuer, for the audience. */
     static JWTClaimsSet.Builder claims(Integer expiresIn) {
         return new JWTClaimsSet.Builder()
+                .issuer(ISSUER)
+                .audience(AUDIENCE)
                 .subject("jdoe")
                 .claim("roles", List.of("USER", "READ_WRITE"))
                 .expirationTime(expiresIn == null ? null : Date.from(Instant.now().plusSeconds(expiresIn)));
     }
 
+    // An access token (RFC 9068), the only type that the MFA accepts by default
     String signed(JWTClaimsSet claims) {
-        return signed(claims, "JWT");
+        return signed(claims, "at+jwt");
     }
 
     String signed(JWTClaimsSet claims, String type) {
@@ -106,7 +115,7 @@ final class StubAuthorizationService {
 
     String signedWithEllipticCurve(JWTClaimsSet claims) {
         try {
-            return sign(claims, "JWT", JWSAlgorithm.ES256, ellipticCurveKey.getKeyID(), new ECDSASigner(ellipticCurveKey));
+            return sign(claims, "at+jwt", JWSAlgorithm.ES256, ellipticCurveKey.getKeyID(), new ECDSASigner(ellipticCurveKey));
         } catch (JOSEException e) {
             throw new IllegalStateException(e);
         }
@@ -114,12 +123,12 @@ final class StubAuthorizationService {
 
     /** Signed with a key that isn't the service's, under the name of one that is. */
     String signedByAnother(JWTClaimsSet claims) {
-        return sign(claims, "JWT", JWSAlgorithm.RS256, signingKey.getKeyID(), signer(rsaKey()));
+        return sign(claims, "at+jwt", JWSAlgorithm.RS256, signingKey.getKeyID(), signer(rsaKey()));
     }
 
     /** Signed with a key whose name is new, so the MFA has to ask for the keys again. */
     static String signedWithNewKey(JWTClaimsSet claims) {
-        return sign(claims, "JWT", JWSAlgorithm.RS256, "new-key", signer(rsaKey()));
+        return sign(claims, "at+jwt", JWSAlgorithm.RS256, "new-key", signer(rsaKey()));
     }
 
     List<LoggedRequest> exchanges() {

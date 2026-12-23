@@ -1135,18 +1135,28 @@ mfe-adapter:
     token-relay:
       enabled: true                     # sends the inner token to the microservice
   authorization-service:
-    audience: customer-ms               # optional: the service that the inner token is for
+    issuer: https://authz.example.com   # the issuer that the inner token must name
+    audience: customer-ms               # the service that the inner token is for
 ----
 
 A `scope` in the registration is sent too.
 
-The MFA doesn't start unless there is exactly one registration with this grant type, with an absolute `token-uri` and `jwk-set-uri`.
-An `issuer-uri` isn't enough: the MFA doesn't look the addresses up, so every connection to the Authorization Service uses the `authorizationServiceWebClient`, with the SSL bundle of the `authorization-service`; see <<_mutual_tls>>.
+The MFA doesn't start unless there is exactly one registration with this grant type, with an absolute `token-uri` and `jwk-set-uri`, and unless `mfe-adapter.authorization-service.issuer` and `audience` are set; the error names the setting that is missing.
+An `issuer-uri` on the provider isn't enough, and isn't used: the MFA doesn't look the addresses up, so every connection to the Authorization Service uses the `authorizationServiceWebClient`, with the SSL bundle of the `authorization-service`; see <<_mutual_tls>>.
+The issuer that the inner token must name is therefore a setting of the MFA's own, which nothing discovers from.
 
 ==== What the Inner Token Must Be
 
 The inner token is a JWT, signed with a key from the `jwk-set-uri`.
-The MFA checks its signature, its type (`JWT`, `at+jwt` or none) and its expiry.
+The MFA checks its signature and its expiry, and that:
+
+* its type (`typ`) is one of `mfe-adapter.authorization-service.token-types`, by default only `at+jwt`, the type of an access token (https://www.rfc-editor.org/rfc/rfc9068[RFC 9068]); a token without a type never passes;
+* its issuer (`iss`) is `mfe-adapter.authorization-service.issuer`;
+* its audience (`aud`) contains `mfe-adapter.authorization-service.audience`.
+
+A signature only proves who signed the token; the issuer and the audience show that it belongs to the Authorization Service and is meant for the microservice, so that a token issued for another service doesn't reach this one, also when the microservice doesn't check that itself.
+An Authorization Service that types its access tokens `JWT`, as Keycloak does by default, needs `token-types: [JWT]`, or `[at+jwt, JWT]`.
+
 Its claims are in `InnerToken.claims()`, for a `TokenRelay` of your own for example.
 
 [cols="2,3"]
@@ -1156,7 +1166,7 @@ Its claims are in `InnerToken.claims()`, for a `TokenRelay` of your own for exam
 |the inner token has no roles, or no other claims that the microservice asks for
 |the MFA sends it anyway; the microservice decides, and answers `403`
 
-|the inner token isn't a JWT, has expired or has a wrong signature
+|the inner token isn't a JWT, has expired, has a wrong signature, another type, issuer or audience
 |the request gets `502`, and nothing goes to the microservice
 
 |the Authorization Service refuses the exchange, or answers with an error

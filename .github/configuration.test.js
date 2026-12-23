@@ -101,6 +101,7 @@ test('the Build workflow generates POSTGRES_PASSWORD for Blue Needle\'s real mod
 const FRAMEWORK_DEFAULTS = {
     'mfe-adapter.api-gateway.validated-header': 'X-API-Key-Validated',
     'mfe-adapter.api-gateway.validated-value': 'true',
+    'mfe-adapter.authorization-service.token-types': '[at+jwt]',
     'mfe-adapter.microservice.context-path': '/api',
 };
 // Every MFA's configuration, its tests' included

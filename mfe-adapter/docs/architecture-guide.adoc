@@ -229,7 +229,7 @@ It adapts the domain ports to concrete technologies.
 * `MicroserviceRestClientAdapter` implements `MicroserviceClientPort` using a mTLS-capable `WebClient`; a `TokenRelay` adds the inner token, or the user token itself, to the forwarded request.
 * `OidcTokenRefreshAdapter` implements `UserTokenRefreshPort` with Spring Security's OAuth 2.0 client.
 * `OidcTokenRevocationAdapter` implements `TokenRevocationPort` with the revocation endpoint of the OIDC Provider's discovery document.
-* `AuthorizationServiceAdapter` implements `InnerTokenServicePort` with OAuth 2.0 Token Exchange (RFC 8693), and checks the inner token with the Authorization Service's public keys.
+* `AuthorizationServiceAdapter` implements `InnerTokenServicePort` with OAuth 2.0 Token Exchange (RFC 8693), and checks the inner token: its signature with the Authorization Service's public keys, its expiry, type, issuer and audience.
 
 .Configuration
 * `MfeAdapterAutoConfiguration` — Spring Boot auto-configuration: the framework is a library, and an MFA gets all of the beans below from it, without component scanning of the framework's packages.
@@ -391,7 +391,7 @@ The clients' secrets stay in the configuration and never reach the session store
 With token exchange on (`mfe-adapter.security.token-exchange.enabled=true`), the MFE Adapter exchanges the OIDC user token for a short-lived inner token at the Authorization Service, with OAuth 2.0 Token Exchange (RFC 8693).
 The inner token is a signed JWT whose claims hold the user's roles and attributes, with which the MS enforces RBAC and ABAC.
 
-The MFE Adapter checks the token's signature, type and expiry with the Authorization Service's public keys before it uses the token or its claims.
+The MFE Adapter checks the token's signature with the Authorization Service's public keys, its expiry, its type (an access token, RFC 9068, by default), its issuer and its audience, the microservice, before it uses the token or its claims.
 A token that fails never reaches the MS, and the request gets HTTP 502.
 A valid token without roles does: the MS decides what the user may do, and refuses a user without roles with HTTP 403.
 

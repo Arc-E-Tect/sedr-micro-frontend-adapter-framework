@@ -83,7 +83,9 @@ mfe-adapter:
       enabled: false
 
   authorization-service:
-    # The service that the inner token is for
+    # What the inner token must be (wiremock/authz/create-inner-tokens.sh): from this issuer, and for
+    # this service, which the exchange asks for
+    issuer: https://wiremock-authz:8443/authz
     audience: family-ties
 
   login:

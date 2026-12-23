@@ -125,7 +125,8 @@ class InnerTokenExchangeTest {
                     .containsEntry("grant_type", "urn:ietf:params:oauth:grant-type:token-exchange")
                     .containsEntry("subject_token", "user-token")
                     .containsEntry("subject_token_type", "urn:ietf:params:oauth:token-type:access_token")
-                    .doesNotContainKeys("audience", "scope");
+                    .containsEntry("audience", StubAuthorizationService.AUDIENCE)
+                    .doesNotContainKey("scope");
             assertThat(exchange.getHeader("Authorization")).isEqualTo("Basic " + Base64.getEncoder().encodeToString(
                     (StubAuthorizationService.CLIENT_ID + ":" + StubAuthorizationService.CLIENT_SECRET).getBytes()));
         }
@@ -174,13 +175,26 @@ class InnerTokenExchangeTest {
             assertThat(tokensRelayed().getFirst().getClaim("roles")).isNull();
         }
 
-        @ParameterizedTest
-        @ValueSource(strings = {"JWT", "at+jwt"})
-        @DisplayName("and can have the type of any JWT, or that of an access token (RFC 9068)")
-        void types(String type) throws Exception {
-            authorizationService.answers(exchanged(authorizationService.signed(claims(300).build(), type), 300));
+        @Test
+        @DisplayName("and has the type of an access token (RFC 9068)")
+        void accessToken() throws Exception {
+            authorizationService.answers(exchanged(authorizationService.signed(claims(300).build(), "at+jwt"), 300));
 
             request(session()).andExpect(status().isOk());
+        }
+
+        @Nested
+        @TestPropertySource(properties = "mfe-adapter.authorization-service.token-types=JWT")
+        @DisplayName("with the token types that the MFA's configuration names (#174)")
+        class ConfiguredTypes {
+
+            @Test
+            @DisplayName("such as JWT, as some Authorization Services type their access tokens")
+            void plainJwt() throws Exception {
+                authorizationService.answers(exchanged(authorizationService.signed(claims(300).build(), "JWT"), 300));
+
+                request(session()).andExpect(status().isOk());
+            }
         }
 
         @Test
@@ -402,6 +416,27 @@ class InnerTokenExchangeTest {
         }
 
         @Test
+        @DisplayName("when it has another type than that of an access token, or none: 502 (#174)")
+        void otherType() throws Exception {
+            expectRefused(exchanged(authorizationService.signed(claims(300).build(), "JWT"), 300), 502, UNUSABLE);
+            expectRefused(exchanged(authorizationService.signed(claims(300).build(), "id+jwt"), 300), 502, UNUSABLE);
+        }
+
+        @Test
+        @DisplayName("when it is from another issuer, or names none: 502 (#174)")
+        void otherIssuer() throws Exception {
+            expectRefused(exchanged(innerToken(claims(300).issuer("https://other.example.com")), 300), 502, UNUSABLE);
+            expectRefused(exchanged(innerToken(claims(300).issuer(null)), 300), 502, UNUSABLE);
+        }
+
+        @Test
+        @DisplayName("when it is for another service, or names none: 502 (#174)")
+        void otherAudience() throws Exception {
+            expectRefused(exchanged(innerToken(claims(300).audience("other-service")), 300), 502, UNUSABLE);
+            expectRefused(exchanged(innerToken(claims(300).audience((String) null)), 300), 502, UNUSABLE);
+        }
+
+        @Test
         @DisplayName("when it has expired: 502")
         void expired() throws Exception {
             expectRefused(exchanged(innerToken(-120), 300), 502, UNUSABLE);
@@ -421,6 +456,10 @@ class InnerTokenExchangeTest {
 
     private String innerToken(Integer expiresIn) {
         return authorizationService.signed(claims(expiresIn).build());
+    }
+
+    private String innerToken(com.nimbusds.jwt.JWTClaimsSet.Builder claims) {
+        return authorizationService.signed(claims.build());
     }
 
     private static UserToken userToken() {

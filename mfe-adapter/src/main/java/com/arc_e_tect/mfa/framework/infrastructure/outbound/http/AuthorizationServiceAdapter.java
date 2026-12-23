@@ -17,7 +17,9 @@ import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtTypeValidator;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
@@ -26,6 +28,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientException;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,9 +39,10 @@ import java.util.stream.Stream;
  * Exchanges the user token for an inner token with OAuth 2.0 Token Exchange (RFC 8693)
  * at the Authorization Service, with Spring Security's OAuth 2.0 client.
  *
- * <p>The inner token is a signed JWT. Its signature, type and expiry are checked before
- * anybody sees it, and its claims, such as the user's roles, become the claims of the
- * {@link InnerToken}.
+ * <p>The inner token is a signed JWT. Its signature, expiry, type, issuer and audience are
+ * checked before anybody sees it (#174), and its claims, such as the user's roles, become the
+ * claims of the {@link InnerToken}: it must have one of the configured types, by default that of an
+ * access token (RFC 9068), name the configured issuer, and be for the configured audience.
  *
  * <p>Both connections, to the token endpoint and for the keys, use the given
  * {@link WebClient}, which has mTLS when that is on.
@@ -58,18 +62,19 @@ public class AuthorizationServiceAdapter implements InnerTokenServicePort {
     private final ReactiveJwtDecoder innerTokens;
 
     /**
-     * @param webClient the client for every connection to the Authorization Service
-     * @param client    the MFA's registration there, with the grant type of RFC 8693
-     * @param audience  the service that the inner token is for; {@code null} to leave it out
+     * @param webClient  the client for every connection to the Authorization Service
+     * @param client     the MFA's registration there, with the grant type of RFC 8693
+     * @param issuer     the issuer that the inner token must name
+     * @param audience   the service that the inner token is for: asked for, and required in its {@code aud}
+     * @param tokenTypes the types that the inner token may have
      */
-    public AuthorizationServiceAdapter(WebClient webClient, ClientRegistration client, String audience) {
+    public AuthorizationServiceAdapter(WebClient webClient, ClientRegistration client, String issuer, String audience,
+                                       Collection<String> tokenTypes) {
         this.client = client;
         this.tokenEndpoint.setWebClient(webClient);
-        if (audience != null) {
-            this.tokenEndpoint.setParametersCustomizer(
-                    parameters -> parameters.set(OAuth2ParameterNames.AUDIENCE, audience));
-        }
-        this.innerTokens = decoder(webClient, client.getProviderDetails().getJwkSetUri());
+        this.tokenEndpoint.setParametersCustomizer(
+                parameters -> parameters.set(OAuth2ParameterNames.AUDIENCE, audience));
+        this.innerTokens = decoder(webClient, client.getProviderDetails().getJwkSetUri(), issuer, audience, tokenTypes);
     }
 
     @Override
@@ -95,17 +100,18 @@ public class AuthorizationServiceAdapter implements InnerTokenServicePort {
                 .filter(Objects::nonNull).min(Instant::compareTo).orElse(null);
     }
 
-    private static ReactiveJwtDecoder decoder(WebClient webClient, String jwkSetUri) {
+    private static ReactiveJwtDecoder decoder(WebClient webClient, String jwkSetUri, String issuer, String audience,
+                                              Collection<String> tokenTypes) {
         NimbusReactiveJwtDecoder decoder = NimbusReactiveJwtDecoder.withJwkSetUri(jwkSetUri)
                 .webClient(webClient)
                 // Every algorithm with a public key; the default is only RS256
                 .jwsAlgorithms(algorithms -> algorithms.addAll(List.of(SignatureAlgorithm.values())))
                 .validateType(false)
                 .build();
-        // at+jwt is the type of an access token (RFC 9068)
-        JwtTypeValidator type = new JwtTypeValidator("JWT", "at+jwt");
-        type.setAllowEmpty(true);
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(new JwtTimestampValidator(), type));
+        // A token without a type never passes: the validator allows none only when told to
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(new JwtTimestampValidator(),
+                new JwtTypeValidator(tokenTypes), new JwtIssuerValidator(issuer),
+                new JwtAudienceValidator(audience)));
         return decoder;
     }
 }

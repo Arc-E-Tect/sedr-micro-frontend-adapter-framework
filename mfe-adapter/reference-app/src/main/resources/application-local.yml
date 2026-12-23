@@ -35,6 +35,10 @@ mfe-adapter:
     mtls:
       enabled: false  # Disable mTLS; use plain HTTP for local services
 
+  authorization-service:
+    issuer: ${MFE_ADAPTER_AUTHZ_ISSUER:http://localhost:8181}
+    audience: ${MFE_ADAPTER_AUTHZ_AUDIENCE:family-ties}
+
   microservice:
     base-url: http://localhost:8082
 

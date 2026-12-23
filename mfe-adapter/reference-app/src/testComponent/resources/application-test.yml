@@ -31,6 +31,10 @@ server:
     enabled: false
 
 mfe-adapter:
+  # As StubAuthorizationService's inner tokens name them
+  authorization-service:
+    issuer: https://authz.example.com
+    audience: family-ties
   microservice:
     base-url: http://localhost:8082
 

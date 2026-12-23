@@ -118,6 +118,11 @@ mfe-adapter:
     mtls:
       enabled: true
 
+  # What the inner token must be: from this issuer, and for this service, which the exchange asks for
+  authorization-service:
+    issuer: ${MFE_ADAPTER_AUTHZ_ISSUER}
+    audience: ${MFE_ADAPTER_AUTHZ_AUDIENCE}
+
   microservice:
     base-url: ${MFE_ADAPTER_MS_BASE_URL}
 

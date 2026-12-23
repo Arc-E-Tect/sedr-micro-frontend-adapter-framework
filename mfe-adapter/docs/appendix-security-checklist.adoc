@@ -66,7 +66,7 @@ The checklist is organized by architectural layer.
 - [ ] Authorization service issues an *inner token* containing RBAC/ABAC claims.
 - [ ] MFA uses the inner token for MS calls.
 - [ ] Inner token is never exposed to the MFE.
-- [ ] Inner token is validated before use.
+- [ ] Inner token is validated before use: its signature, expiry, type (`at+jwt` by default), issuer (`mfe-adapter.authorization-service.issuer`) and audience (`mfe-adapter.authorization-service.audience`).
 
 === 2.4 Feature Flag Security
 - [ ] Feature flags are evaluated server-side.
