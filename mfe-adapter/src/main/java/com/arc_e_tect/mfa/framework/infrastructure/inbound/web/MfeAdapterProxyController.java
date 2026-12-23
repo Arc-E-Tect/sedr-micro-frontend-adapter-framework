@@ -39,9 +39,10 @@ public class MfeAdapterProxyController {
     }
 
     /**
-     * Proxy handler – matches all paths and HTTP methods that reach this
-     * controller (everything except the auth and actuator paths), and forwards
-     * those that the MFA exposes.
+     * Proxy handler – matches every path and HTTP method that no more specific
+     * handler maps, also below {@code /auth}, and forwards those that the MFA
+     * exposes: with the login on, {@link ExposedOperations} refuses every path
+     * in {@code /auth}.
      */
     @RequestMapping("/**")
     public ResponseEntity<byte[]> proxy(HttpServletRequest httpRequest) throws IOException {

@@ -39,12 +39,12 @@ class ExposedOperationsTest {
         private final ExposedOperations operations = ExposedOperations.of(config(
                 operation("/v1/persons/{id}", Set.of(), HttpMethod.GET, HttpMethod.DELETE),
                 operation("/v1/persons", Set.of(), HttpMethod.POST),
-                operation("/v1/documents/**", Set.of(), HttpMethod.GET)), false);
+                operation("/v1/documents/**", Set.of(), HttpMethod.GET)), false, false);
 
         @Test
         @DisplayName("warns about nothing")
         void noWarning(CapturedOutput output) {
-            ExposedOperations.of(config(operation("/v1/persons", Set.of(), HttpMethod.GET)), false);
+            ExposedOperations.of(config(operation("/v1/persons", Set.of(), HttpMethod.GET)), false, false);
 
             assertThat(output).doesNotContain("WARN");
         }
@@ -98,7 +98,7 @@ class ExposedOperationsTest {
     @Test
     @DisplayName("without a list, refuses every request with 404, and warns about it")
     void none(CapturedOutput output) {
-        ExposedOperations operations = ExposedOperations.of(new MfeAdapterProperties.ExposedOperations(), false);
+        ExposedOperations operations = ExposedOperations.of(new MfeAdapterProperties.ExposedOperations(), false, false);
 
         assertNotOffered(operations, request("GET", "/v1/persons/42"));
         assertThat(output).contains("No operations under mfe-adapter.exposed-operations: every proxied request gets 404")
@@ -110,7 +110,7 @@ class ExposedOperationsTest {
     void passThrough(CapturedOutput output) {
         MfeAdapterProperties.ExposedOperations config = new MfeAdapterProperties.ExposedOperations();
         config.setPassThrough(true);
-        ExposedOperations operations = ExposedOperations.of(config, false);
+        ExposedOperations operations = ExposedOperations.of(config, false, false);
 
         assertAllowed(operations, request("PUT", "/anything/at/all"));
         assertThat(output).contains("mfe-adapter.exposed-operations.pass-through=true: every request is forwarded "
@@ -124,7 +124,7 @@ class ExposedOperationsTest {
 
         private final ExposedOperations operations = ExposedOperations.of(config(
                 operation("/v1/audit/**", Set.of(ApiKeyScope.AUDIT), HttpMethod.GET),
-                operation("/v1/**", Set.of(), HttpMethod.GET)), true);
+                operation("/v1/**", Set.of(), HttpMethod.GET)), true, false);
 
         @Test
         @DisplayName("lets a request through whose API key has one of them")
@@ -148,6 +148,103 @@ class ExposedOperationsTest {
         @DisplayName("applies the first operation that matches, in the order of the list")
         void firstMatch() {
             assertAllowed(operations, request("GET", "/v1/persons", ApiKeyScope.READ));
+        }
+    }
+
+    @Nested
+    @DisplayName("with the login on, reserves /auth and every path below it for the MFA's own endpoints")
+    class LoginReservesAuth {
+
+        private static final HttpMethod[] ALL = {HttpMethod.GET, HttpMethod.HEAD, HttpMethod.POST, HttpMethod.PUT,
+                HttpMethod.PATCH, HttpMethod.DELETE, HttpMethod.OPTIONS};
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/auth", "/auth/", "/auth/unknown", "/auth/session", "/auth/a/b/c", "/auth;v=1/x"})
+        @DisplayName("refuses a request in /auth with 404, also with pass-through")
+        void passThrough(String path) {
+            MfeAdapterProperties.ExposedOperations config = new MfeAdapterProperties.ExposedOperations();
+            config.setPassThrough(true);
+
+            assertNotOffered(ExposedOperations.of(config, false, true), request("POST", path));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/**", "/{first}/**"})
+        @DisplayName("refuses a request in /auth with 404, also when an operation whose pattern starts with a wildcard matches it")
+        void wildcard(String pattern) {
+            ExposedOperations operations = ExposedOperations.of(config(operation(pattern, Set.of(), ALL)), false, true);
+
+            assertNotOffered(operations, request("GET", "/auth/unknown"));
+            assertAllowed(operations, request("GET", "/v1/persons"));
+        }
+
+        @Test
+        @DisplayName("refuses a request in /auth with 404 within the application, without its context path")
+        void contextPath() {
+            MfeAdapterProperties.ExposedOperations config = new MfeAdapterProperties.ExposedOperations();
+            config.setPassThrough(true);
+            ExposedOperations operations = ExposedOperations.of(config, false, true);
+            MockHttpServletRequest reserved = request("GET", "/mfa/auth/unknown");
+            reserved.setContextPath("/mfa");
+            MockHttpServletRequest ordinary = request("GET", "/auth/v1/persons");
+            ordinary.setContextPath("/auth");
+
+            assertNotOffered(operations, reserved);
+            assertAllowed(operations, ordinary);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/authorization", "/authorization/42", "/auth-codes/42", "/v1/auth/42"})
+        @DisplayName("compares whole path segments: forwards a path that only starts with the letters of auth")
+        void wholeSegments(String path) {
+            ExposedOperations operations = ExposedOperations.of(config(operation("/**", Set.of(), ALL)), false, true);
+
+            assertAllowed(operations, request("GET", path));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/auth", "/auth/", "/auth/unknown", "/auth/{id}", "/auth/**"})
+        @DisplayName("refuses a configuration with an operation in /auth, naming its property")
+        void refusesOperation(String path) {
+            MfeAdapterProperties.ExposedOperations config = config(
+                    operation("/v1/persons", Set.of(), HttpMethod.GET),
+                    operation(path, Set.of(), HttpMethod.GET));
+
+            assertThatThrownBy(() -> ExposedOperations.of(config, false, true))
+                    .isInstanceOf(InvalidConfigurationPropertyValueException.class)
+                    .hasMessageContainingAll("mfe-adapter.exposed-operations.operations[1].path",
+                            "/auth is reserved for the MFA's own endpoints while the login is on");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/authorization/**", "/auth-codes/{id}", "/v1/auth/**", "/**", "/{first}/**"})
+        @DisplayName("accepts an operation outside /auth, or one whose pattern starts with a wildcard")
+        void acceptsOperation(String path) {
+            assertThatCode(() -> ExposedOperations.of(config(operation(path, Set.of(), HttpMethod.GET)), false, true))
+                    .doesNotThrowAnyException();
+        }
+    }
+
+    @Nested
+    @DisplayName("with the login off, treats /auth as an ordinary path")
+    class LoginOff {
+
+        @Test
+        @DisplayName("accepts an operation in /auth, and forwards it")
+        void operation() {
+            ExposedOperations operations = ExposedOperations.of(
+                    config(ExposedOperationsTest.operation("/auth/**", Set.of(), HttpMethod.GET)), false, false);
+
+            assertAllowed(operations, request("GET", "/auth/unknown"));
+        }
+
+        @Test
+        @DisplayName("forwards a request in /auth with pass-through")
+        void passThrough() {
+            MfeAdapterProperties.ExposedOperations config = new MfeAdapterProperties.ExposedOperations();
+            config.setPassThrough(true);
+
+            assertAllowed(ExposedOperations.of(config, false, false), request("POST", "/auth/session"));
         }
     }
 
@@ -224,7 +321,7 @@ class ExposedOperationsTest {
 
     private static void assertRefused(MfeAdapterProperties.ExposedOperations config, boolean gatewayTrust,
                                       String... messageParts) {
-        assertThatThrownBy(() -> ExposedOperations.of(config, gatewayTrust))
+        assertThatThrownBy(() -> ExposedOperations.of(config, gatewayTrust, false))
                 .isInstanceOf(InvalidConfigurationPropertyValueException.class)
                 .hasMessageContainingAll(messageParts);
     }

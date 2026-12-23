@@ -57,6 +57,6 @@ class MfeAdapterProxyControllerTest {
         operation.setPath(path);
         MfeAdapterProperties.ExposedOperations operations = new MfeAdapterProperties.ExposedOperations();
         operations.getOperations().add(operation);
-        return ExposedOperations.of(operations, false);
+        return ExposedOperations.of(operations, false, false);
     }
 }

@@ -299,6 +299,10 @@ Every other request gets `404` with problem details, and the microservice never 
 An operation of the microservice that the MFE doesn't use, an internal or administrative one, or one that is no longer documented, is therefore not reachable through the MFA (OWASP API Security Top 10, API9: Improper Inventory Management).
 Without operations the MFA forwards nothing: the default is closed.
 
+With login on, `/auth` and every path below it belong to the framework's own endpoints, which the security filter chain lets through without a session and without gateway trust.
+So the proxy controller refuses every request there with `404`, also with pass-through or a broad pattern, and an operation there stops the MFA at startup: a name the microservice's API shares with the login can't turn into a route around the MFA's authentication.
+The namespace ends at its segment, so `/authorization` is an ordinary path.
+
 The list is declarative configuration rather than derived at runtime, so what the MFA exposes is visible in its configuration and reviewed with it.
 Keeping the list, the OpenAPI description and the implementation in step belongs in the build pipeline, so drift is found before it reaches production.
 

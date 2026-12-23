@@ -172,7 +172,8 @@ public class MfeAdapterAutoConfiguration {
         @ConditionalOnMissingBean
         public ExposedOperations exposedOperations(MfeAdapterProperties mfeAdapterProperties) {
             return ExposedOperations.of(mfeAdapterProperties.getExposedOperations(),
-                    mfeAdapterProperties.getSecurity().getGatewayTrust().isEnabled());
+                    mfeAdapterProperties.getSecurity().getGatewayTrust().isEnabled(),
+                    mfeAdapterProperties.getSecurity().getLogin().isEnabled());
         }
 
         @Bean
