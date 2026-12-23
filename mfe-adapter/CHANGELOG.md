@@ -1,3 +1,9 @@
+## [0.9.3](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.9.2...mfe-adapter-v0.9.3) (2026-12-23)
+
+### 📝 Documentation
+
+* **mfe-adapter:** recommend short-lived access tokens with a refresh token ([#185](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/185)) ([7b4b813](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/7b4b813053857e0aa013b99395a88795ac3bfd40)), closes [#184](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/184), references [#185](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/185) [#184](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/184) [#184](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/184) [#184](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/184)
+
 ## [0.9.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.9.1...mfe-adapter-v0.9.2) (2026-12-23)
 
 ### 🐛 Bug Fixes
