@@ -165,6 +165,60 @@ class MfeAdapterProxyTest {
     }
 
     @Test
+    @DisplayName("forward – under a servlet context path, without version extraction → forwards the path within the application, with its query string")
+    void forward_contextPath_forwardsPathWithinApplication() throws Exception {
+        ArgumentCaptor<ProxiedRequest> request = ArgumentCaptor.captor();
+        when(handleRequestUseCase.handle(request.capture(), isNull()))
+                .thenReturn(ProxiedResponse.builder().statusCode(200).build());
+
+        proxy.forward(underContextPath("/mfa/v1/items"));
+
+        assertThat(request.getValue().getPath()).isEqualTo("/v1/items");
+        assertThat(request.getValue().getQueryString()).isEqualTo("page=1");
+        assertThat(request.getValue().getVersion()).isNull();
+    }
+
+    @Test
+    @DisplayName("forward – under a servlet context path, with path versioning → reads the version and forwards the rest of the path")
+    void forward_contextPath_pathVersioning() throws Exception {
+        proxy = new MfeAdapterProxy(handleRequestUseCase,
+                Optional.of(new PathVersionExtractionStrategy(new MfeAdapterProperties())), headerPolicy);
+        ArgumentCaptor<ProxiedRequest> request = ArgumentCaptor.captor();
+        when(handleRequestUseCase.handle(request.capture(), isNull()))
+                .thenReturn(ProxiedResponse.builder().statusCode(200).build());
+
+        proxy.forward(underContextPath("/mfa/v1/items"));
+
+        assertThat(request.getValue().getVersion()).isEqualTo("1");
+        assertThat(request.getValue().getPath()).isEqualTo("/items");
+        assertThat(request.getValue().getQueryString()).isEqualTo("page=1");
+    }
+
+    @Test
+    @DisplayName("forward – under a servlet context path, with header versioning → forwards the path within the application")
+    void forward_contextPath_headerVersioning() throws Exception {
+        proxy = new MfeAdapterProxy(handleRequestUseCase,
+                Optional.of(new HeaderVersionExtractionStrategy(new MfeAdapterProperties())), headerPolicy);
+        ArgumentCaptor<ProxiedRequest> request = ArgumentCaptor.captor();
+        when(handleRequestUseCase.handle(request.capture(), isNull()))
+                .thenReturn(ProxiedResponse.builder().statusCode(200).build());
+        MockHttpServletRequest req = underContextPath("/mfa/v1/items");
+        req.addHeader("X-API-Version", "1");
+
+        proxy.forward(req);
+
+        assertThat(request.getValue().getVersion()).isEqualTo("1");
+        assertThat(request.getValue().getPath()).isEqualTo("/v1/items");
+    }
+
+    private static MockHttpServletRequest underContextPath(String requestUri) {
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", requestUri);
+        req.setContextPath("/mfa");
+        req.setQueryString("page=1");
+        return req;
+    }
+
+    @Test
     @DisplayName("forward – version extractor returns null → path unchanged")
     void forward_versionExtractorReturnsNull_pathUnchanged() throws Exception {
         HeaderVersionExtractionStrategy strategy = mock(HeaderVersionExtractionStrategy.class);

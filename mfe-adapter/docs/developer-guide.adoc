@@ -186,6 +186,23 @@ When a request arrives from the MFE the following steps occur in order:
 Each security step runs only when its capability is switched on; see <<_security_capabilities>>.
 Because no `RequestValidator`, `RequestTransformer`, or `ResponseTransformer` beans are registered, the pipeline performs no additional validation or rewriting.
 
+=== Running Under a Servlet Context Path
+
+An MFA may run under a servlet context path, such as `server.servlet.context-path: /mfa`.
+The framework then works with the path within the application, without the context path: `/mfa/v1/familyties` is the path `/v1/familyties`.
+That path is the one that:
+
+* the exposed operations match; see <<_exposing_operations>>;
+* a `VersionExtractionStrategy` reads the version from; see <<_enabling_version_extraction>>;
+* the exemptions from gateway trust and from the session compare with, such as `/actuator/health` and, with login on, `/auth/**`;
+* the MFA forwards to the microservice, with the query string as the MFE sent it.
+
+The path stays as the MFE sent it otherwise: percent-encoded, with its matrix parameters.
+`RequestPaths.pathWithinApplication(request)` gives it.
+Logs and problem details keep the full request URI, which is what the client called.
+
+The context path of the MFA is not `mfe-adapter.microservice.context-path`, the microservice's own prefix, which the routing strategy handles; see <<_enabling_custom_routing>>.
+
 === Required Configuration
 
 Set the microservice's address (via an environment variable in production, or `application-local.yml` for local development), and list the operations the MFA forwards:
@@ -562,6 +579,9 @@ mfe-adapter:
 The extracted version is available to SPI implementations in `ProxiedRequest.getVersion()`, and the channel in `ProxiedRequest.getChannel()`.
 Both are `null` when the request has none, and the framework doesn't send them to the microservice.
 `PathVersionExtractionStrategy` strips them from the path before the request is forwarded; `HeaderVersionExtractionStrategy` leaves the path as it is.
+
+Both read the path within the application, without the servlet context path; see <<_running_under_a_servlet_context_path>>.
+A `VersionExtractionStrategy` of your own reads it with `RequestPaths.pathWithinApplication(request)`, not with `request.getRequestURI()`, which starts with the context path, and returns the path to forward from it.
 
 === Enabling Custom Routing
 

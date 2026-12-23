@@ -1,5 +1,6 @@
 package com.arc_e_tect.mfa.framework.infrastructure.inbound.web.strategy;
 
+import com.arc_e_tect.mfa.framework.infrastructure.inbound.web.RequestPaths;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
@@ -24,6 +25,11 @@ public interface VersionExtractionStrategy {
 
     /**
      * Attempts to extract the API version from the given request.
+     *
+     * <p>Read the path with {@link RequestPaths#pathWithinApplication(HttpServletRequest)}, not
+     * with {@link HttpServletRequest#getRequestURI()}: the request URI starts with the servlet
+     * context path ({@code server.servlet.context-path}), which is not part of the MFE-facing
+     * API, and the returned path is what the MFA forwards to the microservice.
      *
      * @param request the inbound HTTP request
      * @return a {@link VersionedPath} containing the version and the stripped

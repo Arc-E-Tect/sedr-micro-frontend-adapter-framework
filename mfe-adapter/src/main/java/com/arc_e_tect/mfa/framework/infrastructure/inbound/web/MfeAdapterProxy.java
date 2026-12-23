@@ -86,7 +86,7 @@ public class MfeAdapterProxy {
     public ResponseEntity<byte[]> forward(HttpServletRequest httpRequest) throws IOException {
         ApiKeyScope scope = (ApiKeyScope) httpRequest.getAttribute(GatewayTrustFilter.SCOPE_ATTRIBUTE);
 
-        String path = httpRequest.getRequestURI();
+        String path = RequestPaths.pathWithinApplication(httpRequest);
         String version = null;
         String channel = null;
         if (versionExtractionStrategy != null) {

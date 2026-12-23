@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import tools.jackson.databind.JsonNode;
@@ -16,6 +18,7 @@ import javax.security.auth.x500.X500Principal;
 import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -197,6 +200,83 @@ class GatewayTrustFilterTest {
         void shouldNotFilter_authLogin_returnsFalse() {
             MockHttpServletRequest request = new MockHttpServletRequest("GET", "/auth/login");
             assertThat(filter.shouldNotFilter(request)).isFalse();
+        }
+    }
+
+    @Nested
+    @DisplayName("under a servlet context path")
+    class UnderContextPath {
+
+        private final AtomicInteger verifications = new AtomicInteger();
+        // Trusts only requests that carry its own proof, and counts how often it is asked
+        private final GatewayTrustVerifier verifier = request -> {
+            verifications.incrementAndGet();
+            return "proof".equals(request.getHeader("X-Own-Proof")) ? Optional.of(ApiKeyScope.READ) : Optional.empty();
+        };
+
+        @ParameterizedTest
+        @ValueSource(strings = {"/mfa/actuator/health", "/mfa/actuator/info", "/mfa/auth/login", "/mfa/auth/callback"})
+        @DisplayName("exempts the same paths within the application, with login on, without asking the verifier")
+        void exempt(String path) throws Exception {
+            FilterChain chain = mock(FilterChain.class);
+            MockHttpServletRequest request = underContextPath(path);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            new GatewayTrustFilter(verifier, true).doFilter(request, response, chain);
+
+            verify(chain).doFilter(request, response);
+            assertThat(verifications).hasValue(0);
+        }
+
+        @Test
+        @DisplayName("with login off, verifies a request in /auth within the application")
+        void authWithoutLogin() {
+            assertThat(new GatewayTrustFilter(verifier, false).shouldNotFilter(underContextPath("/mfa/auth/login")))
+                    .isFalse();
+        }
+
+        @Test
+        @DisplayName("verifies any other request, and refuses it without gateway proof with 403, naming the full request URI")
+        void refusesWithoutProof() throws Exception {
+            FilterChain chain = mock(FilterChain.class);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            new GatewayTrustFilter(verifier, true).doFilter(underContextPath("/mfa/v1/items"), response, chain);
+
+            assertThat(verifications).hasValue(1);
+            assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FORBIDDEN);
+            assertThat(JsonMapper.shared().readTree(response.getContentAsString()).path("instance").asString())
+                    .isEqualTo("/mfa/v1/items");
+            verifyNoInteractions(chain);
+        }
+
+        @Test
+        @DisplayName("verifies any other request, and lets it through with gateway proof")
+        void passesWithProof() throws Exception {
+            FilterChain chain = mock(FilterChain.class);
+            MockHttpServletRequest request = underContextPath("/mfa/v1/items");
+            request.addHeader("X-Own-Proof", "proof");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            new GatewayTrustFilter(verifier, true).doFilter(request, response, chain);
+
+            assertThat(verifications).hasValue(1);
+            verify(chain).doFilter(request, response);
+        }
+
+        @Test
+        @DisplayName("verifies a request whose path only lies under the exempt paths with the context path in front")
+        void contextPathIsNotPartOfTheExemption() {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/actuator/health/v1/items");
+            request.setContextPath("/actuator/health");
+
+            assertThat(new GatewayTrustFilter(verifier, true).shouldNotFilter(request)).isFalse();
+        }
+
+        private static MockHttpServletRequest underContextPath(String requestUri) {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", requestUri);
+            request.setContextPath("/mfa");
+            return request;
         }
     }
 
