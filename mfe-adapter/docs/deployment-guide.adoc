@@ -196,14 +196,18 @@ The following steps are generic; refer to your chosen provider's documentation f
 === Configure Token Lifetimes
 
 Give the access token a short lifetime, minutes such as 5 to 15, and have the provider hand out a refresh token.
-The access token is a bearer token: the MFA sends it to the microservice or exchanges it for an inner token, and a short lifetime limits how long a stolen one can be used.
-It also means that a user who is blocked at the provider is soon out of the MFA too.
+The access token is a bearer token, and a short lifetime limits how long a stolen one can be used.
 
-The MFA refreshes the access token with the refresh token from one minute before it expires, when a request needs it.
-When an expired token can't be refreshed, because the provider refuses the refresh token or never gave one, the session ends and the user logs in again; see link:developer-guide.adoc#_token_refresh[Developer Guide — Token Refresh].
+The MFA sends the access token, the user token, to another service only when token exchange is on (`mfe-adapter.security.token-exchange.enabled`), or when token relay sends the user token itself to the microservice (`mfe-adapter.security.token-relay.token=user`).
+Only then do the token's expiry and its refresh token govern the MFA's session:
 
-So the refresh token, not the access token, decides how long the provider lets a session last.
-Relate the provider's limits to the MFA's own, keeping limits on idle time apart from absolute limits:
+* the MFA refreshes the token with the refresh token from one minute before it expires, when a request needs it, so a user who is blocked at the provider is soon out of the MFA too;
+* when an expired token can't be refreshed, because the provider refuses the refresh token or never gave one, the session ends and the user logs in again; see link:developer-guide.adoc#_token_refresh[Developer Guide — Token Refresh].
+
+With neither on, the token stays in the session, and its expiry has no effect on the session: the MFA's idle timeout and maximum lifetime alone decide how long it lasts.
+
+With token exchange or user-token relay on, the refresh token, not the access token, decides how long the provider lets a session last.
+Relate the provider's limits to the MFA's own then, keeping limits on idle time apart from absolute limits:
 
 [cols="1,2,2"]
 |===
@@ -223,7 +227,7 @@ Relate the provider's limits to the MFA's own, keeping limits on idle time apart
 The MFA's maximum lifetime and idle timeout are limits of their own: they end the session whatever the provider allows.
 Set them for the sensitivity of the data, not to match the provider.
 
-Without a refresh token, the session ends when the access token expires, and the user logs in again.
+With token exchange or user-token relay on, and without a refresh token, the session ends when the access token expires, and the user logs in again.
 Make that trade-off on purpose; don't lengthen the access token to avoid it.
 When the provider gives no expiry for the access token, the MFA can't tell when it expires and uses it until the session ends; configure the provider to state the expiry (`expires_in`).
 
