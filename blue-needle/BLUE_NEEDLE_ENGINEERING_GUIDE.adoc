@@ -134,7 +134,7 @@ In real mode the reference MFA runs with the `local` profile, with login and tok
 Family Ties' image copies the jar that Gradle built from its cache, so that the image build downloads no dependencies (#135).
 It runs on port 8091 because `family-ties` uses port 8080.
 
-Real mode is not verified yet; it waits on issues #9 and #18.
+The Build workflow runs the smoke tests in real mode, as the job "Smoke tests blue-needle (real)", on every change to the code of Blue Needle, `family-ties` or the MFA framework.
 
 === Container strategy
 

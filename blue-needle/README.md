@@ -93,8 +93,7 @@ npm run start:real
 
 The MFA runs on port 8091 because `family-ties` already uses port 8080.
 
-Real mode is not verified yet.
-It waits on [#9](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/9) and [#18](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/18).
+The Build workflow runs the smoke tests in real mode, as the job "Smoke tests blue-needle (real)", on every change to the code of Blue Needle, `family-ties` or the MFA framework.
 
 ## Smoke tests
 
