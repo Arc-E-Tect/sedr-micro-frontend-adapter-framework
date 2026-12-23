@@ -81,7 +81,7 @@ Hooks will:
 - Detect hardcoded secrets with gitleaks and the rules of `.gitleaks.toml`
 - Validate GitHub Actions workflows
 - Check for keystore files
-- Validate semantic-release config (on push to main)
+- Refuse a push to a branch whose pull request is merged (pre-push)
 
 ### Testing
 
