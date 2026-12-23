@@ -31,6 +31,8 @@ import java.util.function.Predicate;
  * the client's forwarding headers; {@code Set-Cookie}, which would set a cookie on the MFA's
  * origin; and the hop-by-hop and framing headers (RFC 9110, section 7.6.1).
  * Configuring one of them as allowed stops the MFA from starting.
+ * Neither does a header that the message's {@code Connection} names, which its sender meant for
+ * one hop only (RFC 9110, section 7.6.1), even when the allow-list holds it.
  *
  * <p>The MFA sets {@code Forwarded} (RFC 7239) itself, from the client's address and the host
  * and scheme of the request.
@@ -45,6 +47,7 @@ public class HeaderPolicy {
     static final String REQUEST_PROPERTY = "mfe-adapter.headers.request.allowed";
     static final String RESPONSE_PROPERTY = "mfe-adapter.headers.response.allowed";
     private static final String FORWARDED = "Forwarded";
+    private static final String CONNECTION = "Connection";
 
     private static final List<String> DEFAULT_REQUEST = List.of(
             "Accept", "Accept-Language", "Content-Type", "Content-Language",
@@ -57,7 +60,7 @@ public class HeaderPolicy {
 
     // Hop-by-hop headers, and the framing headers the outbound message sets itself
     private static final List<String> WIRE = List.of(
-            "Connection", "Keep-Alive", "Proxy-Connection", "TE", "Trailer", "Transfer-Encoding", "Upgrade",
+            CONNECTION, "Keep-Alive", "Proxy-Connection", "TE", "Trailer", "Transfer-Encoding", "Upgrade",
             "Content-Length");
 
     // The headers of one connection or one message, which the outbound request sets itself
@@ -101,7 +104,8 @@ public class HeaderPolicy {
     }
 
     /**
-     * The MFE's request headers that reach the microservice, and the MFA's {@code Forwarded}.
+     * The MFE's request headers that reach the microservice, and the MFA's {@code Forwarded}:
+     * those the allow-list holds, but not those that the request's {@code Connection} names.
      *
      * @param request the MFE's request
      * @return the headers by name, case-insensitive and unmodifiable
@@ -110,8 +114,15 @@ public class HeaderPolicy {
         Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         Enumeration<String> names = request.getHeaderNames();
         if (names != null) {
-            for (String name : Collections.list(names)) {
-                if (name != null && requestAllowed.contains(name)) {
+            List<String> present = Collections.list(names);
+            Set<String> nominated = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            for (String name : present) {
+                if (CONNECTION.equalsIgnoreCase(name)) {
+                    addNominated(nominated, Collections.list(request.getHeaders(name)));
+                }
+            }
+            for (String name : present) {
+                if (name != null && requestAllowed.contains(name) && !nominated.contains(name)) {
                     headers.computeIfAbsent(name, n -> new ArrayList<>()).addAll(Collections.list(request.getHeaders(name)));
                 }
             }
@@ -121,13 +132,22 @@ public class HeaderPolicy {
     }
 
     /**
-     * The microservice's response headers that reach the MFE.
+     * The microservice's response headers that reach the MFE: those the allow-list holds, but
+     * not those that the response's {@code Connection} names, under any spelling of its name.
      *
      * @param headers the microservice's response headers
      * @return the headers by name, case-insensitive and unmodifiable
      */
     public Map<String, List<String>> fromMicroservice(Map<String, List<String>> headers) {
-        return select(headers, responseAllowed::contains);
+        Set<String> nominated = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        if (headers != null) {
+            headers.forEach((name, values) -> {
+                if (CONNECTION.equalsIgnoreCase(name) && values != null) {
+                    addNominated(nominated, values);
+                }
+            });
+        }
+        return select(headers, name -> responseAllowed.contains(name) && !nominated.contains(name));
     }
 
     /**
@@ -158,6 +178,15 @@ public class HeaderPolicy {
             });
         }
         return unmodifiable(selected);
+    }
+
+    // Connection is a comma-separated list of header names; empty elements count for nothing (RFC 9110, section 5.6.1)
+    private static void addNominated(Set<String> nominated, List<String> connection) {
+        for (String value : connection) {
+            for (String name : value.split(",")) {
+                addIfNamed(nominated, name);
+            }
+        }
     }
 
     private static Map<String, List<String>> unmodifiable(Map<String, List<String>> headers) {

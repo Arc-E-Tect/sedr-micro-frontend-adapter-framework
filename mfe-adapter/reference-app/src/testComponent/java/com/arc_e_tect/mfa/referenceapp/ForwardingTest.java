@@ -128,6 +128,35 @@ class ForwardingTest {
     }
 
     @Test
+    @DisplayName("a header that the MFE's Connection names doesn't reach the microservice, though the header policy allows it")
+    void requestConnectionNominated() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(PATH)
+                        .header("Connection", "Accept-Language")
+                        .header("Accept-Language", "nl")
+                        .header("Accept", "application/json"))
+                .andExpect(status().isOk());
+
+        microservice.verify(getRequestedFor(urlEqualTo(PATH))
+                .withHeader("Accept", equalTo("application/json"))
+                .withHeader("Accept-Language", absent())
+                .withHeader("Connection", absent()));
+    }
+
+    @Test
+    @DisplayName("a header that the microservice's Connection names doesn't reach the MFE, though the header policy allows it")
+    void responseConnectionNominated() throws Exception {
+        microservice.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(200)
+                .withHeader("Connection", "ETag")
+                .withHeader("ETag", "\"1\"")
+                .withHeader("Cache-Control", "max-age=60")));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "max-age=60"))
+                .andExpect(header().doesNotExist("ETag"));
+    }
+
+    @Test
     @DisplayName("the microservice's headers that the header policy allows reach the MFE; Set-Cookie and others don't")
     void responseHeaders() throws Exception {
         microservice.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(200)
