@@ -1,3 +1,10 @@
+## [0.4.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.4.0...mfa-example-security-v0.4.1) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **mfa-example-security:** answer redirects behind the gateway with 302, as the API description says ([#173](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/173)) ([e82f99c](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/e82f99cf9fc9faf17591903829d5abf67b815e75)), closes [#159](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/159), references [#173](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/173)
+* **mfe-adapter:** build the examples' images from source again, without the framework's gradle.properties ([#165](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/165)) ([c17a8f8](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/c17a8f8fda3a84ccffd9bef94b85cb36f5ca3532)), closes [#164](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/164), references [#165](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/165) [#162](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/162)
+
 # [0.4.0](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfa-example-security-v0.3.0...mfa-example-security-v0.4.0) (2026-12-22)
 
 ### 🐛 Bug Fixes
