@@ -59,7 +59,7 @@ Git hooks automatically validate commits for:
 - *Secrets detection*: Blocks hardcoded passwords, API keys, tokens, etc.
 - *Keystore protection*: Prevents committing SSL keystores
 - *Workflow validation*: Runs `actionlint` on modified GitHub Actions workflows
-- *Package lock consistency*: Ensures lock files match manifest files
+- *UTF-8 BOM detection*: Blocks a `package.json` or `package-lock.json` that starts with a UTF-8 byte-order mark, which npm can't read
 
 Setup hooks locally:
 
