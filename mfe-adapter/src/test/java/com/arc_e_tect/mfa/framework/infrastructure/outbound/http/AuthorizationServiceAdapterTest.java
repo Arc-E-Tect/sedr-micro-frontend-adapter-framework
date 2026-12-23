@@ -226,8 +226,8 @@ class AuthorizationServiceAdapterTest {
     // As the MFA builds it: the client of the Authorization Service, here with a short read timeout
     private AuthorizationServiceAdapter adapter(String audience) {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("settings", new HttpClientSettings(HttpRedirects.DONT_FOLLOW, Duration.ofSeconds(2),
-                Duration.ofMillis(500), null));
+        beans.addBean("settings", HttpClientSettings.defaults().withRedirects(HttpRedirects.DONT_FOLLOW)
+                .withTimeouts(Duration.ofSeconds(2), Duration.ofMillis(500)));
         OutboundHttpClients httpClients = new OutboundHttpClients(beans.getBeanProvider(HttpClientSettings.class),
                 beans.getBeanProvider(HttpServiceClientProperties.class), beans.getBeanProvider(SslBundles.class));
         WebClient webClient = WebClient.builder()

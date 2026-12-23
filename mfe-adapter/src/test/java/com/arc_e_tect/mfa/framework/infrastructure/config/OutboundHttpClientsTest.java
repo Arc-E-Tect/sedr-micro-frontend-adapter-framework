@@ -53,7 +53,7 @@ class OutboundHttpClientsTest {
         boot.close();
 
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("settings", new HttpClientSettings(HttpRedirects.DONT_FOLLOW, null, null, ofAllClients));
+        beans.addBean("settings", HttpClientSettings.defaults().withRedirects(HttpRedirects.DONT_FOLLOW).withSslBundle(ofAllClients));
         beans.addBean("serviceClients", serviceClients);
         beans.addBean("sslBundles", registry);
         return new OutboundHttpClients(beans.getBeanProvider(HttpClientSettings.class),

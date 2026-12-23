@@ -98,3 +98,10 @@ jacocoTestReport {
         html.required = true
     }
 }
+
+// Removal gate (#103, as in family-ties since #59): an API marked for removal fails the compilation of every source set,
+// instead of a warning that hides the next one. A use that a library forces gets @SuppressWarnings("removal"), with a
+// comment that says why.
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['-Xlint:removal', '-Werror']
+}

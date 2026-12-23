@@ -56,7 +56,10 @@ public class OutboundHttpClients {
         Duration connect = first(own.getConnectTimeout(), allClients.connectTimeout(), CONNECT_TIMEOUT);
         Duration read = first(own.getReadTimeout(), allClients.readTimeout(), READ_TIMEOUT);
         return new ReactorHttpClientBuilder()
-                .build(new HttpClientSettings(HttpRedirects.DONT_FOLLOW, connect, read, sslBundle(service)));
+                .build(HttpClientSettings.defaults()
+                        .withRedirects(HttpRedirects.DONT_FOLLOW)
+                        .withTimeouts(connect, read)
+                        .withSslBundle(sslBundle(service)));
     }
 
     /**

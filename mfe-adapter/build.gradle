@@ -74,6 +74,13 @@ tasks.withType(Test) {
     useJUnitPlatform()
 }
 
+// Removal gate (#103, as in family-ties since #59): an API marked for removal fails the compilation of every source set,
+// instead of a warning that hides the next one. A use that a library forces gets @SuppressWarnings("removal"), with a
+// comment that says why.
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['-Xlint:removal', '-Werror']
+}
+
 // The framework's test levels, each a test suite with a source folder of its own (see CONTRIBUTING.md#test-levels):
 // - test (src/test): unit tests, without a Spring context, MockMvc or ArchUnit;
 // - testWeb (src/testWeb): the web layer, through MockMvc;
