@@ -195,7 +195,39 @@ The following steps are generic; refer to your chosen provider's documentation f
 
 === Configure Token Lifetimes
 
-Set the `access_token` lifetime in the realm or application settings to match or exceed the maximum lifetime of an MFE Adapter session, `mfe-adapter.session.max-lifetime` (8 hours by default).
+Give the access token a short lifetime, minutes such as 5 to 15, and have the provider hand out a refresh token.
+The access token is a bearer token: the MFA sends it to the microservice or exchanges it for an inner token, and a short lifetime limits how long a stolen one can be used.
+It also means that a user who is blocked at the provider is soon out of the MFA too.
+
+The MFA refreshes the access token with the refresh token from one minute before it expires, when a request needs it.
+When an expired token can't be refreshed, because the provider refuses the refresh token or never gave one, the session ends and the user logs in again; see link:developer-guide.adoc#_token_refresh[Developer Guide — Token Refresh].
+
+So the refresh token, not the access token, decides how long the provider lets a session last.
+Relate the provider's limits to the MFA's own, keeping limits on idle time apart from absolute limits:
+
+[cols="1,2,2"]
+|===
+|Limit |MFA |Provider
+
+|Absolute
+|`mfe-adapter.session.max-lifetime` (8 hours by default): the session ends this long after the login, however active the user is.
+|The maximum lifetime of the refresh token, or of the provider's session it belongs to.
+ Make it at least the MFA's maximum lifetime; a shorter one has the user log in again sooner.
+
+|Idle
+|`spring.session.timeout` (30 minutes by default): the session ends after this long without a request.
+|How long the refresh token, or the provider's session, may go unused.
+ Make it longer than the MFA's idle timeout plus the access token's lifetime: the MFA uses the refresh token only when the access token is about to expire, not with every request, so a user who is active throughout still uses it only once per access token.
+|===
+
+The MFA's maximum lifetime and idle timeout are limits of their own: they end the session whatever the provider allows.
+Set them for the sensitivity of the data, not to match the provider.
+
+Without a refresh token, the session ends when the access token expires, and the user logs in again.
+Make that trade-off on purpose; don't lengthen the access token to avoid it.
+When the provider gives no expiry for the access token, the MFA can't tell when it expires and uses it until the session ends; configure the provider to state the expiry (`expires_in`).
+
+The link:appendix-security-checklist.adoc[security checklist] asks for the same.
 
 == Production Session Store
 
