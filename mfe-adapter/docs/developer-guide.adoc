@@ -2160,6 +2160,9 @@ The run starts the application for every change, so it takes about 11 minutes:
 open reference-app/build/reports/pitest/index.html
 ----
 
+Every source set of the framework and the reference MFA compiles with `-Xlint:removal -Werror`: an API that Spring or another library marks for removal fails the build, instead of a warning that hides the next one.
+A use that a library forces gets `@SuppressWarnings("removal")` with a comment that says why, such as the `RestTemplate` that Spring Security's `DefaultOAuth2UserService` takes for the user-info call.
+
 Generate the JaCoCo HTML coverage report over all suites:
 
 [source,bash]

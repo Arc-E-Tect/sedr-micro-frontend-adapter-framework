@@ -170,8 +170,8 @@ class OidcProviderClientsTest {
     // The MFA's clients, here with a short read timeout
     private static OutboundHttpClients httpClients() {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("settings", new HttpClientSettings(HttpRedirects.DONT_FOLLOW, Duration.ofSeconds(2),
-                Duration.ofMillis(500), null));
+        beans.addBean("settings", HttpClientSettings.defaults().withRedirects(HttpRedirects.DONT_FOLLOW)
+                .withTimeouts(Duration.ofSeconds(2), Duration.ofMillis(500)));
         return new OutboundHttpClients(beans.getBeanProvider(HttpClientSettings.class),
                 beans.getBeanProvider(HttpServiceClientProperties.class), beans.getBeanProvider(SslBundles.class));
     }
