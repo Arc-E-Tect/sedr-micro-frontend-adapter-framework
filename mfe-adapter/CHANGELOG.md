@@ -1,3 +1,9 @@
+## [0.7.2](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.7.1...mfe-adapter-v0.7.2) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **mfe-adapter:** replace the Spring APIs marked for removal, and fail the build on them ([#167](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/167)) ([4c20c62](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/commit/4c20c625e1c24260d6b73a3c2d2392cba3c3ebc5)), closes [#103](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/103), references [#167](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/167) [#59](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/issues/59)
+
 ## [0.7.1](https://github.com/Arc-E-Tect/sedr-micro-frontend-adapter-framework/compare/mfe-adapter-v0.7.0...mfe-adapter-v0.7.1) (2026-12-22)
 
 ### 🐛 Bug Fixes
