@@ -85,6 +85,54 @@ class HeaderPolicyTest {
         }
 
         @Test
+        @DisplayName("a header that Connection names doesn't cross, default-allowed or configured, and neither does Connection (RFC 9110, section 7.6.1)")
+        void connectionNominatedDontCross() {
+            props.getHeaders().getRequest().setAllowed(List.of("X-Correlation-Id"));
+            MockHttpServletRequest request = request();
+            request.addHeader("Connection", "Accept, X-Correlation-Id");
+            request.addHeader("Accept", "application/json");
+            request.addHeader("X-Correlation-Id", "abc");
+            request.addHeader("Content-Type", "application/json");
+
+            assertThat(new HeaderPolicy(props).fromMfe(request).keySet())
+                    .containsExactlyInAnyOrder("Content-Type", "Forwarded");
+        }
+
+        @Test
+        @DisplayName("Connection names headers case-insensitively, over every Connection line, ignoring spaces and empty elements")
+        void connectionListSyntax() {
+            MockHttpServletRequest request = request();
+            request.addHeader("connection", "  , aCcEpT-lAnGuAgE ,, ");
+            request.addHeader("CONNECTION", "keep-alive,IF-MATCH");
+            request.addHeader("Accept-Language", "nl");
+            request.addHeader("If-Match", "\"1\"");
+            request.addHeader("Range", "bytes=0-99");
+
+            assertThat(new HeaderPolicy(props).fromMfe(request).keySet())
+                    .containsExactlyInAnyOrder("Range", "Forwarded");
+        }
+
+        @Test
+        @DisplayName("Connection: close removes no other header")
+        void connectionClose() {
+            MockHttpServletRequest request = request();
+            request.addHeader("Connection", "close");
+            request.addHeader("Accept", "application/json");
+
+            assertThat(new HeaderPolicy(props).fromMfe(request)).containsEntry("Accept", List.of("application/json"));
+        }
+
+        @Test
+        @DisplayName("Connection can't remove the Forwarded that the MFA sets itself")
+        void connectionKeepsOwnForwarded() {
+            MockHttpServletRequest request = request();
+            request.addHeader("Connection", "Forwarded");
+
+            assertThat(new HeaderPolicy(props).fromMfe(request))
+                    .containsEntry("Forwarded", List.of("for=192.0.2.43;host=mfa.example.com;proto=https"));
+        }
+
+        @Test
         @DisplayName("the configured version header crosses, as it did before the policy")
         void versionHeaderCrosses() {
             props.getVersioning().setVersionHeader("X-Api-Version");
@@ -215,6 +263,46 @@ class HeaderPolicyTest {
         void otherHeadersDontCross() {
             assertThat(new HeaderPolicy(props).fromMicroservice(microservice("X-Internal-Node", "ms-3")))
                     .doesNotContainKey("X-Internal-Node");
+        }
+
+        @Test
+        @DisplayName("a header that Connection names doesn't cross, default-allowed or configured, and neither does Connection (RFC 9110, section 7.6.1)")
+        void connectionNominatedDontCross() {
+            props.getHeaders().getResponse().setAllowed(List.of("X-Total-Count"));
+
+            Map<String, List<String>> headers = new HeaderPolicy(props).fromMicroservice(microservice(
+                    "connection", "ETag, x-total-count",
+                    "ETag", "\"1\"",
+                    "X-Total-Count", "42",
+                    "Content-Type", "application/json"));
+
+            assertThat(headers.keySet()).containsExactly("Content-Type");
+        }
+
+        @Test
+        @DisplayName("Connection names headers case-insensitively, under every spelling of its name, ignoring spaces and empty elements")
+        void connectionListSyntax() {
+            // Case-sensitive, as the map the microservice's response comes in may be
+            Map<String, List<String>> response = new LinkedHashMap<>();
+            response.put("Connection", List.of("etag"));
+            response.put("CONNECTION", List.of(" , Cache-Control,,", "LAST-modified"));
+            response.put("ETag", List.of("\"1\""));
+            response.put("Cache-Control", List.of("no-store"));
+            response.put("Last-Modified", List.of("Mon, 21 Dec 2026 10:00:00 GMT"));
+            response.put("Vary", List.of("Accept"));
+
+            assertThat(new HeaderPolicy(props).fromMicroservice(response).keySet()).containsExactly("Vary");
+        }
+
+        @Test
+        @DisplayName("Connection: close, or a Connection without values, removes no other header")
+        void connectionClose() {
+            Map<String, List<String>> response = new LinkedHashMap<>();
+            response.put("Connection", null);
+            response.put("connection", List.of("close"));
+            response.put("ETag", List.of("\"1\""));
+
+            assertThat(new HeaderPolicy(props).fromMicroservice(response)).containsEntry("ETag", List.of("\"1\""));
         }
 
         @Test

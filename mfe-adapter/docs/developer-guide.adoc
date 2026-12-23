@@ -364,6 +364,10 @@ Some headers never cross, and configuring one of them as allowed stops the MFA f
 * towards the MFE: `Set-Cookie` and `Set-Cookie2`, which would set a cookie on the MFA's origin, and `Proxy-Authenticate`;
 * in both directions: the hop-by-hop headers and `Content-Length`, which belong to one connection or one message (RFC 9110, section 7.6.1).
 
+Neither does a header that the message's `Connection` names, in either direction, even when a list allows it: its sender meant it for one hop only (RFC 9110, section 7.6.1).
+With `Connection: Accept-Language`, the MFE's `Accept-Language` doesn't reach the microservice; with `Connection: ETag`, the microservice's `ETag` doesn't reach the MFE.
+`Connection` can't remove the `Forwarded` that the MFA sets itself.
+
 .Headers that would lead to unwanted outcomes don't cross the MFA
 plantuml::design/diagrams/sequence-header-policy.puml[format=svg,opts=inline]
 
