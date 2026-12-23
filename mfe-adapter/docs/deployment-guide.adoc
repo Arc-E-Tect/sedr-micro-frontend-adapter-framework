@@ -237,9 +237,9 @@ The link:appendix-security-checklist.adoc[security checklist] asks for the same.
 == Production Session Store
 
 Spring Session keeps the sessions, by default in an H2 in-memory database.
-H2 is not suitable for production deployments because:
+H2 is not suitable for production deployments, even with one replica, because:
 
-* Data is lost on pod restart.
+* Data is lost on pod restart: the sessions hold the users' tokens, so a restart logs every user out.
 * It cannot be shared across multiple MFE Adapter pod replicas.
 
 Replace it with a store that all replicas share, and that saves only what a request changed, as the relational database and Redis below do.
