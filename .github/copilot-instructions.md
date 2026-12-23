@@ -7,7 +7,7 @@ These are the instructions for every AI coding agent that works in this reposito
 
 The repository guards its own rules with tests that run on every build:
 
-- the Node tests in `.github/*.test.js`: which CI jobs a change runs (`affected.test.js`), how CI runs the mutation gates (`ci.test.js`), what each application's configuration exposes and which framework defaults it repeats (`configuration.test.js`), how each example builds (`examples.test.js`), that the framework's build configures without its `gradle.properties` as the examples' images build it (`framework-build.test.js`), and the coordinates and packages of every project (`naming.test.js`);
+- the Node tests in `.github/*.test.js`: which CI jobs a change runs (`affected.test.js`), how CI runs the mutation gates (`ci.test.js`), what each application's configuration exposes and which framework defaults it repeats (`configuration.test.js`), how each example builds (`examples.test.js`), that the framework's build configures without its `gradle.properties` as the examples' images build it (`framework-build.test.js`), that CI builds Family Ties' image from the jar Gradle built (`family-ties-image.test.js`), and the coordinates and packages of every project (`naming.test.js`);
 - the coordinates gate `verifyCoordinates` in `mfe-adapter/build.gradle`, which checks the framework's jar;
 - the tests of the Git hooks in `.githooks/*.test.js` and of the release scripts in `release/*.test.js`.
 

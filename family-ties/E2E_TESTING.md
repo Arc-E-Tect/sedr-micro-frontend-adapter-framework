@@ -15,9 +15,11 @@ This is intentionally different from system tests, which may use Testcontainers 
 Running `./gradlew testE2E` performs the following automatically:
 
 1. Validates E2E environment prerequisites (`validateE2EEnvironment`)
-2. Starts Docker Compose infrastructure via Gradle dockerCompose plugin (`e2eComposeUp`)
-3. Runs E2E scenarios
-4. Stops and cleans up stack (`e2eComposeDown`), including containers and volumes
+2. Builds the boot jar (`bootJar`), which leaves a copy under a fixed name, `app/build/docker/familyTies.jar` (`dockerJar`)
+3. Builds the app's image from that jar with `Dockerfile-prebuilt` (`e2eComposeBuild`), so that the image build downloads nothing
+4. Starts Docker Compose infrastructure via Gradle dockerCompose plugin (`e2eComposeUp`)
+5. Runs E2E scenarios
+6. Stops and cleans up stack (`e2eComposeDown`), including containers and volumes
 
 You usually do **not** need to call `e2eComposeUp` manually.
 

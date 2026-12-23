@@ -67,6 +67,17 @@ jar {
 	archiveBaseName.set("familyTies")
 }
 
+// The boot jar under a fixed name, which Dockerfile-prebuilt copies (#135): neither the plain jar nor a jar of an
+// earlier version can match in its place, as they could with a wildcard
+tasks.register('dockerJar', Copy) {
+	group = 'build'
+	description = 'Copies the boot jar to build/docker/familyTies.jar, for Dockerfile-prebuilt'
+	from(tasks.named('bootJar'))
+	into(layout.buildDirectory.dir('docker'))
+	rename { String name -> 'familyTies.jar' }
+}
+tasks.named('bootJar') { finalizedBy('dockerJar') }
+
 // A keystore is provided to the application at runtime and is never packaged with it
 def bootJarFile = tasks.named('bootJar').flatMap { it.archiveFile }
 tasks.register('verifyNoKeystoreInJar') {
@@ -741,6 +752,12 @@ afterEvaluate {
 
 	tasks.named('e2eComposeUp').configure {
 		dependsOn tasks.named('validateE2EEnvironment')
+		// The stack's image copies the boot jar that Gradle built here, from Gradle's cache (#135)
+		dependsOn tasks.named('bootJar'), tasks.named('dockerJar')
+	}
+	// e2eComposeBuild builds that image before e2eComposeUp starts it
+	tasks.named('e2eComposeBuild').configure {
+		dependsOn tasks.named('dockerJar')
 	}
 }
 

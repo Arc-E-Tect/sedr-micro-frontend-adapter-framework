@@ -1,8 +1,9 @@
 services:
+  # The image copies the boot jar that testE2E built, so that its build downloads nothing (#135)
   family-ties-app:
     build:
       context: ../../../..
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile-prebuilt
     image: familyties/app:${VERSION:-e2e}
     depends_on:
       postgres:

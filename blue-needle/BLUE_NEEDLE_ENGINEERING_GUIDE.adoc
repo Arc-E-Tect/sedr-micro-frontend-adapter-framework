@@ -127,10 +127,11 @@ Reasoning:
 
 | Real
 | `family-ties` and PostgreSQL, behind the reference MFA on port 8091
-| `family-ties/docker-compose.yml` and the reference MFA with `:reference-app:bootRun` in `mfe-adapter`
+| `family-ties/docker-compose.prebuilt.yml`, from the jar that `:app:bootJar` builds in `family-ties`, and the reference MFA with `:reference-app:bootRun` in `mfe-adapter`
 |===
 
 In real mode the reference MFA runs with the `local` profile, with login and token exchange switched off.
+Family Ties' image copies the jar that Gradle built from its cache, so that the image build downloads no dependencies (#135).
 It runs on port 8091 because `family-ties` uses port 8080.
 
 Real mode is not verified yet; it waits on issues #9 and #18.

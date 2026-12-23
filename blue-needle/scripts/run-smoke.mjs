@@ -2,7 +2,7 @@
 // runs Cucumber against the UI, and stops everything again.
 //
 //   SMOKE_MODE=stubs (default)  family-ties' contract stubs in WireMock (docker-compose.stubs.yml)
-//   SMOKE_MODE=real             family-ties (its own Docker Compose stack) behind the reference MFA (mfe-adapter/reference-app)
+//   SMOKE_MODE=real             family-ties (its own Docker Compose stack, from its prebuilt image) behind the reference MFA (mfe-adapter/reference-app)
 import { spawn, spawnSync } from 'node:child_process';
 import https from 'node:https';
 import net from 'node:net';
@@ -24,7 +24,9 @@ const modes = {
       if (!process.env.SSL_KEYSTORE_PASSWORD) {
         throw new Error('SSL_KEYSTORE_PASSWORD must be set for the family-ties stack; see family-ties/setup-test-env.sh.');
       }
-      run('docker', ['compose', '-f', '../family-ties/docker-compose.yml', 'up', '-d', '--build', 'app', 'postgres']);
+      // family-ties' image copies the boot jar that Gradle builds here, from Gradle's cache, instead of compiling it (#135).
+      run('../family-ties/gradlew', ['-p', '../family-ties', ':app:bootJar']);
+      run('docker', ['compose', '-f', '../family-ties/docker-compose.prebuilt.yml', 'up', '-d', '--build', 'app', 'postgres']);
       // The reference MFA in front of family-ties, without login or token exchange.
       background('reference MFA', '../mfe-adapter/gradlew', [
         '-p', '../mfe-adapter', ':reference-app:bootRun',
@@ -34,7 +36,7 @@ const modes = {
           ' --mfe-adapter.security.token-exchange.enabled=false --mfe-adapter.security.token-relay.enabled=false'
       ]);
     },
-    down: () => run('docker', ['compose', '-f', '../family-ties/docker-compose.yml', 'down', '-v']),
+    down: () => run('docker', ['compose', '-f', '../family-ties/docker-compose.prebuilt.yml', 'down', '-v']),
     ready: async () => {
       await waitFor('family-ties', () => httpOk('http://localhost:8080/actuator/health'), 300_000);
       await waitFor('reference MFA', () => portOpen(Number(MFA_PORT)), 300_000);

@@ -202,6 +202,7 @@ The `testE2E` task **automatically manages the Docker Compose lifecycle**:
 ```
 
 This single command automatically:
+- Builds the boot jar, and the app's image from it with `Dockerfile-prebuilt`
 - Starts the Docker Compose stack (postgres + containerized app)
 - Loads environment variables from `app/src/testE2E/resources/.env`
 - Runs all 26 E2E test scenarios
